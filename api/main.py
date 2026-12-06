@@ -1247,6 +1247,23 @@ async def proxy_vault_doc_raw(es_id: str, request: Request):
         return Response(content=resp.content, status_code=resp.status_code,
                         media_type=resp.headers.get("content-type", "text/markdown"))
 
+@app.post("/vault/doc/faq/{es_id}")
+async def proxy_vault_doc_faq(es_id: str, request: Request):
+    import httpx
+    from fastapi import Response
+    headers = {"Content-Type": "application/json"}
+    cookie = request.headers.get("cookie")
+    if cookie:
+        headers["cookie"] = cookie
+    body = await request.body()
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        resp = await client.post(f"http://mcp:7070/vault/doc/faq/{es_id}", content=body, headers=headers)
+        return Response(
+            content=resp.content,
+            status_code=resp.status_code,
+            media_type=resp.headers.get("content-type", "application/json"),
+        )
+
 @app.post("/vault/doc/import")
 async def proxy_vault_doc_import(request: Request):
     import httpx
@@ -1313,12 +1330,45 @@ async def view_vault_doc(filename: str, request: Request):
     if is_bot or "application/json" in accept or "application/ld+json" in accept or "text/markdown" in accept or "go-http-client" in user_agent or "node-fetch" in user_agent or "axios" in user_agent:
         import httpx
         from fastapi import Response
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=15.0) as client:
             if "json" in accept:
                 resp = await client.get(f"http://mcp:7070/vault/{doc_id}.jsonld")
                 return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "application/json"))
             else:
+                clean_id = doc_id
+                for suf in (".md", ".jsonld", ".json"):
+                    if clean_id.endswith(suf):
+                        clean_id = clean_id[:-len(suf)]
+                        break
                 resp = await client.get(f"http://mcp:7070/vault/doc/raw/{doc_id}")
+                body_text = resp.text if resp.status_code == 200 else ""
+                # For AI/bot clients, inline the actual markdown and companion files (Agents.md, FAQ.md)
+                # so tools like Claude web_fetch get the full transcript without needing secondary fetches.
+                if is_bot and resp.status_code == 200:
+                    parts = []
+                    if body_text.lstrip().startswith("<div"):
+                        try:
+                            md_r = await client.get(f"http://mcp:7070/vault/{clean_id}.md")
+                            if md_r.status_code == 200 and not md_r.text.lstrip().startswith("<div"):
+                                parts.append(md_r.text)
+                            else:
+                                parts.append(body_text)
+                        except Exception:
+                            parts.append(body_text)
+                    else:
+                        parts.append(body_text)
+
+                    for comp_suffix, comp_label in (("_Agents.md", "Transcript / Agents.md"), ("_FAQ.md", "FAQ.md")):
+                        try:
+                            cr = await client.get(f"http://mcp:7070/vault/{clean_id}{comp_suffix}")
+                            if cr.status_code == 200 and cr.text.strip():
+                                parts.append(f"\n\n---\n\n## {comp_label}\n\n{cr.text.strip()}")
+                        except Exception:
+                            pass
+
+                    combined = "\n".join(parts).encode("utf-8")
+                    return Response(content=combined, status_code=200, media_type="text/markdown; charset=utf-8")
+
                 return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "text/markdown"))
             
     import os

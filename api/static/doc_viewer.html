@@ -1220,71 +1220,35 @@
                 actionsRow.style.cssText = "display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;";
 
                 const saveBtn = document.createElement('button');
-                saveBtn.innerText = 'Save Q&A';
+                saveBtn.innerText = 'Save to FAQ.md';
                 saveBtn.style.cssText = "padding: 8px 16px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;";
                 saveBtn.onclick = async () => {
                     saveBtn.disabled = true;
-                    saveBtn.innerText = 'Saving...';
+                    saveBtn.innerText = 'Saving to FAQ.md...';
                     const docId = getDocId();
 
-                    if (isGlobalDocAsk) {
-                        try {
-                            const appendedContent = `\n\n---\n\n### Q&A\n\n**Question:** ${question}\n\n**Answer (by ${modelUsed}):**\n${answer}`;
-                            const newMarkdown = markdown + appendedContent;
-
-                            const res = await fetch(`/vault/doc/update/${docId}`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ markdown: newMarkdown })
-                            });
-
-                            if (res.ok) {
-                                markdown = newMarkdown;
-                                const contentDiv = document.getElementById('md-content');
-                                const appendedDiv = document.createElement('div');
-                                appendedDiv.innerHTML = marked.parse(appendedContent);
-                                contentDiv.appendChild(appendedDiv);
-
-                                // Create separate Croissant file and link it to master
-                                try {
-                                    await fetch(`/vault/approve/${docId}`, {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ text: fullQA_for_save, action: 'note', model: modelUsed })
-                                    });
-                                } catch (e) {
-                                    console.error('Failed to create Croissant annotation file:', e);
-                                }
-
-                                saveBtn.innerText = 'Appended to Document!';
-                                window.location.reload();
-                            } else {
-                                const errData = await res.json();
-                                saveBtn.innerText = 'Error';
-                                alert('Error updating document: ' + (errData.error || errData.message || 'Unknown error'));
-                            }
-                        } catch (e) {
+                    try {
+                        const res = await fetch(`/vault/doc/faq/${encodeURIComponent(docId)}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                question: question,
+                                answer: answer,
+                                model: modelUsed,
+                                context: cleanContext
+                            })
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (res.ok && data.success) {
+                            saveBtn.innerText = 'Saved to FAQ.md!';
+                            window.location.reload();
+                        } else {
                             saveBtn.innerText = 'Error';
-                            alert('Error: ' + e.message);
+                            alert('Error saving to FAQ.md: ' + (data.error || data.message || `HTTP ${res.status}`));
                         }
-                    } else {
-                        try {
-                            const res = await fetch(`/vault/approve/${docId}`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ text: fullQA_for_save, action: 'note' })
-                            });
-                            const data = await res.json();
-                            if (data.success) {
-                                saveBtn.innerText = 'Saved!';
-                            } else {
-                                saveBtn.innerText = 'Error';
-                                alert('Error saving: ' + data.error);
-                            }
-                        } catch (e) {
-                            saveBtn.innerText = 'Error';
-                            alert('Error: ' + e.message);
-                        }
+                    } catch (e) {
+                        saveBtn.innerText = 'Error';
+                        alert('Error saving to FAQ.md: ' + e.message);
                     }
                 };
 
@@ -3379,8 +3343,26 @@
             </div>
             <div style="padding: 20px;">
                 <div id="active-collections-container" style="margin-bottom: 15px;"></div>
-                <input type="text" id="col-search-input" placeholder="Search collections by keyword..."
-                    style="width: 100%; padding: 8px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--header-bg); color: var(--text-color);">
+                <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                    <input type="text" id="col-search-input" placeholder="Search collections by keyword..."
+                        style="flex: 1; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--header-bg); color: var(--text-color);">
+                    <button type="button" id="btn-toggle-new-col" onclick="toggleNewCollectionForm()"
+                        style="padding: 8px 12px; background: #1a73e8; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 0.85rem; white-space: nowrap;">+ New</button>
+                </div>
+                <div id="new-col-form" style="display: none; margin-bottom: 14px; padding: 12px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--header-bg);">
+                    <input type="text" id="new-col-name" placeholder="New collection name..."
+                        style="width: 100%; padding: 7px 8px; margin-bottom: 8px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--bg-color); color: var(--text-color);"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault(); createAndAddCollection();}">
+                    <input type="text" id="new-col-desc" placeholder="Description (optional)..."
+                        style="width: 100%; padding: 7px 8px; margin-bottom: 10px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--bg-color); color: var(--text-color);"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault(); createAndAddCollection();}">
+                    <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                        <button type="button" onclick="toggleNewCollectionForm(false)"
+                            style="padding: 6px 10px; background: transparent; color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer; font-size: 0.82rem;">Cancel</button>
+                        <button type="button" id="btn-create-add-col" onclick="createAndAddCollection()"
+                            style="padding: 6px 12px; background: #008855; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 0.82rem;">Create &amp; Add</button>
+                    </div>
+                </div>
                 <div id="col-search-results"
                     style="max-height: 300px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 4px; background: var(--header-bg);">
                     <!-- Results populate here -->
@@ -3392,6 +3374,68 @@
     <script>
         let allCollections = [];
         let currentDocId = null;
+
+        function toggleNewCollectionForm(forceState) {
+            const form = document.getElementById('new-col-form');
+            if (!form) return;
+            const show = (typeof forceState === 'boolean') ? forceState : (form.style.display === 'none');
+            form.style.display = show ? 'block' : 'none';
+            if (show) {
+                const nameInput = document.getElementById('new-col-name');
+                const searchInput = document.getElementById('col-search-input');
+                if (nameInput && !nameInput.value && searchInput && searchInput.value.trim()) {
+                    nameInput.value = searchInput.value.trim();
+                }
+                if (nameInput) nameInput.focus();
+            }
+        }
+
+        async function createAndAddCollection() {
+            const nameEl = document.getElementById('new-col-name');
+            const descEl = document.getElementById('new-col-desc');
+            const btn = document.getElementById('btn-create-add-col');
+            const name = nameEl ? nameEl.value.trim() : '';
+            const description = descEl ? descEl.value.trim() : '';
+            if (!name) {
+                alert('Please enter a collection name.');
+                if (nameEl) nameEl.focus();
+                return;
+            }
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Creating...';
+            }
+            try {
+                const res = await fetch('/api/collections', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: name,
+                        description: description,
+                        items: currentDocId ? [currentDocId] : []
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(data.error || `Failed to create collection (HTTP ${res.status})`);
+                }
+                const newCol = data.collection || { id: data.id, name, description, items: currentDocId ? [currentDocId] : [] };
+                allCollections.unshift(newCol);
+                if (nameEl) nameEl.value = '';
+                if (descEl) descEl.value = '';
+                toggleNewCollectionForm(false);
+                renderActiveCollections();
+                renderCollectionResults(allCollections);
+            } catch (err) {
+                console.error('Create collection error:', err);
+                alert(err.message || 'Failed to create collection.');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Create & Add';
+                }
+            }
+        }
 
         async function openCollectionsModal(docId) {
             currentDocId = docId;

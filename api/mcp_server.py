@@ -6955,6 +6955,133 @@ Question: {question}
                 print(f"Failed to align Dataverse distributions: {e}")
             return data
 
+        async def vault_append_faq(request):
+            import hashlib
+            import io
+            import json
+            from datetime import datetime, timezone
+            from minio import Minio
+            from starlette.responses import JSONResponse
+
+            raw_id = request.path_params["es_id"]
+            es_id = raw_id
+            for suffix in (".md", ".jsonld", ".json"):
+                if es_id.endswith(suffix):
+                    es_id = es_id[:-len(suffix)]
+                    break
+            es_id = es_id.strip("/")
+            if not es_id or ".." in es_id:
+                return JSONResponse({"error": "Invalid dataset ID"}, status_code=400)
+
+            try:
+                body = await request.json()
+            except Exception as e:
+                return JSONResponse({"error": f"Invalid JSON body: {e}"}, status_code=400)
+
+            question = (body.get("question") or "").strip()
+            answer = (body.get("answer") or "").strip()
+            model_used = (body.get("model") or "AI").strip()
+            context_text = (body.get("context") or "").strip()
+            if not question or not answer:
+                return JSONResponse({"error": "Both 'question' and 'answer' are required"}, status_code=400)
+
+            minio_base = get_minio_base_url()
+            endpoint = minio_base.replace("http://", "").replace("https://", "")
+            m_client = Minio(
+                endpoint,
+                access_key=os.environ.get("MINIO_ROOT_USER", "minioadmin"),
+                secret_key=os.environ.get("MINIO_ROOT_PASSWORD", "minioadmin"),
+                secure=False,
+            )
+
+            faq_obj_name = f"{es_id}_FAQ.md"
+            existing_faq = ""
+            try:
+                f_resp = m_client.get_object("vault", faq_obj_name)
+                try:
+                    existing_faq = f_resp.read().decode("utf-8", errors="ignore")
+                finally:
+                    f_resp.close()
+                    f_resp.release_conn()
+            except Exception:
+                existing_faq = ""
+
+            timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+            if not existing_faq.strip():
+                existing_faq = f"# FAQ\n\nQuestions and answers for dataset `{es_id}`.\n"
+
+            entry_parts = [f"\n\n---\n\n### Q: {question}\n\n*Answered by {model_used} on {timestamp}*\n"]
+            if context_text:
+                entry_parts.append(f"\n{context_text}\n")
+            entry_parts.append(f"\n{answer}\n")
+            new_faq = existing_faq.rstrip() + "".join(entry_parts)
+            faq_bytes = new_faq.encode("utf-8")
+            faq_sha = hashlib.sha256(faq_bytes).hexdigest()
+
+            try:
+                m_client.put_object(
+                    "vault",
+                    faq_obj_name,
+                    io.BytesIO(faq_bytes),
+                    length=len(faq_bytes),
+                    content_type="text/markdown",
+                )
+            except Exception as e:
+                logger.error(f"vault_append_faq failed writing {faq_obj_name}: {e}")
+                return JSONResponse({"error": f"Failed to save FAQ.md: {e}"}, status_code=500)
+
+            # Register or update FAQ.md in {es_id}.jsonld distribution
+            try:
+                jdata = None
+                try:
+                    j_resp = m_client.get_object("vault", f"{es_id}.jsonld")
+                    try:
+                        jdata = json.loads(j_resp.read().decode("utf-8"))
+                    finally:
+                        j_resp.close()
+                        j_resp.release_conn()
+                except Exception:
+                    jdata = None
+
+                if isinstance(jdata, dict):
+                    dists = jdata.get("distribution")
+                    if not isinstance(dists, list):
+                        dists = [dists] if isinstance(dists, dict) else []
+                    found = False
+                    for item in dists:
+                        if isinstance(item, dict) and (item.get("@id") == faq_obj_name or item.get("name") == "FAQ.md"):
+                            item["sha256"] = faq_sha
+                            item["contentUrl"] = f"/vault/{faq_obj_name}"
+                            found = True
+                            break
+                    if not found:
+                        dists.append({
+                            "@type": "cr:FileObject",
+                            "@id": faq_obj_name,
+                            "name": "FAQ.md",
+                            "description": "Questions and answers about this dataset",
+                            "contentUrl": f"/vault/{faq_obj_name}",
+                            "encodingFormat": "text/markdown",
+                            "sha256": faq_sha,
+                        })
+                    jdata["distribution"] = dists
+                    j_bytes = json.dumps(jdata, indent=2, ensure_ascii=False).encode("utf-8")
+                    m_client.put_object(
+                        "vault",
+                        f"{es_id}.jsonld",
+                        io.BytesIO(j_bytes),
+                        length=len(j_bytes),
+                        content_type="application/ld+json",
+                    )
+            except Exception as e:
+                logger.warning(f"vault_append_faq failed updating {es_id}.jsonld: {e}")
+
+            return JSONResponse({
+                "success": True,
+                "faq_file": faq_obj_name,
+                "faq_url": f"/vault/doc/{faq_obj_name}",
+            })
+
         async def vault_import_zip(request):
             import io
             import json
@@ -9782,12 +9909,38 @@ Question: {question}
             if is_bot or "application/json" in accept or "application/ld+json" in accept or "text/markdown" in accept or "go-http-client" in user_agent or "node-fetch" in user_agent or "axios" in user_agent:
                 import httpx
                 from starlette.responses import Response
-                async with httpx.AsyncClient(timeout=10.0) as client:
+                async with httpx.AsyncClient(timeout=15.0) as client:
                     if "json" in accept:
                         resp = await client.get(f"http://localhost:7070/vault/{es_id}.jsonld")
                         return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "application/json"))
                     else:
+                        clean_id = es_id
+                        for suf in (".md", ".jsonld", ".json"):
+                            if clean_id.endswith(suf):
+                                clean_id = clean_id[:-len(suf)]
+                                break
                         resp = await client.get(f"http://localhost:7070/vault/doc/raw/{es_id}")
+                        body_text = resp.text if resp.status_code == 200 else ""
+                        if is_bot and resp.status_code == 200:
+                            parts = []
+                            # Put companion Markdown files (Agents.md transcript, README.md, FAQ.md) FIRST
+                            # so AI clients like Claude see clean Markdown immediately without HTML bloat.
+                            for comp_suffix, comp_label in (("_README.md", "README.md"), ("_Agents.md", "Transcript / Agents.md"), ("_FAQ.md", "FAQ.md")):
+                                try:
+                                    cr = await client.get(f"http://localhost:7070/vault/{clean_id}{comp_suffix}")
+                                    if cr.status_code == 200 and cr.text.strip():
+                                        parts.append(f"## {comp_label}\n\n{cr.text.strip()}")
+                                except Exception:
+                                    pass
+
+                            if not body_text.lstrip().startswith("<div"):
+                                parts.append(body_text)
+                            elif not parts:
+                                parts.append(body_text)
+
+                            combined = "\n\n---\n\n".join(parts).encode("utf-8")
+                            return Response(content=combined, status_code=200, media_type="text/markdown; charset=utf-8")
+
                         return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "text/markdown"))
                     
             import os
@@ -16041,6 +16194,7 @@ Output a JSON object with:
                 Route("/vault/doc/raw/{es_id}", endpoint=vault_es_doc_raw),
                 Route("/vault/doc/export/{es_id}", endpoint=vault_export_zip, methods=["GET"]),
                 Route("/vault/doc/import", endpoint=vault_import_zip, methods=["POST"]),
+                Route("/vault/doc/faq/{es_id}", endpoint=vault_append_faq, methods=["POST"]),
                 Route("/vault/print/{es_id}", endpoint=vault_es_doc_raw),
                 Route("/vault/{filename:path}", endpoint=proxy_vault),
                 Route("/downloads/{filename:path}", endpoint=proxy_downloads),
