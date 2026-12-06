@@ -7024,8 +7024,10 @@ Question: {question}
                 logger.warning(f"vault_import_zip bucket check failed: {e}")
 
             imported_files = []
+            imported_meta = []
             has_primary_md = False
             primary_jsonld_obj = None
+            import hashlib
 
             for basename, data in entries:
                 ctype, _ = mimetypes.guess_type(basename)
@@ -7045,6 +7047,7 @@ Question: {question}
                         content_type=ctype,
                     )
                     imported_files.append(basename)
+                    imported_meta.append((basename, ctype, hashlib.sha256(data).hexdigest()))
                     if basename == f"{doc_id}.md":
                         has_primary_md = True
                     if basename == f"{doc_id}.jsonld":
@@ -7071,8 +7074,69 @@ Question: {question}
                         content_type="text/markdown",
                     )
                     imported_files.append(f"{doc_id}.md")
+                    imported_meta.append((f"{doc_id}.md", "text/markdown", hashlib.sha256(md_bytes).hexdigest()))
                 except Exception as e:
                     logger.warning(f"vault_import_zip failed creating fallback markdown: {e}")
+
+            # Ensure Croissant JSON-LD exists and lists every imported file in distribution
+            if not isinstance(primary_jsonld_obj, dict):
+                primary_jsonld_obj = {
+                    "@context": {
+                        "@vocab": "http://schema.org/",
+                        "sc": "http://schema.org/",
+                        "cr": "http://mlcommons.org/croissant/",
+                        "dct": "http://purl.org/dc/terms/",
+                        "conformsTo": "dct:conformsTo",
+                        "distribution": "cr:distribution",
+                    },
+                    "@type": ["sc:Dataset", "cr:Dataset"],
+                    "conformsTo": "http://mlcommons.org/croissant/1.1",
+                    "@id": f"/vault/{doc_id}.jsonld",
+                    "name": doc_id,
+                    "distribution": [],
+                }
+
+            dist_list = primary_jsonld_obj.get("distribution")
+            if not isinstance(dist_list, list):
+                dist_list = [dist_list] if isinstance(dist_list, dict) else []
+
+            existing_names = set()
+            for item in dist_list:
+                if isinstance(item, dict):
+                    for k in ("name", "@id"):
+                        if item.get(k):
+                            existing_names.add(str(item[k]).rsplit("/", 1)[-1])
+                    cu = item.get("contentUrl") or item.get("url") or ""
+                    if cu:
+                        existing_names.add(str(cu).rsplit("/", 1)[-1])
+
+            for fname, ctype, sha in imported_meta:
+                if fname == f"{doc_id}.jsonld":
+                    continue
+                if fname in existing_names:
+                    continue
+                dist_list.append({
+                    "@type": "cr:FileObject",
+                    "@id": fname,
+                    "name": fname,
+                    "contentUrl": f"/vault/{fname}",
+                    "encodingFormat": ctype,
+                    "sha256": sha,
+                })
+                existing_names.add(fname)
+
+            primary_jsonld_obj["distribution"] = dist_list
+            try:
+                updated_jsonld_bytes = json.dumps(primary_jsonld_obj, indent=2, ensure_ascii=False).encode("utf-8")
+                m_client.put_object(
+                    "vault",
+                    f"{doc_id}.jsonld",
+                    io.BytesIO(updated_jsonld_bytes),
+                    length=len(updated_jsonld_bytes),
+                    content_type="application/ld+json",
+                )
+            except Exception as e:
+                logger.warning(f"vault_import_zip failed updating {doc_id}.jsonld: {e}")
 
             # Best-effort Elasticsearch upsert if Croissant JSON-LD was imported
             if isinstance(primary_jsonld_obj, dict):
@@ -7256,15 +7320,20 @@ Question: {question}
             filename = request.path_params["filename"]
             KNOWN_VAULT_EXTS = ('.md', '.jsonld', '.json', '.gz', '.csv', '.xlsx', '.xls', '.ods', '.tsv', '.html',
                                 '.jpg', '.jpeg', '.png', '.webp', '.tiff', '.bmp', '.pdf', '.txt', '.doc', '.docx')
-            if not any(filename.lower().endswith(ext) for ext in KNOWN_VAULT_EXTS):
-                filename += ".md"
             minio_base = get_minio_base_url()
             from minio import Minio
             from datetime import timedelta
             endpoint = minio_base.replace("http://", "").replace("https://", "")
             try:
                 m_client = Minio(endpoint, access_key=os.environ.get("MINIO_ROOT_USER", "minioadmin"), secret_key=os.environ.get("MINIO_ROOT_PASSWORD", "minioadmin"), secure=False)
-                response = m_client.get_object("vault", filename)
+                try:
+                    response = m_client.get_object("vault", filename)
+                except Exception:
+                    if not any(filename.lower().endswith(ext) for ext in KNOWN_VAULT_EXTS):
+                        filename += ".md"
+                        response = m_client.get_object("vault", filename)
+                    else:
+                        raise
                 data = response.read()
                 response.close()
                 response.release_conn()
