@@ -713,6 +713,8 @@
                 </nav>
                 <button class="theme-toggle" onclick="document.getElementById('add-text-modal').style.display='flex'; setTimeout(()=>document.getElementById('add-text-input').focus(), 50);" style="background-color: #008855; color: white; border: none; font-weight: 500;">Add text</button>
                 <button class="theme-toggle" onclick="openAddResourceModal()" style="background-color: #006bb3; color: white; border: none; font-weight: 500;">Add resource</button>
+                <button type="button" id="btn-import-collection-zip" class="theme-toggle" onclick="document.getElementById('import-collection-zip-input').click()" title="Import a dataset ZIP archive into this collection" style="background-color: #6d28d9; color: white; border: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg><span>Import</span></button>
+                <input type="file" id="import-collection-zip-input" accept=".zip,application/zip" style="display:none;" onchange="handleImportCollectionZip(this)">
                 <input type="text" id="global-search" placeholder="Search across all collections..." style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); width: 280px; font-family: inherit; font-size: 14px;" onkeydown="if(event.key === 'Enter') window.location.href = '/?q=' + encodeURIComponent('Search Croissant datasets for: ' + this.value)">
                 <button class="theme-toggle" onclick="window.location.href='/'" style="background-color: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); font-weight: 500;">Back to App</button>
             </div>
@@ -3307,6 +3309,44 @@
 
     <script>
         var cachedCollectionsList = null;
+
+        async function handleImportCollectionZip(inputEl) {
+            const file = inputEl && inputEl.files && inputEl.files[0];
+            if (!file) return;
+            const btn = document.getElementById('btn-import-collection-zip');
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.style.opacity = '0.75';
+                btn.innerHTML = '<span>Importing...</span>';
+            }
+            try {
+                const formData = new FormData();
+                formData.append('file', file);
+                if (typeof colId !== 'undefined' && colId) {
+                    formData.append('collection_id', colId);
+                }
+                const res = await fetch('/vault/doc/import', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(data.error || `Import failed (HTTP ${res.status})`);
+                }
+                window.location.reload();
+            } catch (err) {
+                console.error('Collection ZIP import error:', err);
+                alert(err.message || 'Failed to import ZIP into collection.');
+            } finally {
+                if (inputEl) inputEl.value = '';
+                if (btn) {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    btn.innerHTML = originalHtml;
+                }
+            }
+        }
 
         function openAddResourceModal() {
             var modal = document.getElementById("add-resource-modal");

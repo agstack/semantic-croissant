@@ -6964,9 +6964,13 @@ Question: {question}
             from minio import Minio
             from starlette.responses import JSONResponse
 
+            collection_id = None
             try:
                 form = await request.form()
                 upload = form.get("file")
+                collection_id = form.get("collection_id") or request.query_params.get("collection_id")
+                if isinstance(collection_id, str):
+                    collection_id = collection_id.strip() or None
                 if upload is None:
                     return JSONResponse({"error": "Missing 'file' field in multipart upload"}, status_code=400)
                 zip_bytes = await upload.read()
@@ -7173,10 +7177,49 @@ Question: {question}
                 except Exception as e:
                     logger.warning(f"vault_import_zip ES indexing skipped for {doc_id}: {e}")
 
+            # If collection_id was provided, attach the imported doc_id to that collection
+            added_to_collection = False
+            if collection_id:
+                try:
+                    c_resp = m_client.get_object("collections", f"{collection_id}.json")
+                    try:
+                        col_data = json.loads(c_resp.read().decode("utf-8"))
+                    finally:
+                        c_resp.close()
+                        c_resp.release_conn()
+
+                    if col_data.get("is_private", False):
+                        user = get_user_info_from_odrl(request)
+                        if not check_user_access(col_data.get("owner"), user):
+                            return JSONResponse({"error": "Forbidden: You do not have access to this private collection"}, status_code=403)
+
+                    if "items" not in col_data or not isinstance(col_data["items"], list):
+                        col_data["items"] = []
+                    if doc_id not in col_data["items"]:
+                        col_data["items"].append(doc_id)
+
+                    col_bytes = json.dumps(col_data).encode("utf-8")
+                    m_client.put_object(
+                        "collections",
+                        f"{collection_id}.json",
+                        io.BytesIO(col_bytes),
+                        len(col_bytes),
+                        content_type="application/json",
+                    )
+                    import httpx
+                    async with httpx.AsyncClient(timeout=5.0) as es_client:
+                        await es_client.put(f"http://elasticsearch:9200/collections/_doc/{collection_id}", json=col_data)
+                    added_to_collection = True
+                except Exception as e:
+                    logger.error(f"vault_import_zip failed adding {doc_id} to collection {collection_id}: {e}")
+                    return JSONResponse({"error": f"Imported {doc_id}, but failed to add to collection {collection_id}: {e}"}, status_code=500)
+
             return JSONResponse({
                 "status": "success",
                 "doc_id": doc_id,
-                "redirect_url": f"/vault/doc/{doc_id}",
+                "collection_id": collection_id,
+                "added_to_collection": added_to_collection,
+                "redirect_url": f"/collections/{collection_id}" if added_to_collection else f"/vault/doc/{doc_id}",
                 "imported_files": imported_files,
             })
 
