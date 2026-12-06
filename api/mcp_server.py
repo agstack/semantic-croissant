@@ -7023,17 +7023,44 @@ Question: {question}
             except Exception as e:
                 logger.warning(f"vault_import_zip bucket check failed: {e}")
 
+            # Pre-parse primary JSON-LD (if present in ZIP) to map display names -> exact Vault object keys
+            primary_jsonld_obj = None
+            name_to_vault_key = {}
+            for basename, data in entries:
+                if basename == f"{doc_id}.jsonld":
+                    try:
+                        primary_jsonld_obj = json.loads(data.decode("utf-8"))
+                        if isinstance(primary_jsonld_obj, dict):
+                            dists = primary_jsonld_obj.get("distribution") or []
+                            if not isinstance(dists, list):
+                                dists = [dists]
+                            for item in dists:
+                                if not isinstance(item, dict):
+                                    continue
+                                d_name = item.get("name") or ""
+                                cu = item.get("contentUrl") or item.get("url") or item.get("@id") or ""
+                                v_key = None
+                                if "/vault/" in str(cu):
+                                    v_key = str(cu).split("/vault/", 1)[1].split("?")[0].split("#")[0].strip("/")
+                                elif item.get("@id") and not str(item["@id"]).startswith(("http://", "https://")):
+                                    v_key = str(item["@id"]).strip("/")
+                                if d_name and v_key and d_name != v_key:
+                                    name_to_vault_key[d_name] = v_key
+                    except Exception:
+                        pass
+                    break
+
             imported_files = []
             imported_meta = []
             has_primary_md = False
-            primary_jsonld_obj = None
             import hashlib
 
             for basename, data in entries:
-                ctype, _ = mimetypes.guess_type(basename)
-                if basename.lower().endswith(".jsonld"):
+                target_key = name_to_vault_key.get(basename, basename)
+                ctype, _ = mimetypes.guess_type(target_key)
+                if target_key.lower().endswith(".jsonld"):
                     ctype = "application/ld+json"
-                elif basename.lower().endswith(".md"):
+                elif target_key.lower().endswith(".md"):
                     ctype = "text/markdown"
                 elif not ctype:
                     ctype = "application/octet-stream"
@@ -7041,23 +7068,18 @@ Question: {question}
                 try:
                     m_client.put_object(
                         "vault",
-                        basename,
+                        target_key,
                         io.BytesIO(data),
                         length=len(data),
                         content_type=ctype,
                     )
-                    imported_files.append(basename)
-                    imported_meta.append((basename, ctype, hashlib.sha256(data).hexdigest()))
-                    if basename == f"{doc_id}.md":
+                    imported_files.append(target_key)
+                    imported_meta.append((target_key, ctype, hashlib.sha256(data).hexdigest()))
+                    if target_key == f"{doc_id}.md":
                         has_primary_md = True
-                    if basename == f"{doc_id}.jsonld":
-                        try:
-                            primary_jsonld_obj = json.loads(data.decode("utf-8"))
-                        except Exception:
-                            pass
                 except Exception as e:
-                    logger.error(f"vault_import_zip failed uploading {basename}: {e}")
-                    return JSONResponse({"error": f"Failed to store {basename} in Vault: {e}"}, status_code=500)
+                    logger.error(f"vault_import_zip failed uploading {target_key}: {e}")
+                    return JSONResponse({"error": f"Failed to store {target_key} in Vault: {e}"}, status_code=500)
 
             # Ensure a primary markdown document exists so /vault/doc/{doc_id} renders cleanly
             if not has_primary_md:
@@ -7230,12 +7252,13 @@ Question: {question}
             jdata = None
 
             with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
-                # 1. Include all MinIO vault objects sharing the dataset ID prefix (e.g. .md, .jsonld, .csv, .xlsx, .pdf, .jpg)
-                try:
-                    for obj in m_client.list_objects("vault", prefix=f"{es_id}.", recursive=True):
-                        _add_minio_object(zf, obj.object_name)
-                except Exception as e:
-                    logger.warning(f"vault_export_zip list_objects failed for {es_id}: {e}")
+                # 1. Include all MinIO vault objects sharing the dataset ID prefix (e.g. {id}.*, {id}_*)
+                for prefix in (f"{es_id}.", f"{es_id}_"):
+                    try:
+                        for obj in m_client.list_objects("vault", prefix=prefix, recursive=True):
+                            _add_minio_object(zf, obj.object_name)
+                    except Exception as e:
+                        logger.warning(f"vault_export_zip list_objects failed for {prefix}: {e}")
 
                 # Ensure primary .md and .jsonld are attempted directly even if listing failed
                 _add_minio_object(zf, f"{es_id}.md")
@@ -7266,7 +7289,7 @@ Question: {question}
                             content_url = item.get("contentUrl") or item.get("url") or item.get("@id") or ""
                             name = item.get("name") or ""
                             vault_obj = _extract_vault_obj(content_url) or _extract_vault_obj(name)
-                            if vault_obj and _add_minio_object(zf, vault_obj, arcname=name or vault_obj):
+                            if vault_obj and _add_minio_object(zf, vault_obj, arcname=vault_obj):
                                 continue
                             if isinstance(content_url, str) and content_url.startswith(("http://", "https://")):
                                 external_urls.append((content_url, name))
@@ -7285,7 +7308,7 @@ Question: {question}
                             ref_name = item.get("name") or ""
                             vault_obj = _extract_vault_obj(ref_url) or _extract_vault_obj(ref_name)
                             if vault_obj:
-                                _add_minio_object(zf, vault_obj, arcname=ref_name or vault_obj)
+                                _add_minio_object(zf, vault_obj, arcname=vault_obj)
 
                 # 3. Fetch any external distribution files (best-effort with size and timeout caps)
                 if external_urls:
@@ -7305,47 +7328,6 @@ Question: {question}
 
             if not added_names:
                 return JSONResponse({"error": f"No files found for dataset {es_id}"}, status_code=404)
-
-            # Include README.md and AGENTS.md in the exported ZIP if not already present
-            with zipfile.ZipFile(zip_buffer, "a", zipfile.ZIP_DEFLATED) as zf:
-                dataset_title = (jdata.get("name") if isinstance(jdata, dict) else None) or es_id
-                file_list_md = "\n".join(f"- `{fname}`" for fname in sorted(added_names))
-
-                if "README.md" not in added_names:
-                    readme_content = (
-                        f"# {dataset_title}\n\n"
-                        f"Exported dataset bundle from Semantic Croissant Vault (`{es_id}`).\n\n"
-                        f"## Included Files\n\n"
-                        f"{file_list_md}\n"
-                        f"- `README.md`\n"
-                        f"- `AGENTS.md`\n\n"
-                        f"## Re-importing\n\n"
-                        f"Upload this ZIP archive using the **Import** button in the Vault UI or via:\n\n"
-                        f"```bash\n"
-                        f"curl -X POST /vault/doc/import -F \"file=@{es_id}.zip\"\n"
-                        f"```\n"
-                    )
-                    zf.writestr("README.md", readme_content.encode("utf-8"))
-                    added_names.add("README.md")
-
-                if "AGENTS.md" not in added_names:
-                    agents_content = (
-                        f"# AGENTS.md — Dataset `{es_id}`\n\n"
-                        f"Operational guide for AI agents working with this Semantic Croissant dataset bundle.\n\n"
-                        f"## Metadata & Structure\n\n"
-                        f"- **Dataset ID**: `{es_id}`\n"
-                        f"- **Title**: {dataset_title}\n"
-                        f"- **Croissant JSON-LD**: `{es_id}.jsonld`\n"
-                        f"- **Markdown Documentation**: `{es_id}.md`\n\n"
-                        f"## Files in Bundle\n\n"
-                        f"{file_list_md}\n\n"
-                        f"## Agent Instructions\n\n"
-                        f"1. Read `{es_id}.jsonld` first for machine-readable MLCommons Croissant 1.1 metadata, distributions, and provenance.\n"
-                        f"2. Read `{es_id}.md` for human-readable documentation, citations, and annotations.\n"
-                        f"3. To restore or update this dataset in a Semantic Croissant Vault, upload this ZIP via `POST /vault/doc/import`.\n"
-                    )
-                    zf.writestr("AGENTS.md", agents_content.encode("utf-8"))
-                    added_names.add("AGENTS.md")
 
             zip_bytes = zip_buffer.getvalue()
             return Response(
