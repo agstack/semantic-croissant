@@ -3679,10 +3679,16 @@
                     throw new Error(errMsg);
                 }
                 const blob = await res.blob();
+                let downloadName = `CDIF_${docId.replace(/\.(md|jsonld|json)$/i, '')}.ZIP`;
+                const cd = res.headers.get('Content-Disposition') || '';
+                const fnMatch = cd.match(/filename="?([^";\n]+)"?/i);
+                if (fnMatch && fnMatch[1]) {
+                    downloadName = fnMatch[1].trim();
+                }
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `${docId.replace(/\.(md|jsonld|json)$/i, '')}.zip`;
+                a.download = downloadName;
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
