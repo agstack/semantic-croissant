@@ -4177,7 +4177,8 @@ async def url_to_croissant(url: str, slice: bool = False, traverse: bool = False
                 cmd.extend(["--user-email", user_email])
                 
         env = os.environ.copy()
-        env["OLLAMA_HOST"] = env.get("OLLAMA_HOST", os.environ.get("OLLAMA_HOST", "http://10.147.18.24:11444"))
+        if "OLLAMA_HOST" not in env and os.environ.get("OLLAMA_HOST"):
+            env["OLLAMA_HOST"] = os.environ["OLLAMA_HOST"]
         vault_es = get_vault_elasticsearch_url()
         env["ES_HOST"] = vault_es
         env["ELASTICSEARCH_URL"] = vault_es
@@ -9588,9 +9589,6 @@ Question: {question}
             for ep in config.get("ollama_endpoints", []):
                 if ep not in endpoints:
                     endpoints.append(ep)
-            for fallback_ep in ["http://10.147.18.24:11444", "http://10.147.18.24:11434"]:
-                if fallback_ep not in endpoints:
-                    endpoints.append(fallback_ep)
                 
             if not endpoints:
                 return Response(json.dumps({"detail": "Gateway Error: No backend Ollama endpoints configured"}), status_code=500, media_type="application/json")
@@ -9618,19 +9616,23 @@ Question: {question}
                 ep_headers = {}
                 if env_key:
                     ep_headers["Authorization"] = f"Bearer {env_key}"
-                async with httpx.AsyncClient(timeout=10.0, headers=ep_headers) as temp_client:
-                    for ep in endpoints:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(5.0, connect=2.0), headers=ep_headers) as temp_client:
+                    async def _fetch_tags(ep):
                         try:
                             resp = await temp_client.get(f"{ep}/api/tags")
                             if resp.status_code == 200:
-                                tags_data = resp.json()
-                                for m in tags_data.get("models", []):
-                                    name = m.get("name")
-                                    if name not in model_to_endpoint:
-                                        all_models.append(m)
-                                        model_to_endpoint[name] = ep
+                                return ep, resp.json().get("models", [])
                         except Exception as e:
                             print(f"Error fetching tags from {ep}: {e}")
+                        return ep, []
+
+                    results = await asyncio.gather(*(_fetch_tags(ep) for ep in endpoints))
+                    for ep, models_list in results:
+                        for m in models_list:
+                            name = m.get("name")
+                            if name not in model_to_endpoint:
+                                all_models.append(m)
+                                model_to_endpoint[name] = ep
                             
                 tools_models = []
                 for priority_m in ["gpt-oss:latest"]:
@@ -12179,7 +12181,7 @@ Instructions:
 3. Include links to the CDIF export where available.
 4. If no exact match is found, highlight the closest related variables and advise how to search or analyze further."""
 
-            ollama_url = os.environ.get("OLLAMA_HOST", os.environ.get("OLLAMA_HOST", "http://10.147.18.24:11444"))
+            ollama_url = os.environ.get("OLLAMA_HOST", "")
             # Keep configured ollama_url
             pass
             model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
@@ -13993,7 +13995,7 @@ Instructions:
 3. Include links to the CDIF export where available.
 4. If no exact match is found, highlight the closest related variables and advise how to search further."""
 
-            ollama_url = os.environ.get("OLLAMA_HOST", os.environ.get("OLLAMA_HOST", "http://10.147.18.24:11444"))
+            ollama_url = os.environ.get("OLLAMA_HOST", "")
             # Keep configured ollama_url
             pass
             model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
@@ -14126,7 +14128,7 @@ CDIF EXPORT VARIABLES CONTEXT:
 
             user_prompt = f"Please explain the filtered CDIF export results. Make it explicit which variables from which topics should be measured in the first place, update Executive Summary & Scientific Overview, and ALWAYS include both a dedicated 'FAIR Recommendations' section and a 'CDIF 1.1 Integration' section (with schema:variableMeasured conceptual mapping and Cross-Linkage / Temporal Join recommendations) in markdown."
 
-            ollama_url = os.environ.get("OLLAMA_HOST", os.environ.get("OLLAMA_HOST", "http://10.147.18.24:11444"))
+            ollama_url = os.environ.get("OLLAMA_HOST", "")
             # Keep configured ollama_url
             pass
             # Allow user to specify model or default to OLLAMA_DEFAULT_MODEL
@@ -14372,7 +14374,7 @@ CDIF EXPORT VARIABLES CONTEXT:
             except Exception:
                 pass
             
-            ollama_url = os.environ.get("OLLAMA_HOST", os.environ.get("OLLAMA_HOST", "http://10.147.18.24:11444"))
+            ollama_url = os.environ.get("OLLAMA_HOST", "")
             # Keep configured ollama_url
             pass
             model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
@@ -14652,7 +14654,7 @@ Output a JSON object with:
             
             system_prompt = f"You are an AI assistant helping users explore user collections and datasets in Semantic Croissant.\nUse the following context about collections and their datasets to answer the user's question:\n\n{context}\n\nIMPORTANT: When listing or referencing collections, format them as Markdown links using their exact URLs (e.g. [Collection Name](URL)). When listing individual datasets, link them using their exact Vault URLs as provided in the context."
             
-            ollama_url = os.environ.get("OLLAMA_HOST", os.environ.get("OLLAMA_HOST", "http://10.147.18.24:11444"))
+            ollama_url = os.environ.get("OLLAMA_HOST", "")
             # Keep configured ollama_url
             pass
             model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL

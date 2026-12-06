@@ -1,5 +1,12 @@
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "50m"
+    max-file: "3"
+
 services:
   init:
+    logging: *default-logging
     container_name: ${PROFILE_NAME:-default}-init
     profiles:
       - ${PROFILE_NAME:-default}
@@ -18,6 +25,7 @@ services:
       - ${VOLUME_DIR:-./qlever-tests/volumes}/${PROFILE_NAME:-default}/minio:/data/minio
 
   server:
+    logging: *default-logging
     container_name: ${PROFILE_NAME:-default}-server
     profiles:
       - ${PROFILE_NAME:-default}
@@ -42,6 +50,7 @@ services:
       - ${DATA_DIR:-./qlever-tests/data}:/raw_data:ro
 
   ui:
+    logging: *default-logging
     container_name: ${PROFILE_NAME:-default}-ui
     profiles:
       - ${PROFILE_NAME:-default}
@@ -61,6 +70,7 @@ services:
       - server
 
   elasticsearch:
+    logging: *default-logging
     container_name: ${PROFILE_NAME:-default}-elasticsearch
     profiles:
       - ${PROFILE_NAME:-default}
@@ -89,6 +99,7 @@ services:
       retries: 10
 
   api:
+    logging: *default-logging
     container_name: ${PROFILE_NAME:-default}-api
     profiles:
       - ${PROFILE_NAME:-default}
@@ -148,6 +159,7 @@ services:
       - elasticsearch
 
   mcp:
+    logging: *default-logging
     container_name: ${PROFILE_NAME:-default}-mcp
     profiles:
       - ${PROFILE_NAME:-default}
@@ -206,6 +218,7 @@ services:
       - elasticsearch
 
   minio:
+    logging: *default-logging
     container_name: ${PROFILE_NAME:-default}-minio
     profiles:
       - ${PROFILE_NAME:-default}
@@ -224,6 +237,7 @@ services:
       - ${VOLUME_DIR:-./qlever-tests/volumes}/${PROFILE_NAME:-default}/minio:/data
 
   converters:
+    logging: *default-logging
     container_name: ${PROFILE_NAME:-default}-converters
     profiles:
       - ${PROFILE_NAME:-default}
@@ -249,6 +263,7 @@ services:
       start_period: 15s
 
   ddicdi:
+    logging: *default-logging
     container_name: ${PROFILE_NAME:-default}-ddicdi
     profiles:
       - ${PROFILE_NAME:-default}
