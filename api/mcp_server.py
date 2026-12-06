@@ -7164,18 +7164,80 @@ Question: {question}
             except Exception as e:
                 logger.warning(f"vault_import_zip failed updating {doc_id}.jsonld: {e}")
 
-            # Best-effort Elasticsearch upsert if Croissant JSON-LD was imported
-            if isinstance(primary_jsonld_obj, dict):
-                try:
-                    import httpx
-                    vault_es_url = get_vault_elasticsearch_url()
-                    async with httpx.AsyncClient(timeout=5.0) as es_client:
-                        await es_client.put(
-                            f"{vault_es_url}/croissant/_doc/{doc_id}",
-                            json=primary_jsonld_obj,
-                        )
-                except Exception as e:
-                    logger.warning(f"vault_import_zip ES indexing skipped for {doc_id}: {e}")
+            # Index clean metadata into Elasticsearch (with refresh=true) so collection resolution finds it immediately
+            try:
+                import httpx, re
+                md_text = ""
+                for basename, data in entries:
+                    if name_to_vault_key.get(basename, basename) == f"{doc_id}.md":
+                        try:
+                            md_text = data.decode("utf-8", errors="ignore")
+                        except Exception:
+                            pass
+                        break
+
+                doc_name = None
+                doc_desc = None
+                doc_keywords = []
+                doc_date = None
+                if isinstance(primary_jsonld_obj, dict):
+                    doc_name = primary_jsonld_obj.get("name") or primary_jsonld_obj.get("title")
+                    doc_desc = primary_jsonld_obj.get("description")
+                    if isinstance(primary_jsonld_obj.get("keywords"), list):
+                        doc_keywords = primary_jsonld_obj.get("keywords")
+                    doc_date = primary_jsonld_obj.get("dateModified") or primary_jsonld_obj.get("datePublished") or primary_jsonld_obj.get("dateCreated")
+
+                if not doc_name and md_text:
+                    m_h1 = re.search(r"^#\s+(.+)$", md_text, flags=re.MULTILINE)
+                    if m_h1:
+                        doc_name = m_h1.group(1).strip()
+                if not doc_name:
+                    doc_name = doc_id
+
+                if not doc_desc and md_text:
+                    # Strip headings/citations/links for a clean summary snippet
+                    plain_lines = [
+                        ln.strip() for ln in md_text.splitlines()
+                        if ln.strip() and not ln.strip().startswith(("#", "*", "-", ">", "|"))
+                    ]
+                    if plain_lines:
+                        doc_desc = " ".join(plain_lines)[:500]
+                if not doc_desc:
+                    doc_desc = f"Imported Vault dataset ({doc_id})"
+
+                es_payload = {
+                    "name": doc_name,
+                    "title": doc_name,
+                    "description": doc_desc,
+                    "url": f"/vault/doc/{doc_id}",
+                    "_source_url": f"/vault/doc/{doc_id}",
+                    "_full_text": md_text[:50000] if md_text else doc_desc,
+                }
+                if doc_keywords:
+                    es_payload["keywords"] = doc_keywords
+                if doc_date:
+                    es_payload["dateModified"] = doc_date
+
+                es_targets = []
+                vault_es_url = get_vault_elasticsearch_url()
+                if vault_es_url:
+                    es_targets.append(vault_es_url)
+                if "http://elasticsearch:9200" not in es_targets:
+                    es_targets.append("http://elasticsearch:9200")
+
+                async with httpx.AsyncClient(timeout=5.0) as es_client:
+                    for target_es in es_targets:
+                        try:
+                            r_es = await es_client.put(
+                                f"{target_es}/croissant/_doc/{doc_id}?refresh=true",
+                                json=es_payload,
+                            )
+                            if r_es.status_code in (200, 201):
+                                break
+                        except Exception as es_err:
+                            logger.warning(f"vault_import_zip ES indexing failed on {target_es} for {doc_id}: {es_err}")
+            except Exception as e:
+                logger.warning(f"vault_import_zip ES indexing skipped for {doc_id}: {e}")
 
             # If collection_id was provided, attach the imported doc_id to that collection
             added_to_collection = False
