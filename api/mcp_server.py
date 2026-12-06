@@ -7306,6 +7306,47 @@ Question: {question}
             if not added_names:
                 return JSONResponse({"error": f"No files found for dataset {es_id}"}, status_code=404)
 
+            # Include README.md and AGENTS.md in the exported ZIP if not already present
+            with zipfile.ZipFile(zip_buffer, "a", zipfile.ZIP_DEFLATED) as zf:
+                dataset_title = (jdata.get("name") if isinstance(jdata, dict) else None) or es_id
+                file_list_md = "\n".join(f"- `{fname}`" for fname in sorted(added_names))
+
+                if "README.md" not in added_names:
+                    readme_content = (
+                        f"# {dataset_title}\n\n"
+                        f"Exported dataset bundle from Semantic Croissant Vault (`{es_id}`).\n\n"
+                        f"## Included Files\n\n"
+                        f"{file_list_md}\n"
+                        f"- `README.md`\n"
+                        f"- `AGENTS.md`\n\n"
+                        f"## Re-importing\n\n"
+                        f"Upload this ZIP archive using the **Import** button in the Vault UI or via:\n\n"
+                        f"```bash\n"
+                        f"curl -X POST /vault/doc/import -F \"file=@{es_id}.zip\"\n"
+                        f"```\n"
+                    )
+                    zf.writestr("README.md", readme_content.encode("utf-8"))
+                    added_names.add("README.md")
+
+                if "AGENTS.md" not in added_names:
+                    agents_content = (
+                        f"# AGENTS.md — Dataset `{es_id}`\n\n"
+                        f"Operational guide for AI agents working with this Semantic Croissant dataset bundle.\n\n"
+                        f"## Metadata & Structure\n\n"
+                        f"- **Dataset ID**: `{es_id}`\n"
+                        f"- **Title**: {dataset_title}\n"
+                        f"- **Croissant JSON-LD**: `{es_id}.jsonld`\n"
+                        f"- **Markdown Documentation**: `{es_id}.md`\n\n"
+                        f"## Files in Bundle\n\n"
+                        f"{file_list_md}\n\n"
+                        f"## Agent Instructions\n\n"
+                        f"1. Read `{es_id}.jsonld` first for machine-readable MLCommons Croissant 1.1 metadata, distributions, and provenance.\n"
+                        f"2. Read `{es_id}.md` for human-readable documentation, citations, and annotations.\n"
+                        f"3. To restore or update this dataset in a Semantic Croissant Vault, upload this ZIP via `POST /vault/doc/import`.\n"
+                    )
+                    zf.writestr("AGENTS.md", agents_content.encode("utf-8"))
+                    added_names.add("AGENTS.md")
+
             zip_bytes = zip_buffer.getvalue()
             return Response(
                 content=zip_bytes,
