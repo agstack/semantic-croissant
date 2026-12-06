@@ -1247,6 +1247,45 @@ async def proxy_vault_doc_raw(es_id: str, request: Request):
         return Response(content=resp.content, status_code=resp.status_code,
                         media_type=resp.headers.get("content-type", "text/markdown"))
 
+@app.post("/vault/doc/import")
+async def proxy_vault_doc_import(request: Request):
+    import httpx
+    from fastapi import Response
+    headers = {}
+    if "content-type" in request.headers:
+        headers["Content-Type"] = request.headers["content-type"]
+    cookie = request.headers.get("cookie")
+    if cookie:
+        headers["cookie"] = cookie
+    body = await request.body()
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        resp = await client.post("http://mcp:7070/vault/doc/import", content=body, headers=headers)
+        return Response(
+            content=resp.content,
+            status_code=resp.status_code,
+            media_type=resp.headers.get("content-type", "application/json"),
+        )
+
+@app.get("/vault/doc/export/{es_id}")
+async def proxy_vault_doc_export(es_id: str, request: Request):
+    import httpx
+    from fastapi import Response
+    headers = {}
+    cookie = request.headers.get("cookie")
+    if cookie:
+        headers["cookie"] = cookie
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        resp = await client.get(f"http://mcp:7070/vault/doc/export/{es_id}", headers=headers)
+        resp_headers = {}
+        if "content-disposition" in resp.headers:
+            resp_headers["Content-Disposition"] = resp.headers["content-disposition"]
+        return Response(
+            content=resp.content,
+            status_code=resp.status_code,
+            media_type=resp.headers.get("content-type", "application/zip"),
+            headers=resp_headers,
+        )
+
 @app.post("/vault/doc/update/{es_id}")
 async def proxy_vault_doc_update(es_id: str, request: Request):
     import httpx

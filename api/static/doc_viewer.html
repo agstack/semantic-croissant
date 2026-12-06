@@ -1,12 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Markdown Viewer</title>
-    <link rel="stylesheet" id="markdown-style" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.2.0/github-markdown-light.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/github.min.css" id="highlight-theme-light">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/github-dark.min.css" id="highlight-theme-dark" disabled>
+    <link rel="stylesheet" id="markdown-style"
+        href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.2.0/github-markdown-light.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/github.min.css"
+        id="highlight-theme-light">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/github-dark.min.css"
+        id="highlight-theme-dark" disabled>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
     <script>
@@ -30,7 +34,7 @@
             --border-color: #e1e4e8;
             --sidebar-bg: #f6f8fa;
         }
-        
+
         @media (prefers-color-scheme: dark) {
             :root:not([data-theme="light"]) {
                 --bg-color: #0d1117;
@@ -40,7 +44,7 @@
                 --sidebar-bg: #161b22;
             }
         }
-        
+
         :root[data-theme="dark"] {
             --bg-color: #0d1117;
             --text-color: #c9d1d9;
@@ -48,7 +52,7 @@
             --border-color: #30363d;
             --sidebar-bg: #161b22;
         }
-        
+
         body {
             margin: 0;
             padding: 0;
@@ -59,7 +63,7 @@
             height: 100vh;
             overflow: hidden;
         }
-        
+
         .header {
             position: absolute;
             top: 0;
@@ -79,20 +83,22 @@
             background: rgba(0, 0, 0, 0.06);
             color: var(--accent-color) !important;
         }
+
         [data-theme="dark"] .nav-pill:hover {
             background: rgba(255, 255, 255, 0.08);
         }
+
         [data-theme="dark"] .top-nav-bar {
             background: rgba(255, 255, 255, 0.04) !important;
         }
-        
+
         .main-container {
             display: flex;
             width: 100%;
             height: calc(100vh - 96px);
             margin-top: 96px;
         }
-        
+
         .sidebar {
             width: 250px;
             background: var(--sidebar-bg);
@@ -101,7 +107,7 @@
             padding: 20px 10px;
             flex-shrink: 0;
         }
-        
+
         .sidebar-item {
             padding: 5px 10px;
             cursor: pointer;
@@ -112,11 +118,11 @@
             margin-bottom: 2px;
             font-size: 14px;
         }
-        
+
         .sidebar-item:hover {
             background: var(--border-color);
         }
-        
+
         .content {
             flex: 1;
             overflow-y: auto;
@@ -127,7 +133,7 @@
             align-items: center;
             justify-content: flex-start;
         }
-        
+
         .markdown-body {
             box-sizing: border-box;
             min-width: 200px;
@@ -136,7 +142,7 @@
             padding: 45px;
             background-color: var(--bg-color);
         }
-        
+
         .theme-toggle {
             cursor: pointer;
             background: none;
@@ -145,7 +151,7 @@
             padding: 5px 10px;
             border-radius: 6px;
         }
-        
+
         .loading {
             display: flex;
             justify-content: center;
@@ -179,7 +185,7 @@
         }
 
         /* Style the top blockquote rendered by marked.js as a summary box instead of italicized quote */
-        .markdown-body > blockquote:first-of-type {
+        .markdown-body>blockquote:first-of-type {
             padding: 16px 20px;
             color: var(--text-color);
             background: var(--header-bg);
@@ -191,7 +197,8 @@
             line-height: 1.65;
             margin: 18px 0 24px 0;
         }
-        .markdown-body > blockquote:first-of-type p {
+
+        .markdown-body>blockquote:first-of-type p {
             margin: 0;
             color: var(--text-color);
         }
@@ -261,12 +268,13 @@
             transition: all 0.2s ease;
             cursor: pointer;
         }
+
         .dist-btn-download:hover {
             background: #0066cc;
             color: #ffffff !important;
             border-color: #0066cc;
             transform: translateY(-1px);
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
 
         .dist-btn-cdif {
@@ -283,12 +291,13 @@
             transition: all 0.2s ease;
             cursor: pointer;
         }
+
         .dist-btn-cdif:hover {
             background: #16a34a;
             color: #ffffff !important;
             border-color: #16a34a;
             transform: translateY(-1px);
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
 
         .dist-tools-container {
@@ -311,13 +320,14 @@
             cursor: pointer;
             padding: 0;
         }
+
         .dist-btn-tools:hover,
         .dist-btn-tools.active {
             background: #6366f1;
             color: #ffffff !important;
             border-color: #6366f1;
             transform: translateY(-1px);
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
 
         .dist-tools-menu {
@@ -377,10 +387,12 @@
             gap: 6px;
             transition: color 0.15s ease, opacity 0.15s ease;
         }
+
         .dist-file-link:hover {
             color: #2563eb;
             opacity: 0.85;
         }
+
         .dist-file-link svg {
             flex-shrink: 0;
         }
@@ -401,6 +413,7 @@
             box-sizing: border-box;
             padding: 20px;
         }
+
         #vault-file-viewer-container {
             background: var(--bg-color, #ffffff);
             color: var(--text-color, #1e293b);
@@ -415,6 +428,7 @@
             overflow: hidden;
             position: relative;
         }
+
         .vault-fv-header {
             display: flex;
             align-items: center;
@@ -425,12 +439,14 @@
             flex-shrink: 0;
             gap: 15px;
         }
+
         .vault-fv-title-wrap {
             display: flex;
             align-items: center;
             gap: 10px;
             min-width: 0;
         }
+
         .vault-fv-title {
             font-size: 1.05rem;
             font-weight: 700;
@@ -440,12 +456,14 @@
             text-overflow: ellipsis;
             margin: 0;
         }
+
         .vault-fv-actions {
             display: flex;
             align-items: center;
             gap: 8px;
             flex-shrink: 0;
         }
+
         .vault-fv-btn {
             display: inline-flex;
             align-items: center;
@@ -461,10 +479,12 @@
             text-decoration: none !important;
             transition: all 0.15s ease;
         }
+
         .vault-fv-btn:hover {
             background: var(--header-bg, #f1f5f9);
             border-color: #94a3b8;
         }
+
         .vault-fv-close {
             background: transparent;
             border: none;
@@ -480,10 +500,12 @@
             line-height: 1;
             transition: background 0.15s ease, color 0.15s ease;
         }
+
         .vault-fv-close:hover {
             background: #fee2e2;
             color: #ef4444;
         }
+
         .vault-fv-body {
             flex: 1;
             overflow: auto;
@@ -491,11 +513,13 @@
             background: var(--bg-color, #ffffff);
             position: relative;
         }
+
         .vault-fv-table {
             width: 100%;
             border-collapse: collapse;
             font-size: 0.85rem;
         }
+
         .vault-fv-table th {
             position: sticky;
             top: 0;
@@ -505,14 +529,17 @@
             border-bottom: 2px solid var(--border-color, #cbd5e1);
             z-index: 2;
         }
+
         .vault-fv-table td {
             padding: 6px 12px;
             border-bottom: 1px solid var(--border-color, #e2e8f0);
             white-space: nowrap;
         }
+
         .vault-fv-table tr:hover {
             background: rgba(0, 0, 0, 0.02);
         }
+
         .vault-fv-code {
             margin: 0;
             padding: 16px;
@@ -527,29 +554,89 @@
         }
     </style>
 </head>
+
 <body>
     <div class="header">
-        <div style="width: 270px; padding: 0; height: 100%; border-right: 1px solid var(--border-color); display: flex; align-items: center; box-sizing: border-box;">
+        <div
+            style="width: 270px; padding: 0; height: 100%; border-right: 1px solid var(--border-color); display: flex; align-items: center; box-sizing: border-box;">
             {{VAULT_LOGO_HTML}}
         </div>
-        <div style="display:flex; flex-direction:column; justify-content:center; gap:8px; align-items:flex-end; flex:1; padding-left:15px; height:100%;">
+        <div
+            style="display:flex; flex-direction:column; justify-content:center; gap:8px; align-items:flex-end; flex:1; padding-left:15px; height:100%;">
             <!-- Line 1: Vault, History and User pictogram higher on one line -->
             <div style="display:flex; gap:10px; align-items:center;">
-                <a href="/#vault" id="menu-vault" class="nav-pill active" style="color: var(--accent-color); background: rgba(26, 115, 232, 0.1); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-size: 0.8rem; transition: all 0.15s ease;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Vault</a>
-                <a href="/#history" id="menu-history" class="nav-pill" style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 14px; border: 1px solid var(--border-color); background: rgba(0, 0, 0, 0.03); font-size: 0.8rem; transition: all 0.15s ease;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> History</a>
+                <a href="/#vault" id="menu-vault" class="nav-pill active"
+                    style="color: var(--accent-color); background: rgba(26, 115, 232, 0.1); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-size: 0.8rem; transition: all 0.15s ease;"><svg
+                        width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg> Vault</a>
+                <a href="/#history" id="menu-history" class="nav-pill"
+                    style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 14px; border: 1px solid var(--border-color); background: rgba(0, 0, 0, 0.03); font-size: 0.8rem; transition: all 0.15s ease;"><svg
+                        width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg> History</a>
+                <button type="button" id="btn-import-zip" class="nav-pill"
+                    onclick="document.getElementById('import-zip-input').click()"
+                    title="Import a dataset ZIP archive into the Vault"
+                    style="color: var(--text-color); font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 14px; border: 1px solid var(--border-color); background: rgba(0, 0, 0, 0.03); font-size: 0.8rem; cursor: pointer; font-family: inherit; transition: all 0.15s ease;"><svg
+                        width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg> <span>Import</span></button>
+                <input type="file" id="import-zip-input" accept=".zip,application/zip" style="display:none;" onchange="handleImportZipFile(this)">
                 {{LOGIN_BUTTON_HTML}}
             </div>
             <!-- Line 2: Chat, Collections, Variables, Groups and Action Controls -->
             <div style="display:flex; gap:10px; align-items:center;">
-                <nav class="top-nav-bar" style="display: flex; align-items: center; gap: 4px; background: rgba(0, 0, 0, 0.03); border: 1px solid var(--border-color); padding: 3px 6px; border-radius: 20px; font-size: 0.82rem; margin-right: 5px;">
-                    <a href="/" id="menu-chat" class="nav-pill" style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> Chat</a>
-                    <a href="/collectionsindex" id="menu-collections" class="nav-pill" style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg> Collections</a>
-                    <a href="/variableindex" id="menu-variables" class="nav-pill" style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/><circle cx="18" cy="17" r="2"/></svg> Variables</a>
-                    <a href="/groups" id="menu-groups" class="nav-pill" style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> Groups</a>
+                <nav class="top-nav-bar"
+                    style="display: flex; align-items: center; gap: 4px; background: rgba(0, 0, 0, 0.03); border: 1px solid var(--border-color); padding: 3px 6px; border-radius: 20px; font-size: 0.82rem; margin-right: 5px;">
+                    <a href="/" id="menu-chat" class="nav-pill"
+                        style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg
+                            width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg> Chat</a>
+                    <a href="/collectionsindex" id="menu-collections" class="nav-pill"
+                        style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg
+                            width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z">
+                            </path>
+                        </svg> Collections</a>
+                    <a href="/variableindex" id="menu-variables" class="nav-pill"
+                        style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg
+                            width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;">
+                            <path d="M4 7h16" />
+                            <path d="M4 12h16" />
+                            <path d="M4 17h10" />
+                            <circle cx="18" cy="17" r="2" />
+                        </svg> Variables</a>
+                    <a href="/groups" id="menu-groups" class="nav-pill"
+                        style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg
+                            width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg> Groups</a>
                 </nav>
-                <button class="theme-toggle" onclick="document.getElementById('add-text-modal').style.display='flex'; setTimeout(()=>document.getElementById('add-text-input').focus(), 50);" style="background-color: #008855; color: white; border: none; font-weight: 500;">Add text</button>
-                <button class="theme-toggle" onclick="openAddResourceModal()" style="background-color: #006bb3; color: white; border: none; font-weight: 500;">Add resource</button>
-                <input type="text" id="global-search" placeholder="Search across all collections..." style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); width: 300px; font-family: inherit; font-size: 14px;" onkeydown="if(event.key === 'Enter') window.location.href = '/?q=' + encodeURIComponent('Search Croissant datasets for: ' + this.value)">
+                <button class="theme-toggle"
+                    onclick="document.getElementById('add-text-modal').style.display='flex'; setTimeout(()=>document.getElementById('add-text-input').focus(), 50);"
+                    style="background-color: #008855; color: white; border: none; font-weight: 500;">Add text</button>
+                <button class="theme-toggle" onclick="openAddResourceModal()"
+                    style="background-color: #006bb3; color: white; border: none; font-weight: 500;">Add
+                    resource</button>
+                <input type="text" id="global-search" placeholder="Search across all collections..."
+                    style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); width: 300px; font-family: inherit; font-size: 14px;"
+                    onkeydown="if(event.key === 'Enter') window.location.href = '/?q=' + encodeURIComponent('Search Croissant datasets for: ' + this.value)">
             </div>
         </div>
     </div>
@@ -576,14 +663,25 @@
                 </div>
                 <div class="vault-fv-actions">
                     <a id="vault-fv-ext-link" href="#" target="_blank" class="vault-fv-btn" title="Open in new tab">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                            <polyline points="15 3 21 3 21 9"></polyline>
+                            <line x1="10" y1="14" x2="21" y2="3"></line>
+                        </svg>
                         <span>Open Raw</span>
                     </a>
                     <a id="vault-fv-dl-link" href="#" download class="vault-fv-btn" title="Download File">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
                         <span>Download</span>
                     </a>
-                    <button class="vault-fv-close" onclick="closeVaultFileViewer()" title="Close Viewer">&times;</button>
+                    <button class="vault-fv-close" onclick="closeVaultFileViewer()"
+                        title="Close Viewer">&times;</button>
                 </div>
             </div>
             <div id="vault-fv-body" class="vault-fv-body">
@@ -591,43 +689,65 @@
             </div>
         </div>
     </div>
-    
-    <div id="share-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
-        <div style="background:var(--bg-color); padding:30px; border-radius:8px; border:1px solid var(--border-color); max-width:500px; width:90%; color:var(--text-color);">
+
+    <div id="share-modal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
+        <div
+            style="background:var(--bg-color); padding:30px; border-radius:8px; border:1px solid var(--border-color); max-width:500px; width:90%; color:var(--text-color);">
             <h2 style="margin-top:0;">Open with External AI</h2>
-            <p>To analyze this document with <strong>Claude</strong>, <strong>Codex</strong>, or <strong>Manus</strong>, copy the exact URL below and paste it into their chat window:</p>
-            <input type="text" id="share-url-input" readonly style="width:100%; padding:10px; margin-bottom:20px; box-sizing:border-box; background:var(--header-bg); border:1px solid var(--border-color); color:var(--text-color); border-radius:4px; font-family:monospace; font-size:1rem;" />
+            <p>To analyze this document with <strong>Claude</strong>, <strong>Codex</strong>, or <strong>Manus</strong>,
+                copy the exact URL below and paste it into their chat window:</p>
+            <input type="text" id="share-url-input" readonly
+                style="width:100%; padding:10px; margin-bottom:20px; box-sizing:border-box; background:var(--header-bg); border:1px solid var(--border-color); color:var(--text-color); border-radius:4px; font-family:monospace; font-size:1rem;" />
             <div style="display:flex; justify-content:flex-end; gap:10px;">
-                <button class="theme-toggle" onclick="document.getElementById('share-modal').style.display='none'">Close</button>
-                <button class="theme-toggle" onclick="navigator.clipboard.writeText(document.getElementById('share-url-input').value); alert('URL Copied to clipboard!'); document.getElementById('share-modal').style.display='none';">Copy URL</button>
+                <button class="theme-toggle"
+                    onclick="document.getElementById('share-modal').style.display='none'">Close</button>
+                <button class="theme-toggle"
+                    onclick="navigator.clipboard.writeText(document.getElementById('share-url-input').value); alert('URL Copied to clipboard!'); document.getElementById('share-modal').style.display='none';">Copy
+                    URL</button>
             </div>
         </div>
     </div>
 
-    <div id="ai-transmit-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
-        <div style="background:var(--bg-color); padding:30px; border-radius:8px; border:1px solid var(--border-color); max-width:400px; width:90%; color:var(--text-color); text-align: center;">
+    <div id="ai-transmit-modal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
+        <div
+            style="background:var(--bg-color); padding:30px; border-radius:8px; border:1px solid var(--border-color); max-width:400px; width:90%; color:var(--text-color); text-align: center;">
             <h2 style="margin-top:0;">Open in AI Assistant</h2>
-            <p style="margin-bottom: 10px;">Select your installed AI assistant to analyze this Croissant JSON-LD data:</p>
-            <div style="margin-bottom: 20px; font-size: 0.9rem; background: var(--header-bg); padding: 10px; border-radius: 4px; border: 1px solid var(--border-color); text-align: left;">
+            <p style="margin-bottom: 10px;">Select your installed AI assistant to analyze this Croissant JSON-LD data:
+            </p>
+            <div
+                style="margin-bottom: 20px; font-size: 0.9rem; background: var(--header-bg); padding: 10px; border-radius: 4px; border: 1px solid var(--border-color); text-align: left;">
                 <div style="margin-bottom: 5px; font-weight: bold;">Open your AI Assistant and copy-paste:</div>
                 <div style="display: flex; gap: 10px;">
-                    <input type="text" id="ai-prompt-input" readonly style="flex: 1; padding: 8px; background: var(--bg-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; font-family: monospace;" />
-                    <button class="theme-toggle" onclick="navigator.clipboard.writeText(document.getElementById('ai-prompt-input').value); alert('Prompt copied!');">Copy</button>
+                    <input type="text" id="ai-prompt-input" readonly
+                        style="flex: 1; padding: 8px; background: var(--bg-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; font-family: monospace;" />
+                    <button class="theme-toggle"
+                        onclick="navigator.clipboard.writeText(document.getElementById('ai-prompt-input').value); alert('Prompt copied!');">Copy</button>
                 </div>
             </div>
             <div style="display:flex; flex-direction:column; gap:10px;">
-                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;" onclick="window.location.href='claude://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🤖 Claude</button>
-                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;" onclick="window.location.href='cursor://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">💻 Codex (Cursor)</button>
-                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;" onclick="window.location.href='manus://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🦉 Manus</button>
-                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;" onclick="window.location.href='lmstudio://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🦙 LM Studio</button>
+                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;"
+                    onclick="window.location.href='claude://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🤖
+                    Claude</button>
+                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;"
+                    onclick="window.location.href='cursor://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">💻
+                    Codex (Cursor)</button>
+                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;"
+                    onclick="window.location.href='manus://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🦉
+                    Manus</button>
+                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;"
+                    onclick="window.location.href='lmstudio://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🦙
+                    LM Studio</button>
             </div>
             <div style="margin-top: 20px;">
-                <button class="theme-toggle" onclick="document.getElementById('ai-transmit-modal').style.display='none'">Cancel</button>
+                <button class="theme-toggle"
+                    onclick="document.getElementById('ai-transmit-modal').style.display='none'">Cancel</button>
             </div>
         </div>
     </div>
 
-    
+
     <style>
         .popup-btn {
             padding: 6px 12px;
@@ -639,31 +759,95 @@
             transition: all 0.2s ease;
             color: #fff;
         }
-        .btn-green { background: #10b981; }
-        .btn-green:hover { background: #059669; }
-        .btn-red { background: #ef4444; }
-        .btn-red:hover { background: #dc2626; }
-        .btn-blue { background: #3b82f6; }
-        .btn-blue:hover { background: #2563eb; }
-        .btn-close { color: var(--text-color); background: transparent; padding: 6px; border: none; cursor: pointer; transition: color 0.2s; }
-        .btn-close:hover { color: #ef4444; }
-        
+
+        .btn-green {
+            background: #10b981;
+        }
+
+        .btn-green:hover {
+            background: #059669;
+        }
+
+        .btn-red {
+            background: #ef4444;
+        }
+
+        .btn-red:hover {
+            background: #dc2626;
+        }
+
+        .btn-blue {
+            background: #3b82f6;
+        }
+
+        .btn-blue:hover {
+            background: #2563eb;
+        }
+
+        .btn-close {
+            color: var(--text-color);
+            background: transparent;
+            padding: 6px;
+            border: none;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .btn-close:hover {
+            color: #ef4444;
+        }
+
         #ask-dialog {
-            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            z-index: 3000; background: var(--main-bg); border: 1px solid var(--border-color);
-            border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); padding: 20px;
-            width: 400px; max-width: 90vw; color: var(--text-color);
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 3000;
+            background: var(--main-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            padding: 20px;
+            width: 400px;
+            max-width: 90vw;
+            color: var(--text-color);
         }
+
         #ask-dialog textarea {
-            width: 100%; height: 80px; margin: 10px 0; background: var(--sidebar-bg);
-            color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; padding: 8px;
+            width: 100%;
+            height: 80px;
+            margin: 10px 0;
+            background: var(--sidebar-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 8px;
         }
-        #ask-dialog .btn-row { display: flex; justify-content: flex-end; gap: 10px; }
-        #ask-answer { margin-top: 15px; padding: 10px; background: var(--sidebar-bg); border-radius: 4px; border: 1px solid var(--border-color); display: none; font-size: 0.9rem; white-space: pre-wrap; }
+
+        #ask-dialog .btn-row {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        #ask-answer {
+            margin-top: 15px;
+            padding: 10px;
+            background: var(--sidebar-bg);
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+            display: none;
+            font-size: 0.9rem;
+            white-space: pre-wrap;
+        }
     </style>
 
-    <div id="highlight-popup" style="display:none; position:absolute; z-index:2000; background:var(--header-bg); border:1px solid var(--border-color); border-radius:8px; box-shadow:0 8px 16px rgba(0,0,0,0.2); padding:10px; gap:10px; flex-direction:column; align-items:center;">
-        <div style="font-weight: bold; font-size: 1.1rem; color: var(--accent-color); border-bottom: 1px solid var(--border-color); padding-bottom: 5px; width: 100%; text-align: center;">Annotations: Human in the loop</div>
+    <div id="highlight-popup"
+        style="display:none; position:absolute; z-index:2000; background:var(--header-bg); border:1px solid var(--border-color); border-radius:8px; box-shadow:0 8px 16px rgba(0,0,0,0.2); padding:10px; gap:10px; flex-direction:column; align-items:center;">
+        <div
+            style="font-weight: bold; font-size: 1.1rem; color: var(--accent-color); border-bottom: 1px solid var(--border-color); padding-bottom: 5px; width: 100%; text-align: center;">
+            Annotations: Human in the loop</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
             <button class="popup-btn btn-green" id="btn-approve">Approve</button>
             <button class="popup-btn btn-red" id="btn-reject">Reject</button>
@@ -671,72 +855,111 @@
             <button class="popup-btn" style="background:#e3a800; color:#fff;" id="btn-note">Note</button>
             <button class="popup-btn btn-blue" id="btn-ask">Ask AI</button>
             <button class="popup-btn btn-blue" style="background: #8b5cf6;" id="btn-task">Task</button>
-            <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);" id="btn-close-popup">X</button>
+            <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);"
+                id="btn-close-popup">X</button>
         </div>
     </div>
-    
-    <div id="note-dialog" style="display:none; position:absolute; z-index:2000; background:var(--header-bg); border:1px solid var(--border-color); border-radius:8px; box-shadow:0 8px 16px rgba(0,0,0,0.2); padding:15px; width:300px;">
+
+    <div id="note-dialog"
+        style="display:none; position:absolute; z-index:2000; background:var(--header-bg); border:1px solid var(--border-color); border-radius:8px; box-shadow:0 8px 16px rgba(0,0,0,0.2); padding:15px; width:300px;">
         <h3 style="margin-top:0;">Add Note</h3>
-        <textarea id="note-input" style="width:100%; height:80px; margin-bottom:10px; background:var(--bg-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; padding:8px;" placeholder="Type your note here..."></textarea>
+        <textarea id="note-input"
+            style="width:100%; height:80px; margin-bottom:10px; background:var(--bg-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; padding:8px;"
+            placeholder="Type your note here..."></textarea>
         <div style="display:flex; justify-content:flex-end; gap:10px;">
-            <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);" onclick="document.getElementById('note-dialog').style.display='none'">Cancel</button>
+            <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);"
+                onclick="document.getElementById('note-dialog').style.display='none'">Cancel</button>
             <button class="popup-btn" style="background:#e3a800; color:#fff;" id="btn-submit-note">Save Note</button>
         </div>
     </div>
-    
-    <div id="ask-dialog" style="display:none; position:absolute; z-index:2000; background:var(--header-bg); border:1px solid var(--border-color); border-radius:8px; box-shadow:0 8px 16px rgba(0,0,0,0.2); padding:15px; width:450px; max-height:80vh; overflow-y:auto; flex-direction:column;">
-        <button class="popup-btn" style="position:absolute; top:10px; right:10px; background:var(--border-color); color:var(--text-color); width:24px; height:24px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; border:none; cursor:pointer;" onclick="document.getElementById('ask-dialog').style.display='none'">X</button>
+
+    <div id="ask-dialog"
+        style="display:none; position:absolute; z-index:2000; background:var(--header-bg); border:1px solid var(--border-color); border-radius:8px; box-shadow:0 8px 16px rgba(0,0,0,0.2); padding:15px; width:450px; max-height:80vh; overflow-y:auto; flex-direction:column;">
+        <button class="popup-btn"
+            style="position:absolute; top:10px; right:10px; background:var(--border-color); color:var(--text-color); width:24px; height:24px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; border:none; cursor:pointer;"
+            onclick="document.getElementById('ask-dialog').style.display='none'">X</button>
         <h3 style="margin-top:0; color: var(--accent-color); padding-right: 20px;">Ask AI about Selection</h3>
-        <div style="font-size:0.85rem; opacity:0.8; margin-bottom:10px; background: var(--bg-color); padding: 8px; border-radius: 4px; border: 1px solid var(--border-color); max-height:60px; overflow:hidden; text-overflow:ellipsis;"><strong>Context:</strong> <i id="ask-context-preview"></i></div>
-        <textarea id="ask-input" style="width:100%; height:80px; margin-bottom:10px; background:var(--bg-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; padding:8px; font-family:inherit; box-sizing: border-box;" placeholder="Type your question about the selected text..."></textarea>
+        <div
+            style="font-size:0.85rem; opacity:0.8; margin-bottom:10px; background: var(--bg-color); padding: 8px; border-radius: 4px; border: 1px solid var(--border-color); max-height:60px; overflow:hidden; text-overflow:ellipsis;">
+            <strong>Context:</strong> <i id="ask-context-preview"></i>
+        </div>
+        <textarea id="ask-input"
+            style="width:100%; height:80px; margin-bottom:10px; background:var(--bg-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; padding:8px; font-family:inherit; box-sizing: border-box;"
+            placeholder="Type your question about the selected text..."></textarea>
         <div class="btn-row" style="display:flex; justify-content:space-between; align-items:center; width:100%;">
-            <select id="popup-model-select" style="padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-family: inherit; max-width: 200px;"></select>
+            <select id="popup-model-select"
+                style="padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-family: inherit; max-width: 200px;"></select>
             <div style="display:flex; gap:10px;">
-                <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);" onclick="document.getElementById('ask-dialog').style.display='none'">Cancel</button>
+                <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);"
+                    onclick="document.getElementById('ask-dialog').style.display='none'">Cancel</button>
                 <button class="popup-btn btn-blue" id="btn-submit-ask">Submit</button>
             </div>
         </div>
     </div>
 
-    <div id="task-dialog" style="display:none; position:absolute; z-index:2000; background:var(--header-bg); border:1px solid var(--border-color); border-radius:8px; box-shadow:0 8px 16px rgba(0,0,0,0.2); padding:15px; width:450px; max-height:80vh; overflow-y:auto; flex-direction:column;">
-        <button class="popup-btn" style="position:absolute; top:10px; right:10px; background:var(--border-color); color:var(--text-color); width:24px; height:24px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; border:none; cursor:pointer;" onclick="document.getElementById('task-dialog').style.display='none'">X</button>
+    <div id="task-dialog"
+        style="display:none; position:absolute; z-index:2000; background:var(--header-bg); border:1px solid var(--border-color); border-radius:8px; box-shadow:0 8px 16px rgba(0,0,0,0.2); padding:15px; width:450px; max-height:80vh; overflow-y:auto; flex-direction:column;">
+        <button class="popup-btn"
+            style="position:absolute; top:10px; right:10px; background:var(--border-color); color:var(--text-color); width:24px; height:24px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; border:none; cursor:pointer;"
+            onclick="document.getElementById('task-dialog').style.display='none'">X</button>
         <h3 style="margin-top:0; color: #8b5cf6; padding-right: 20px;">Execute Task on Selection</h3>
-        <div style="font-size:0.85rem; opacity:0.8; margin-bottom:10px; background: var(--bg-color); padding: 8px; border-radius: 4px; border: 1px solid var(--border-color); max-height:60px; overflow:hidden; text-overflow:ellipsis;"><strong>Context:</strong> <i id="task-context-preview"></i></div>
-        <textarea id="task-input" style="width:100%; height:80px; margin-bottom:10px; background:var(--bg-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; padding:8px; font-family:inherit; box-sizing: border-box;" placeholder="Describe what you want to do (e.g. 'collect information about this')"></textarea>
+        <div
+            style="font-size:0.85rem; opacity:0.8; margin-bottom:10px; background: var(--bg-color); padding: 8px; border-radius: 4px; border: 1px solid var(--border-color); max-height:60px; overflow:hidden; text-overflow:ellipsis;">
+            <strong>Context:</strong> <i id="task-context-preview"></i>
+        </div>
+        <textarea id="task-input"
+            style="width:100%; height:80px; margin-bottom:10px; background:var(--bg-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; padding:8px; font-family:inherit; box-sizing: border-box;"
+            placeholder="Describe what you want to do (e.g. 'collect information about this')"></textarea>
         <div class="btn-row" style="display:flex; justify-content:space-between; align-items:center; width:100%;">
-            <select id="task-popup-model-select" style="padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-family: inherit; max-width: 200px;"></select>
+            <select id="task-popup-model-select"
+                style="padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-family: inherit; max-width: 200px;"></select>
             <div style="display:flex; gap:10px;">
-                <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);" onclick="document.getElementById('task-dialog').style.display='none'">Cancel</button>
-                <button class="popup-btn btn-blue" style="background: #8b5cf6;" id="btn-submit-task">Generate Prompt</button>
+                <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);"
+                    onclick="document.getElementById('task-dialog').style.display='none'">Cancel</button>
+                <button class="popup-btn btn-blue" style="background: #8b5cf6;" id="btn-submit-task">Generate
+                    Prompt</button>
             </div>
         </div>
     </div>
 
-    <div id="task-result-dialog" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:2500; justify-content:center; align-items:center;">
-        <div style="background:var(--bg-color); padding:30px; border-radius:8px; border:1px solid var(--border-color); max-width:600px; width:90%; color:var(--text-color); display:flex; flex-direction:column; max-height: 90vh;">
+    <div id="task-result-dialog"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:2500; justify-content:center; align-items:center;">
+        <div
+            style="background:var(--bg-color); padding:30px; border-radius:8px; border:1px solid var(--border-color); max-width:600px; width:90%; color:var(--text-color); display:flex; flex-direction:column; max-height: 90vh;">
             <h2 style="margin-top:0; color: #8b5cf6;">Task Plan Generated!</h2>
-            <p style="margin-bottom: 10px;">Here is the detailed instruction generated by Ollama. Save it to the Vault as a resource, and then execute it with Claude.</p>
-            <textarea id="task-result-output" style="width:100%; flex: 1; min-height: 250px; margin-bottom:15px; background:var(--header-bg); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; padding:10px; font-family:monospace; box-sizing: border-box; resize: vertical;" readonly></textarea>
-            
+            <p style="margin-bottom: 10px;">Here is the detailed instruction generated by Ollama. Save it to the Vault
+                as a resource, and then execute it with Claude.</p>
+            <textarea id="task-result-output"
+                style="width:100%; flex: 1; min-height: 250px; margin-bottom:15px; background:var(--header-bg); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; padding:10px; font-family:monospace; box-sizing: border-box; resize: vertical;"
+                readonly></textarea>
+
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap: wrap; gap: 10px;">
                 <div style="display:flex; gap:10px;">
-                    <button class="popup-btn" style="background:#28a745; color:#fff; font-weight: bold;" id="btn-save-task-resource">💾 Save to Vault as Resource</button>
-                    <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);" onclick="navigator.clipboard.writeText(document.getElementById('task-result-output').value); alert('Prompt copied to clipboard!');">📋 Copy</button>
+                    <button class="popup-btn" style="background:#28a745; color:#fff; font-weight: bold;"
+                        id="btn-save-task-resource">💾 Save to Vault as Resource</button>
+                    <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);"
+                        onclick="navigator.clipboard.writeText(document.getElementById('task-result-output').value); alert('Prompt copied to clipboard!');">📋
+                        Copy</button>
                 </div>
                 <div style="display:flex; gap:10px;">
-                    <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);" onclick="document.getElementById('task-result-dialog').style.display='none'">Close</button>
-                    <button class="popup-btn" style="background:#6366f1; color:#fff; font-weight: bold;" id="btn-open-claude-task">🤖 Open Claude</button>
+                    <button class="popup-btn" style="background:var(--border-color); color:var(--text-color);"
+                        onclick="document.getElementById('task-result-dialog').style.display='none'">Close</button>
+                    <button class="popup-btn" style="background:#6366f1; color:#fff; font-weight: bold;"
+                        id="btn-open-claude-task">🤖 Open Claude</button>
                 </div>
             </div>
-            <div id="task-save-status" style="margin-top: 10px; font-size: 0.85rem; color: #28a745; display: none; font-weight: bold;">Saved to Vault successfully!</div>
+            <div id="task-save-status"
+                style="margin-top: 10px; font-size: 0.85rem; color: #28a745; display: none; font-weight: bold;">Saved to
+                Vault successfully!</div>
         </div>
-    </div>    <script>
+    </div>
+    <script>
         let markdown = '';
         // Theme toggle logic
         const toggleBtn = document.getElementById('theme-toggle');
         const lightTheme = document.getElementById('highlight-theme-light');
         const darkTheme = document.getElementById('highlight-theme-dark');
-        
+
         function setTheme(isDark) {
             if (isDark) {
                 document.documentElement.setAttribute('data-theme', 'dark');
@@ -752,17 +975,17 @@
                 document.getElementById('markdown-style').href = "https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.2.0/github-markdown-light.min.css";
             }
         }
-        
+
         let isDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
         setTheme(isDarkMode);
-        
+
         if (toggleBtn) {
             toggleBtn.addEventListener('click', () => {
                 isDarkMode = !isDarkMode;
                 setTheme(isDarkMode);
             });
         }
-        
+
         document.addEventListener('DOMContentLoaded', () => {
             const bottomBtn = document.getElementById('theme-toggle');
             if (bottomBtn) {
@@ -776,7 +999,7 @@
         // Setup Marked.js with highlight.js and open links in new tab
         const renderer = new marked.Renderer();
         const originalLinkRenderer = renderer.link.bind(renderer);
-        renderer.link = function(href, title, text) {
+        renderer.link = function (href, title, text) {
             // Handle both marked v4 (href, title, text) and marked v5+ ({href, title, text})
             let linkHref = typeof href === 'object' && href !== null ? href.href : href;
             let linkTitle = typeof href === 'object' && href !== null ? href.title : title;
@@ -787,7 +1010,7 @@
 
         marked.setOptions({
             renderer: renderer,
-            highlight: function(code, lang) {
+            highlight: function (code, lang) {
                 const language = hljs.getLanguage(lang) ? lang : 'plaintext';
                 return hljs.highlight(code, { language }).value;
             },
@@ -818,7 +1041,7 @@
                     span.title = "Hidden text";
                 }
                 savedRange.surroundContents(span);
-            } catch(e) {
+            } catch (e) {
                 document.designMode = 'on';
                 document.execCommand('hiliteColor', false, color);
                 document.execCommand('backColor', false, color);
@@ -828,7 +1051,7 @@
             sel.removeAllRanges();
         }
 
-        document.querySelector('.content').addEventListener('mouseup', function(e) {
+        document.querySelector('.content').addEventListener('mouseup', function (e) {
             const selection = window.getSelection();
             const text = selection.toString().trim();
             if (text.length > 0 && e.target.id !== 'btn-close-popup') {
@@ -843,13 +1066,13 @@
             }
         });
 
-        document.addEventListener('mousedown', function(e) {
-            if (!highlightPopup.contains(e.target) && !['btn-approve','btn-reject','btn-hide','btn-note','btn-close-popup'].includes(e.target.id)) {
+        document.addEventListener('mousedown', function (e) {
+            if (!highlightPopup.contains(e.target) && !['btn-approve', 'btn-reject', 'btn-hide', 'btn-note', 'btn-close-popup'].includes(e.target.id)) {
                 highlightPopup.style.display = 'none';
             }
         });
 
-        btnClosePopup.addEventListener('click', function() {
+        btnClosePopup.addEventListener('click', function () {
             highlightPopup.style.display = 'none';
             window.getSelection().removeAllRanges();
         });
@@ -857,27 +1080,27 @@
         btnApprove.addEventListener('click', () => submitAction('approve'));
         btnReject.addEventListener('click', () => submitAction('reject'));
         btnHide.addEventListener('click', () => submitAction('hide'));
-        
+
         btnNote.addEventListener('click', () => {
             highlightPopup.style.display = 'none';
             document.getElementById('note-dialog').style.display = 'block';
             document.getElementById('note-input').value = '';
             document.getElementById('note-input').focus();
         });
-        
+
         document.getElementById('btn-submit-note').addEventListener('click', () => {
             document.getElementById('note-dialog').style.display = 'none';
             submitAction('note', document.getElementById('note-input').value);
         });
 
-        
+
         const btnAsk = document.getElementById('btn-ask');
         const askDialog = document.getElementById('ask-dialog');
         const askInput = document.getElementById('ask-input');
         const askContextPreview = document.getElementById('ask-context-preview');
         const btnSubmitAsk = document.getElementById('btn-submit-ask');
         const askAnswer = document.getElementById('ask-answer');
-        
+
         const btnTask = document.getElementById('btn-task');
         const taskDialog = document.getElementById('task-dialog');
         const taskInput = document.getElementById('task-input');
@@ -888,31 +1111,31 @@
             const block = document.createElement('span');
             block.className = 'ai-block';
             block.style.cssText = "display: block; margin: 15px 0; padding: 15px; background: var(--header-bg); border-left: 4px solid #8b5cf6; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); font-family: inherit; cursor: pointer;";
-            
+
             const header = document.createElement('span');
             header.style.cssText = "display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: var(--text-color); opacity: 0.8; font-weight: bold;";
             header.innerHTML = `<span><span class="toggle-icon" style="display:inline-block; margin-right:5px; transition: transform 0.2s;">${isCollapsed ? '▶' : '▼'}</span> 🤖 AI ${type}: ${title}</span><span style="background: var(--bg-color); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-color);">${modelName}</span>`;
-            
+
             const body = document.createElement('span');
             body.className = "markdown-body";
             body.style.cssText = "font-size: 0.95rem; background: transparent; padding: 0; margin-top: 10px; display: " + (isCollapsed ? "none" : "block") + "; cursor: text;";
             body.innerHTML = marked.parse(content);
-            
+
             block.appendChild(header);
             block.appendChild(body);
-            
+
             block.addEventListener('click', (e) => {
                 if (window.getSelection().toString().length > 0) return; // Allow text selection
                 const isHidden = body.style.display === 'none';
                 body.style.display = isHidden ? 'block' : 'none';
                 header.querySelector('.toggle-icon').textContent = isHidden ? '▼' : '▶';
             });
-            
+
             // Prevent clicks inside the body from toggling the block
             body.addEventListener('click', (e) => {
                 e.stopPropagation();
             });
-            
+
             return block;
         }
 
@@ -954,48 +1177,48 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'add', doc_id: getDocId(), prompt: question, text: answer })
-                }).catch(() => {});
+                }).catch(() => { });
             }
 
             const modal = document.createElement('div');
             modal.className = 'qa-response-modal';
             modal.style.cssText = "position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 9999;";
-            
+
             const modalContent = document.createElement('div');
             modalContent.style.cssText = "background: var(--bg-color); width: 80%; max-width: 800px; max-height: 80vh; overflow-y: auto; border-radius: 8px; padding: 25px; position: relative; box-shadow: 0 4px 15px rgba(0,0,0,0.2);";
-            
+
             const closeBtn = document.createElement('button');
             closeBtn.innerText = 'X';
             closeBtn.style.cssText = "position: absolute; top: 15px; right: 15px; background: #dc3545; color: white; border: none; border-radius: 4px; width: 30px; height: 30px; cursor: pointer; font-weight: bold;";
             closeBtn.onclick = () => document.body.removeChild(modal);
-            
+
             const modalTitle = document.createElement('h2');
             modalTitle.style.cssText = "margin-top: 0; margin-bottom: 20px; color: var(--accent-color); padding-right: 40px;";
             modalTitle.innerText = "Q&A Response";
-            
+
             const modalBody = document.createElement('div');
             modalBody.style.cssText = "line-height: 1.6;";
-            
+
             if (answer && !errorMsg) {
                 // Render answer using marked
                 modalBody.innerHTML = `<strong>Question:</strong> ${question}<hr><br>` + marked.parse(answer);
-                
+
                 modalContent.appendChild(closeBtn);
                 modalContent.appendChild(modalTitle);
                 modalContent.appendChild(modalBody);
-                
+
                 const currentQA = `**Question:** ${question}\n\n**Answer by ${modelUsed}:**\n${answer}`;
                 // Avoid polluting snippet annotations with the entire bloated main document context
-                const cleanContext = (originalContext && !originalContext.includes('=== MAIN DOCUMENT ===') && originalContext.length < 500) 
-                    ? `**Context:**\n> ${originalContext.replace(/\n/g, '\n> ')}\n\n` 
+                const cleanContext = (originalContext && !originalContext.includes('=== MAIN DOCUMENT ===') && originalContext.length < 500)
+                    ? `**Context:**\n> ${originalContext.replace(/\n/g, '\n> ')}\n\n`
                     : '';
-                const fullQA_for_save = cleanContext + 
-                    (historyQA.length > 0 ? `=== PREVIOUS Q&A ===\n${historyQA.join('\n\n---\n\n')}\n\n=== CURRENT Q&A ===\n` : '') + 
+                const fullQA_for_save = cleanContext +
+                    (historyQA.length > 0 ? `=== PREVIOUS Q&A ===\n${historyQA.join('\n\n---\n\n')}\n\n=== CURRENT Q&A ===\n` : '') +
                     currentQA;
-                
+
                 const actionsRow = document.createElement('div');
                 actionsRow.style.cssText = "display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;";
-                
+
                 const saveBtn = document.createElement('button');
                 saveBtn.innerText = 'Save Q&A';
                 saveBtn.style.cssText = "padding: 8px 16px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;";
@@ -1003,25 +1226,25 @@
                     saveBtn.disabled = true;
                     saveBtn.innerText = 'Saving...';
                     const docId = getDocId();
-                    
+
                     if (isGlobalDocAsk) {
                         try {
                             const appendedContent = `\n\n---\n\n### Q&A\n\n**Question:** ${question}\n\n**Answer (by ${modelUsed}):**\n${answer}`;
                             const newMarkdown = markdown + appendedContent;
-                            
+
                             const res = await fetch(`/vault/doc/update/${docId}`, {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({ markdown: newMarkdown })
                             });
-                            
+
                             if (res.ok) {
                                 markdown = newMarkdown;
                                 const contentDiv = document.getElementById('md-content');
                                 const appendedDiv = document.createElement('div');
                                 appendedDiv.innerHTML = marked.parse(appendedContent);
                                 contentDiv.appendChild(appendedDiv);
-                                
+
                                 // Create separate Croissant file and link it to master
                                 try {
                                     await fetch(`/vault/approve/${docId}`, {
@@ -1032,7 +1255,7 @@
                                 } catch (e) {
                                     console.error('Failed to create Croissant annotation file:', e);
                                 }
-                                
+
                                 saveBtn.innerText = 'Appended to Document!';
                                 window.location.reload();
                             } else {
@@ -1064,16 +1287,16 @@
                         }
                     }
                 };
-                
+
                 const showNextInput = (remember) => {
                     actionsRow.innerHTML = '';
                     const inputArea = document.createElement('textarea');
                     inputArea.style.cssText = "width:100%; height:80px; margin-bottom:10px; padding:8px; border-radius:4px; border:1px solid #ccc; font-family:inherit;";
                     inputArea.placeholder = remember ? "Ask a follow-up question..." : "Ask another question about the same text...";
-                    
+
                     const btnContainer = document.createElement('div');
                     btnContainer.style.cssText = "display:flex; gap:10px; width:100%;";
-                    
+
                     const cancelBtn = document.createElement('button');
                     cancelBtn.innerText = "Cancel";
                     cancelBtn.style.cssText = "padding: 8px 16px; background: #ccc; color: #333; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;";
@@ -1083,7 +1306,7 @@
                         actionsRow.appendChild(askAgainBtn);
                         actionsRow.appendChild(rememberBtn);
                     };
-                    
+
                     const submitBtn = document.createElement('button');
                     submitBtn.innerText = "Ask AI";
                     submitBtn.style.cssText = "padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;";
@@ -1092,15 +1315,15 @@
                         if (!nextQ) return;
                         submitBtn.disabled = true;
                         submitBtn.innerText = "Thinking...";
-                        
+
                         let fetchContext = originalContext;
                         let newHistory = [...historyQA];
-                        
+
                         if (remember) {
                             fetchContext = originalContext + `\n\n=== PREVIOUS Q&A ===\n${historyQA.join('\n\n')}\n\n${currentQA}`;
                             newHistory.push(currentQA);
                         }
-                        
+
                         const currentDocId = (typeof getDocId === 'function') ? getDocId() : (window.docId || '');
                         try {
                             const res = await fetch('/vault/ask', {
@@ -1120,7 +1343,7 @@
                             showQAModal(nextQ, null, err.message, originalContext, newHistory, modelUsed, isGlobalDocAsk);
                         }
                     };
-                    
+
                     btnContainer.appendChild(cancelBtn);
                     btnContainer.appendChild(submitBtn);
                     actionsRow.appendChild(inputArea);
@@ -1156,7 +1379,7 @@
                 modalContent.appendChild(modalTitle);
                 modalContent.appendChild(modalBody);
             }
-            
+
             modal.appendChild(modalContent);
             document.body.appendChild(modal);
         }
@@ -1165,12 +1388,12 @@
             const question = askInput.value.trim();
             const selectedModel = document.getElementById('popup-model-select').value;
             if (!question) return;
-            
+
             btnSubmitAsk.disabled = true;
             btnSubmitAsk.textContent = 'Thinking...';
-            
+
             const currentDocId = (typeof getDocId === 'function') ? getDocId() : (window.docId || '');
-            
+
             try {
                 const response = await fetch('/vault/ask', {
                     method: 'POST',
@@ -1178,10 +1401,10 @@
                     body: JSON.stringify({ context: currentSelection, question: question, model: selectedModel, doc_id: currentDocId })
                 });
                 const result = await response.json();
-                
+
                 // Hide popup dialog
                 document.getElementById('ask-dialog').style.display = 'none';
-                
+
                 if (result.success) {
                     insertInlineAIBlock('Answer', question, result.answer, selectedModel);
                     showQAModal(question, result.answer, null, currentSelection, [], selectedModel);
@@ -1192,7 +1415,7 @@
                 document.getElementById('ask-dialog').style.display = 'none';
                 showQAModal(question, null, err.message, currentSelection, [], selectedModel);
             }
-            
+
             btnSubmitAsk.disabled = false;
             btnSubmitAsk.textContent = 'Submit';
         });
@@ -1201,16 +1424,16 @@
             const taskRequest = taskInput.value.trim();
             const selectedModel = document.getElementById('task-popup-model-select').value;
             if (!taskRequest) return;
-            
+
             btnSubmitTask.disabled = true;
             btnSubmitTask.textContent = 'Saving Context & Generating...';
-            
+
             const docId = getDocId();
             const baseUrl = window.location.origin;
             const originalResourceUrl = baseUrl + window.location.pathname;
 
             let snippetUrl = '';
-            
+
             // 1. Save the highlighted text to Vault first to get its own identifier
             try {
                 const saveRes = await fetch(`/vault/approve/${docId}`, {
@@ -1225,9 +1448,9 @@
             } catch (err) {
                 console.warn("Failed to save snippet before task generation:", err);
             }
-            
+
             const metaPrompt = `You are an expert AI orchestrator. The user wants to perform a task: "${taskRequest}". Based on the provided context, write a very detailed, step-by-step prompt that the user can copy and paste into Claude (or another AI assistant). The prompt must instruct Claude to: 1. Read the provided context, 2. Execute the task thoroughly, 3. Use available tools (like the MCP server) to update the Croissant/Vault document by APPENDING the new information (do NOT overwrite the existing document), and explicitly include an indication of which AI model generated the new information.\n\nCRITICAL: You MUST explicitly include the following links in the generated prompt so Claude knows exactly what resources to access:\n- Original Resource: ${originalResourceUrl}\n- Highlighted Text Snippet: ${snippetUrl || 'Not available'}\n\nDo not forget to put these URLs directly into the prompt you generate!`;
-            
+
             try {
                 const response = await fetch('/vault/ask', {
                     method: 'POST',
@@ -1235,16 +1458,16 @@
                     body: JSON.stringify({ context: currentSelection, question: metaPrompt, model: selectedModel })
                 });
                 const result = await response.json();
-                
+
                 document.getElementById('task-dialog').style.display = 'none';
-                
+
                 if (result.success) {
                     insertInlineAIBlock('Task Plan', taskRequest, result.answer, selectedModel);
                     const taskResultOutput = document.getElementById('task-result-output');
                     taskResultOutput.value = result.answer;
                     document.getElementById('task-result-dialog').style.display = 'flex';
                     document.getElementById('task-save-status').style.display = 'none';
-                    
+
                     const btnSaveTask = document.getElementById('btn-save-task-resource');
                     btnSaveTask.disabled = false;
                     btnSaveTask.innerText = '💾 Save to Vault as Resource';
@@ -1273,12 +1496,12 @@
                             btnSaveTask.innerText = '💾 Save to Vault as Resource';
                         }
                     };
-                    
+
                     const btnOpenClaudeTask = document.getElementById('btn-open-claude-task');
                     btnOpenClaudeTask.onclick = () => {
                         window.location.href = 'claude://' + window.location.href;
                     };
-                    
+
                 } else {
                     alert('Error generating task: ' + result.error);
                 }
@@ -1286,7 +1509,7 @@
                 document.getElementById('task-dialog').style.display = 'none';
                 alert('Failed to connect to backend: ' + err.message);
             }
-            
+
             btnSubmitTask.disabled = false;
             btnSubmitTask.textContent = 'Generate Prompt';
         });
@@ -1296,11 +1519,11 @@
             if (action === 'reject') color = '#ffcccc';
             if (action === 'hide') color = '#000000';
             if (action === 'note') color = '#ffeb3b';
-            
+
             const text = currentSelection;
             highlightPopup.style.display = 'none';
             applyHighlight(color);
-            
+
             const vaultId = getDocId();
             const loadingAlert = document.createElement('div');
             let actionText = "Approving snippet";
@@ -1328,7 +1551,7 @@
                 const result = await response.json();
                 if (result.success) {
                     loadingAlert.innerHTML = `<strong>Success!</strong> Original document updated.<br>New snippet saved to Vault ID: <code>${result.new_id}</code><br><br><a href="/vault/doc/${result.new_id}" style="color:var(--text-color); text-decoration:underline;" target="_blank">View Snippet</a>`;
-                    
+
                     // Update URL state since a new version was created
                     if (result.updated_orig_id) {
                         history.replaceState(null, null, '/vault/doc/' + result.updated_orig_id);
@@ -1339,7 +1562,7 @@
             } catch (err) {
                 loadingAlert.textContent = "Error: " + err.message;
             }
-            setTimeout(() => { if(loadingAlert.parentNode) loadingAlert.parentNode.removeChild(loadingAlert); }, 15000);
+            setTimeout(() => { if (loadingAlert.parentNode) loadingAlert.parentNode.removeChild(loadingAlert); }, 15000);
         };
 
 
@@ -1347,20 +1570,20 @@
         function generateTOC(container) {
             const headings = container.querySelectorAll('h1, h2, h3');
             const toc = document.getElementById('toc');
-            
+
             if (headings.length === 0) {
                 toc.style.display = 'none';
                 return;
             }
-            
+
             let firstH1 = null;
             const excludedTocTitles = new Set(['question', 'answer', 'prompt', 'response', 'ask the document']);
-            
+
             headings.forEach(heading => {
                 if (!heading.id) {
                     heading.id = heading.textContent.trim().toLowerCase().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-');
                 }
-                
+
                 if (!firstH1 && heading.tagName === 'H1') {
                     firstH1 = heading.textContent;
                 }
@@ -1372,22 +1595,22 @@
                 if (heading.closest('#ask-doc-container')) {
                     return;
                 }
-                
+
                 const level = parseInt(heading.tagName.substring(1));
                 const item = document.createElement('a');
                 item.className = 'sidebar-item';
                 item.href = '#' + heading.id;
                 item.textContent = cleanHeadingText;
                 item.style.paddingLeft = `${(level - 1) * 15 + 10}px`;
-                
+
                 item.addEventListener('click', (e) => {
                     e.preventDefault();
                     document.getElementById(heading.id).scrollIntoView({ behavior: 'smooth' });
                 });
-                
+
                 toc.appendChild(item);
             });
-            
+
             if (firstH1) {
                 document.title = firstH1 + " - Markdown Viewer";
             }
@@ -1396,43 +1619,43 @@
         // Fetch document
         async function loadDocument() {
             const docId = getDocId();
-            
+
             if (!docId) {
                 document.getElementById('loading').textContent = "No document ID specified.";
                 return;
             }
-            
-            
+
+
             try {
                 // Fetch the raw markdown from the vault API
                 const response = await fetch(`/vault/doc/raw/${docId}`, { cache: 'no-store' });
-                
+
                 if (!response.ok) {
                     throw new Error(`Document not found (${response.status})`);
                 }
-                
+
                 markdown = await response.text();
                 const baseDocId = docId.replace(/\.(md|jsonld|csv|xlsx)$/i, '');
                 const rootId = baseDocId.replace(/(_Agents|_README|_datacard|_datamap_\d+|_vision_table_\d+|_image_\d+)$/i, '');
                 if (rootId && rootId !== baseDocId) {
                     markdown = `> [← Back to Root Document (${rootId})](/vault/doc/${rootId})\n\n` + markdown;
                 }
-                
+
                 // Strip existing [View Croissant JSON-LD Data] text from markdown
                 markdown = markdown.replace(/\[View Croissant JSON-LD Data\]\([^)]+\)/gi, '');
-                
+
                 // Strip existing baked-in Make public button from markdown
                 markdown = markdown.replace(/<button[\s\S]*?>Make public<\/button>/gi, '');
-                
+
                 // Keep a clean copy of the raw document markdown for the Editor (before UI banners & distribution tables are injected)
                 let editableMarkdown = markdown
                     .replace(/\n*---\n\*\*Digital Signature:\*\*[\s\S]*$/i, '')
                     .trim();
-                
+
                 // Decrease size of large headings
                 markdown = markdown.replace(/^#\s+Citation:/gm, '### Citation:');
                 markdown = markdown.replace(/^#\s+🥐/gm, '## 🥐');
-                
+
 
                 function normalizeVaultUrl(u) {
                     if (!u || typeof u !== 'string') return u;
@@ -1449,7 +1672,7 @@
 
                 function renderJsonLd(data) {
                     let html = `<div style="font-family: var(--font-family, sans-serif); color: var(--text-color);">`;
-                    
+
                     // Source banner linking extracted Markdown
                     let sourceMdUrl = `/vault/doc/${docId}.md`;
                     if (data.isBasedOn) {
@@ -1491,16 +1714,16 @@
                             <div>${data.description}</div>
                         </div>`;
                     }
-                    
+
                     // Metadata Table
                     html += `<h3 style="border-bottom: 1px solid var(--border-color); padding-bottom: 5px; margin-top: 30px;">Core Metadata</h3>`;
                     html += `<table style="width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.95rem;">`;
                     html += `<tbody>`;
-                    
+
                     const skipKeys = ['@context', '@type', 'name', 'url', 'description', 'distribution', 'recordSet', 'fileObject', 'fileSet', 'isBasedOn', '_source_url', '_markdown_text', '_full_text'];
                     for (const [key, value] of Object.entries(data)) {
                         if (skipKeys.includes(key)) continue;
-                        
+
                         let valHtml = '';
                         if (typeof value === 'object' && value !== null) {
                             if (Array.isArray(value)) {
@@ -1516,7 +1739,7 @@
                                 valHtml = sVal;
                             }
                         }
-                        
+
                         html += `
                         <tr style="border-bottom: 1px solid var(--border-color, #eee);">
                             <td style="padding: 10px; font-weight: bold; width: 30%; color: #555;">${key}</td>
@@ -1524,14 +1747,14 @@
                         </tr>`;
                     }
                     html += `</tbody></table>`;
-                    
+
                     // Distributions / Files
                     const dists = data.distribution || data.fileObject || data.fileSet;
                     if (dists && Array.isArray(dists) && dists.length > 0) {
                         html += `<h3 style="border-bottom: 1px solid var(--border-color); padding-bottom: 5px; margin-top: 30px;">Files & Distributions</h3>`;
                         html += `<table class="dist-table">`;
                         html += `<thead><tr><th>File</th><th>Title</th><th>Format</th><th>Size</th><th style="text-align: center;">Download</th><th style="text-align: center;">CDIF</th><th style="text-align: center;">Tools</th></tr></thead><tbody>`;
-                        
+
                         dists.forEach((d, idx) => {
                             const name = d.name || d['@id'] || 'File';
                             let title = d.title || d.description || d.headline || d.alternateName || '';
@@ -1559,7 +1782,7 @@
                                 cdifHtml = `<a href="${cdifHref}" target="_blank" class="dist-btn-cdif" title="Export to CDIF (DDI-CDI JSON-LD)">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                                 </a>`;
-                                
+
                                 const safeName = name.replace(/"/g, '&quot;');
                                 const safeUrl = targetContentUrl.replace(/"/g, '&quot;');
                                 toolsHtml = `
@@ -1617,7 +1840,7 @@
                         });
                         html += `</tbody></table>`;
                     }
-                    
+
                     // Record Sets
                     if (data.recordSet && Array.isArray(data.recordSet)) {
                         html += `<h3 style="border-bottom: 1px solid var(--border-color); padding-bottom: 5px; margin-top: 30px;">Record Sets (Schema)</h3>`;
@@ -1685,7 +1908,7 @@
                             }
 
                             if (rs.description) html += `<p style="font-size: 0.9rem; margin-top: 5px; margin-bottom: 12px; color: #334155;">${rs.description}</p>`;
-                            
+
                             if (rs.field && Array.isArray(rs.field)) {
                                 html += `<table style="width: 100%; font-size: 0.85rem; border-collapse: collapse; margin-top: 10px; background: #fff; border: 1px solid var(--border-color); border-radius: 4px;">`;
                                 html += `<thead><tr style="background: var(--header-bg, #f1f5f9);"><th style="padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border-color);">Field</th><th style="padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border-color);">Type</th><th style="padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border-color);">Description</th></tr></thead><tbody>`;
@@ -1707,7 +1930,7 @@
                             html += `</div>`;
                         });
                     }
-                    
+
                     html += `</div>`;
                     return html;
                 }
@@ -1717,7 +1940,7 @@
                     if (!mdText || typeof mdText !== 'string') return mdText;
                     const distHeaderIdx = mdText.indexOf('### Files & Distributions');
                     if (distHeaderIdx === -1) return mdText;
-                    
+
                     // If it already contains a table format, return as is
                     const afterHeader = mdText.substring(distHeaderIdx);
                     const nextHeaderMatch = afterHeader.search(/\n###\s+|\n##\s+/);
@@ -1740,7 +1963,7 @@
                             let size = '-';
                             let downloadAct = '-';
                             let cdifAct = '-';
-                            
+
                             for (let i = 1; i < lines.length; i++) {
                                 const l = lines[i];
                                 const titleMatch = l.match(/^-\s*\*\*(?:Title|Description):\*\*\s*(.*)$/i);
@@ -1749,7 +1972,7 @@
                                 if (fmtMatch) { fmt = fmtMatch[1].trim(); continue; }
                                 const sizeMatch = l.match(/^-\s*\*\*Size:\*\*\s*(.*)$/i);
                                 if (sizeMatch) { size = sizeMatch[1].trim(); continue; }
-                                
+
                                 const dlMatch = l.match(/\[(?:Download|📥)\]\((.*?)\)/i);
                                 if (dlMatch) {
                                     downloadAct = `[📥](${dlMatch[1]})`;
@@ -1761,7 +1984,7 @@
                             }
                             rows.push(`| **${fileName.replace(/\|/g, '\\|')}** | ${title.replace(/\|/g, '\\|')} | ${fmt.replace(/\|/g, '\\|')} | ${size.replace(/\|/g, '\\|')} | ${downloadAct} | ${cdifAct} | [⚙️](#tools) |`);
                         });
-                        
+
                         if (rows.length === 0) return match;
                         return header + '\n| File | Title | Format | Size | Download | CDIF | Tools |\n|---|---|---|---|:---:|:---:|:---:|\n' + rows.join('\n') + '\n\n';
                     });
@@ -1786,7 +2009,7 @@
                                     isCroissantRendered = true;
                                 }
                             }
-                        } catch(errJsonld) {
+                        } catch (errJsonld) {
                             // ignore and proceed with markdown
                         }
                     }
@@ -1810,7 +2033,7 @@
                                     </div>
                                 </div>\n\n`;
                             }
-                        } catch(e) {}
+                        } catch (e) { }
 
                         // Not JSON, strip internal metadata rows if present in markdown table
                         markdown = markdown.replace(/\|\s*\*\*_(?:source_url|markdown_text|full_text)\*\*\s*\|[^\n]*\n?/g, '');
@@ -1901,14 +2124,14 @@
                         }
                     }
                 }
-                
+
                 // Normalize vault links in markdown body (e.g. [doc.csv](./doc.csv) or absolute localhost urls)
                 markdown = markdown.replace(/\[([^\]]+)\]\(\.\/([^\)]+)\)/g, '[$1](/vault/$2)');
                 markdown = markdown.replace(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/(vault\/[^\s\)\"\'\>]+)/g, `${window.location.origin}/$1`);
                 markdown = markdown.replace(/https?:\/\/[^\/\s\)\"\'\>]+\/(vault\/[^\s\)\"\'\>]+)/g, `${window.location.origin}/$1`);
 
                 const htmlContent = marked.parse(markdown);
-                
+
                 const contentDiv = document.getElementById('md-content');
                 contentDiv.innerHTML = htmlContent;
 
@@ -2051,24 +2274,24 @@
                     label.textContent = 'Summary';
                     firstBq.insertBefore(label, firstBq.firstChild);
                 }
-                
+
                 // Inject unified action toolbar
                 const actionToolbar = document.createElement('div');
                 actionToolbar.id = 'action-toolbar';
                 actionToolbar.style.cssText = 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; width: 100%;';
-                
+
                 const toolbarLeft = document.createElement('div');
                 toolbarLeft.id = 'action-toolbar-left';
                 toolbarLeft.style.cssText = 'display: flex; gap: 10px; align-items: center;';
                 actionToolbar.appendChild(toolbarLeft);
-                
+
                 const toolbarRight = document.createElement('div');
                 toolbarRight.id = 'action-toolbar-right';
                 toolbarRight.style.cssText = 'display: flex; gap: 10px; align-items: center;';
                 actionToolbar.appendChild(toolbarRight);
-                
+
                 const btnStyle = 'padding: 4px 12px; border-radius: 4px; border: 1px solid var(--border-color); cursor: pointer; background: var(--header-bg); color: var(--text-color); font-size: 0.85rem; text-decoration: none; display: flex; align-items: center; gap: 5px;';
-                
+
                 // Markdown button (Right)
                 const btnMd = document.createElement('a');
                 btnMd.href = `/vault/doc/raw/${docId}`;
@@ -2076,7 +2299,7 @@
                 btnMd.innerHTML = '📝 Markdown';
                 btnMd.style.cssText = btnStyle;
                 toolbarRight.appendChild(btnMd);
-                
+
                 // JSON-LD button (Right)
                 const btnJson = document.createElement('a');
                 btnJson.href = `/vault/${docId}.jsonld`;
@@ -2084,7 +2307,7 @@
                 btnJson.innerHTML = '🥐 Croissant (JSON-LD)';
                 btnJson.style.cssText = btnStyle;
                 toolbarRight.appendChild(btnJson);
-                
+
                 // Open in AI button (Right)
                 const btnOpenAi = document.createElement('button');
                 btnOpenAi.innerHTML = '🤖 Open in AI';
@@ -2094,11 +2317,11 @@
                     document.getElementById('ai-transmit-modal').style.display = 'flex';
                 };
                 toolbarRight.appendChild(btnOpenAi);
-                
+
                 // --- ASK DOCUMENT FEATURE ---
                 const askDocContainer = document.createElement('div');
                 askDocContainer.style.cssText = "margin-bottom: 20px; padding: 15px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--header-bg);";
-                
+
                 const askDocHeaderRow = document.createElement('div');
                 askDocHeaderRow.style.cssText = "display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap;";
 
@@ -2167,13 +2390,23 @@
                 };
                 askDocHeaderLeft.appendChild(moveToChatBtn);
 
+                const exportZipBtn = document.createElement('button');
+                exportZipBtn.id = 'btn-export-zip';
+                exportZipBtn.type = 'button';
+                exportZipBtn.title = 'Download all files from this dataset as a ZIP archive';
+                exportZipBtn.style.cssText = "display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 0.82rem; font-weight: 600; border-radius: 5px; border: 1px solid #6d28d9; background: #6d28d9; color: #ffffff; cursor: pointer; transition: all 0.15s ease;";
+                const exportIconSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+                exportZipBtn.innerHTML = `${exportIconSvg} <span>Export</span>`;
+                exportZipBtn.onclick = () => exportDatasetZip();
+                askDocHeaderLeft.appendChild(exportZipBtn);
+
                 askDocHeaderLeft.appendChild(refreshStatusSpan);
                 askDocHeaderRow.appendChild(askDocHeaderLeft);
                 askDocContainer.appendChild(askDocHeaderRow);
-                
+
                 const askDocFlex = document.createElement('div');
                 askDocFlex.style.cssText = "display: flex; gap: 10px; align-items: center;";
-                
+
                 const askDocInput = document.createElement('input');
                 askDocInput.type = 'text';
                 askDocInput.placeholder = 'Ask a question about this dataset...';
@@ -2184,20 +2417,20 @@
                         askDocBtn.click();
                     }
                 });
-                
+
                 const askDocModelSelect = document.createElement('select');
                 askDocModelSelect.style.cssText = "padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-family: inherit; max-width: 200px;";
-                
+
                 const askDocBtn = document.createElement('button');
                 askDocBtn.innerText = 'Ask';
                 askDocBtn.style.cssText = "padding: 8px 16px; background: black; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;";
-                
+
                 askDocFlex.appendChild(askDocInput);
                 askDocFlex.appendChild(askDocBtn);
                 askDocFlex.appendChild(askDocModelSelect);
                 askDocContainer.appendChild(askDocFlex);
-                
-                
+
+
                 // Fetch models
                 fetch('/vault/models')
                     .then(res => res.json())
@@ -2225,7 +2458,7 @@
                                 }) ||
                                 models.find(m => !m.id.includes('-cloud')) ||
                                 models[0];
-                            
+
                             models.forEach(m => {
                                 const opt = document.createElement('option');
                                 opt.value = m.id;
@@ -2234,7 +2467,7 @@
                                     opt.selected = true;
                                 }
                                 askDocModelSelect.appendChild(opt);
-                                
+
                                 const opt2 = opt.cloneNode(true);
                                 document.getElementById('popup-model-select').appendChild(opt2);
                                 const opt3 = opt.cloneNode(true);
@@ -2257,18 +2490,18 @@
                         document.getElementById('popup-model-select').appendChild(opt.cloneNode(true));
                         document.getElementById('task-popup-model-select').appendChild(opt.cloneNode(true));
                     });
-                    
+
                 askDocBtn.onclick = async () => {
                     const question = askDocInput.value.trim();
                     if (!question) return;
-                    
+
                     const model = askDocModelSelect.value;
                     askDocBtn.disabled = true;
                     askDocBtn.innerText = 'Thinking...';
-                    
+
                     // Build context: Current document + linked markdown files
                     let fullContext = "=== MAIN DOCUMENT ===\n" + markdown + "\n";
-                    
+
                     // Find all linked markdown files (basic regex for vault docs)
                     const linkRegex = /\[.*?\]\(\/vault\/doc\/([a-zA-Z0-9_-]+)\)/g;
                     let match;
@@ -2276,16 +2509,16 @@
                     while ((match = linkRegex.exec(markdown)) !== null) {
                         linkedIds.add(match[2]);
                     }
-                    
+
                     // Also check for raw URLs in the text just in case
                     const rawUrlRegex = /\/vault\/doc\/([a-zA-Z0-9_-]+)/g;
                     while ((match = rawUrlRegex.exec(markdown)) !== null) {
                         linkedIds.add(match[1]);
                     }
-                    
+
                     // Remove current docId from linked
                     linkedIds.delete(docId);
-                    
+
                     // Fetch linked docs
                     for (const id of linkedIds) {
                         try {
@@ -2294,9 +2527,9 @@
                                 const txt = await res.text();
                                 fullContext += `\n=== LINKED DOCUMENT (ID: ${id}) ===\n${txt}\n`;
                             }
-                        } catch(e) {}
+                        } catch (e) { }
                     }
-                    
+
                     const currentDocId = (typeof getDocId === 'function') ? getDocId() : (window.docId || '');
                     try {
                         const response = await fetch('/vault/ask', {
@@ -2305,21 +2538,21 @@
                             body: JSON.stringify({ context: fullContext, question: question, model: model, doc_id: currentDocId })
                         });
                         const result = await response.json();
-                        
+
                         if (result.success) {
                             showQAModal(question, result.answer, null, fullContext, [], model, true);
                         } else {
                             showQAModal(question, null, result.error, fullContext, [], model, true);
                         }
-                    } catch(err) {
+                    } catch (err) {
                         showQAModal(question, null, err.message, fullContext, [], model, true);
                     }
-                    
+
                     askDocBtn.disabled = false;
                     askDocBtn.innerText = 'Ask';
                     askDocInput.value = '';
                 };
-                
+
                 // --- END ASK DOCUMENT FEATURE ---
 
                 // Make public button (Left)
@@ -2327,7 +2560,7 @@
                 btnPublic.innerHTML = '<span title="Make public">🔗</span>';
                 btnPublic.style.cssText = btnStyle;
                 btnPublic.onclick = () => {
-                    fetch(`/vault/public/${docId}`, {method:'POST'}).then(() => {
+                    fetch(`/vault/public/${docId}`, { method: 'POST' }).then(() => {
                         alert('Document shared publicly!');
                         btnPublic.disabled = true;
                         btnPublic.innerHTML = '<span title="Shared">✅</span>';
@@ -2353,7 +2586,7 @@
                 btnCancelToolbar.innerHTML = 'Cancel';
                 btnCancelToolbar.title = 'Cancel editing';
                 btnCancelToolbar.style.cssText = btnStyle + ' display: none; color: #d73a49;';
-                
+
                 let isEditing = false;
                 let githubEditContainer = null;
 
@@ -2388,7 +2621,7 @@
                         btnSaveToolbar.disabled = false;
                     }
                 }
-                
+
                 btnEdit.onclick = () => {
                     if (!isEditing) {
                         isEditing = true;
@@ -2403,95 +2636,95 @@
                                 ch.style.display = 'none';
                             }
                         });
-                        
+
                         if (!githubEditContainer) {
                             githubEditContainer = document.createElement('div');
                             githubEditContainer.style.cssText = "border: 1px solid var(--border-color); border-radius: 6px; margin-bottom: 20px; background: var(--bg-color); font-family: -apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif;";
-                            
+
                             // Header with tabs and top Save button
                             const header = document.createElement('div');
                             header.style.cssText = "background: var(--header-bg); border-bottom: 1px solid var(--border-color); padding: 10px 15px 0 15px; display: flex; justify-content: space-between; align-items: center; border-radius: 6px 6px 0 0;";
-                            
+
                             const tabsLeft = document.createElement('div');
                             tabsLeft.style.cssText = "display: flex;";
 
                             const tabEdit = document.createElement('div');
                             tabEdit.innerText = "Edit file";
                             tabEdit.style.cssText = "padding: 8px 16px; cursor: pointer; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; font-size: 14px; font-weight: 600;";
-                            
+
                             const tabPreview = document.createElement('div');
                             tabPreview.innerText = "Preview";
                             tabPreview.style.cssText = "padding: 8px 16px; cursor: pointer; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; font-size: 14px;";
-                            
+
                             tabsLeft.appendChild(tabEdit);
                             tabsLeft.appendChild(tabPreview);
                             header.appendChild(tabsLeft);
                             githubEditContainer.appendChild(header);
-                            
+
                             // Body
                             const body = document.createElement('div');
                             body.style.cssText = "padding: 10px;";
-                            
+
                             const textarea = document.createElement('textarea');
                             textarea.id = 'doc-editor-textarea';
                             textarea.style.cssText = "width: 100%; height: calc(100vh - 280px); font-family: monospace; font-size: 14px; padding: 15px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-color); color: var(--text-color); box-sizing: border-box; resize: vertical;";
-                            
+
                             const previewArea = document.createElement('div');
                             previewArea.className = "markdown-body";
                             previewArea.style.cssText = "display: none; padding: 15px; height: calc(100vh - 280px); overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px;";
-                            
+
                             body.appendChild(textarea);
                             body.appendChild(previewArea);
                             githubEditContainer.appendChild(body);
-                            
+
                             // Footer with Save & Cancel Buttons
                             const footer = document.createElement('div');
                             footer.style.cssText = "padding: 15px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px;";
-                            
+
                             const btnSaveFooter = document.createElement('button');
                             btnSaveFooter.type = 'button';
                             btnSaveFooter.innerHTML = "💾 Save changes";
                             btnSaveFooter.style.cssText = "background: #008855; color: white; border: none; padding: 6px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 14px; line-height: 20px;";
-                            
+
                             const btnCancel = document.createElement('button');
                             btnCancel.type = 'button';
                             btnCancel.innerText = "Cancel";
                             btnCancel.style.cssText = "background: transparent; color: #d73a49; border: 1px solid var(--border-color); padding: 6px 16px; border-radius: 6px; font-weight: 500; cursor: pointer; font-size: 14px; line-height: 20px;";
-                            
+
                             footer.appendChild(btnCancel);
                             footer.appendChild(btnSaveFooter);
                             githubEditContainer.appendChild(footer);
-                            
+
                             if (actionToolbar.nextSibling) {
                                 contentDiv.insertBefore(githubEditContainer, actionToolbar.nextSibling);
                             } else {
                                 contentDiv.appendChild(githubEditContainer);
                             }
-                            
+
                             const activateTab = (active, inactive, showEl, hideEl) => {
                                 active.style.border = "1px solid var(--border-color)";
                                 active.style.borderBottom = "1px solid var(--bg-color)";
                                 active.style.marginBottom = "-1px";
                                 active.style.color = "var(--text-color)";
-                                
+
                                 inactive.style.border = "1px solid transparent";
                                 inactive.style.borderBottom = "none";
                                 inactive.style.marginBottom = "0";
                                 inactive.style.color = "#586069";
-                                
+
                                 showEl.style.display = "block";
                                 hideEl.style.display = "none";
                             };
-                            
+
                             tabEdit.onclick = () => activateTab(tabEdit, tabPreview, textarea, previewArea);
                             tabPreview.onclick = () => {
                                 activateTab(tabPreview, tabEdit, previewArea, textarea);
                                 previewArea.innerHTML = marked.parse(textarea.value);
                             };
-                            
+
                             textarea.value = editableMarkdown;
                             activateTab(tabEdit, tabPreview, textarea, previewArea);
-                            
+
                             const exitEditMode = () => {
                                 githubEditContainer.style.display = 'none';
                                 Array.from(contentDiv.children).forEach(ch => {
@@ -2516,7 +2749,7 @@
                             const tabPreview = githubEditContainer.children[0].children[0].children[1];
                             textarea.value = editableMarkdown;
                             githubEditContainer.style.display = 'block';
-                            
+
                             tabEdit.style.border = "1px solid var(--border-color)";
                             tabEdit.style.borderBottom = "1px solid var(--bg-color)";
                             tabEdit.style.marginBottom = "-1px";
@@ -2551,17 +2784,17 @@
                 btnAskMenu.innerHTML = `${chatIconSvg} <span>Collaborate</span>`;
                 btnAskMenu.onclick = () => moveToChatBtn.click();
                 toolbarLeft.appendChild(btnAskMenu);
-                
+
                 // Collections button
                 const btnCols = document.createElement('button');
                 btnCols.textContent = 'Collections';
                 btnCols.style.cssText = btnStyle;
                 btnCols.onclick = () => openCollectionsModal(docId);
                 toolbarLeft.appendChild(btnCols);
-                
+
                 contentDiv.insertBefore(actionToolbar, contentDiv.firstChild);
                 contentDiv.insertBefore(askDocContainer, actionToolbar);
-                
+
                 // Fetch and render breadcrumbs
                 fetch('/api/collections').then(r => r.json()).then(data => {
                     const cols = data.collections || [];
@@ -2588,37 +2821,37 @@
                         contentDiv.insertBefore(bcDiv, askDocContainer);
                     }
                 }).catch(console.error);
-                
+
                 function highlightTextInDOM(root, textToHighlight, color, elementToAppend = null, itemData = null, annotationCounter = null) {
                     const text = textToHighlight;
                     if (!text) return;
-                    
+
                     // Strip markdown from snippet by rendering it and taking textContent
                     const tempDiv = document.createElement('div');
                     tempDiv.innerHTML = marked.parse(text);
                     const plainSnippet = tempDiv.textContent;
-                    
+
                     const walker = document.createTreeWalker(
-                        root, 
-                        NodeFilter.SHOW_TEXT, 
+                        root,
+                        NodeFilter.SHOW_TEXT,
                         {
-                            acceptNode: function(node) {
+                            acceptNode: function (node) {
                                 if (node.parentNode && node.parentNode.closest('.ai-block')) {
                                     return NodeFilter.FILTER_REJECT;
                                 }
                                 return NodeFilter.FILTER_ACCEPT;
                             }
-                        }, 
+                        },
                         false
                     );
                     let node;
                     const textNodes = [];
                     while (node = walker.nextNode()) textNodes.push(node);
-                    
+
                     let fullText = textNodes.map(n => n.nodeValue).join('');
                     let snippetNoSpace = plainSnippet.replace(/\s+/g, '').toLowerCase();
                     let fullTextNoSpace = fullText.replace(/\s+/g, '').toLowerCase();
-                    
+
                     let matchIdxNoSpace = fullTextNoSpace.indexOf(snippetNoSpace);
                     if (matchIdxNoSpace !== -1) {
                         let noSpaceCount = 0;
@@ -2632,7 +2865,7 @@
                                 noSpaceCount++;
                             }
                         }
-                        
+
                         if (startIdx !== -1 && endIdx !== -1) {
                             let currentIdx = 0, startNodeIdx = -1, startOffset = 0, endNodeIdx = -1, endOffset = 0;
                             for (let i = 0; i < textNodes.length; i++) {
@@ -2645,108 +2878,108 @@
                                 }
                                 currentIdx += len;
                             }
-                            
+
                             if (startNodeIdx !== -1 && endNodeIdx !== -1) {
                                 try {
                                     const nodesToWrap = [];
-                                for (let i = startNodeIdx; i <= endNodeIdx; i++) {
-                                    const node = textNodes[i];
-                                    let start = (i === startNodeIdx) ? startOffset : 0;
-                                    let end = (i === endNodeIdx) ? endOffset : node.nodeValue.length;
-                                    if (start < end) {
-                                        nodesToWrap.push({ node, start, end });
+                                    for (let i = startNodeIdx; i <= endNodeIdx; i++) {
+                                        const node = textNodes[i];
+                                        let start = (i === startNodeIdx) ? startOffset : 0;
+                                        let end = (i === endNodeIdx) ? endOffset : node.nodeValue.length;
+                                        if (start < end) {
+                                            nodesToWrap.push({ node, start, end });
+                                        }
                                     }
-                                }
-                                
-                                const modifiedElements = new Set();
-                                
-                                nodesToWrap.forEach(({ node, start, end }) => {
-                                    const middleText = node.nodeValue.substring(start, end);
-                                    if (!middleText.trim()) return;
-                                    
-                                    const span = document.createElement('span');
-                                    span.className = 'annotation-highlight';
-                                    span.style.backgroundColor = color;
-                                    span.style.color = color === '#000000' ? '#ffffff' : '#000000';
-                                    if (itemData) {
-                                        span.dataset.annotationUrl = itemData.url || '';
+
+                                    const modifiedElements = new Set();
+
+                                    nodesToWrap.forEach(({ node, start, end }) => {
+                                        const middleText = node.nodeValue.substring(start, end);
+                                        if (!middleText.trim()) return;
+
+                                        const span = document.createElement('span');
+                                        span.className = 'annotation-highlight';
+                                        span.style.backgroundColor = color;
+                                        span.style.color = color === '#000000' ? '#ffffff' : '#000000';
+                                        if (itemData) {
+                                            span.dataset.annotationUrl = itemData.url || '';
+                                        }
+                                        span.textContent = middleText;
+                                        modifiedElements.add(span);
+
+                                        const beforeText = node.nodeValue.substring(0, start);
+                                        const afterText = node.nodeValue.substring(end);
+
+                                        const fragment = document.createDocumentFragment();
+                                        if (beforeText) fragment.appendChild(document.createTextNode(beforeText));
+                                        fragment.appendChild(span);
+                                        if (afterText) fragment.appendChild(document.createTextNode(afterText));
+
+                                        node.parentNode.replaceChild(fragment, node);
+                                    });
+
+                                    let insertPoint = null;
+                                    const elArr = Array.from(modifiedElements);
+                                    if (elArr.length > 0) {
+                                        const lastEl = elArr[elArr.length - 1];
+                                        insertPoint = { parent: lastEl.parentNode, next: lastEl.nextSibling };
                                     }
-                                    span.textContent = middleText;
-                                    modifiedElements.add(span);
-                                    
-                                    const beforeText = node.nodeValue.substring(0, start);
-                                    const afterText = node.nodeValue.substring(end);
-                                    
-                                    const fragment = document.createDocumentFragment();
-                                    if (beforeText) fragment.appendChild(document.createTextNode(beforeText));
-                                    fragment.appendChild(span);
-                                    if (afterText) fragment.appendChild(document.createTextNode(afterText));
-                                    
-                                    node.parentNode.replaceChild(fragment, node);
-                                });
-                                
-                                let insertPoint = null;
-                                const elArr = Array.from(modifiedElements);
-                                if (elArr.length > 0) {
-                                    const lastEl = elArr[elArr.length - 1];
-                                    insertPoint = { parent: lastEl.parentNode, next: lastEl.nextSibling };
-                                }
-                                
+
                                     let marker = null;
                                     if (annotationCounter !== null) {
                                         marker = document.createElement('sup');
                                         marker.className = 'annotation-marker';
                                         marker.style.cssText = "cursor: pointer; color: #8b5cf6; font-weight: bold; margin-left: 2px; padding: 0 3px; background: rgba(139, 92, 246, 0.1); border-radius: 3px;";
                                         marker.innerText = `[${annotationCounter}]`;
-                                        
+
                                         let dateStr = 'Unknown';
                                         if (itemData && (itemData.dateCreated || itemData.datePublished)) {
-                                            try { dateStr = new Date(itemData.dateCreated || itemData.datePublished).toLocaleString(); } catch(e) {}
+                                            try { dateStr = new Date(itemData.dateCreated || itemData.datePublished).toLocaleString(); } catch (e) { }
                                         } else if (itemData && Array.isArray(itemData.creator)) {
                                             const cWithDate = itemData.creator.find(c => c.dateCreated || c.datePublished);
                                             if (cWithDate) {
-                                                try { dateStr = new Date(cWithDate.dateCreated || cWithDate.datePublished).toLocaleString(); } catch(e) {}
+                                                try { dateStr = new Date(cWithDate.dateCreated || cWithDate.datePublished).toLocaleString(); } catch (e) { }
                                             }
                                         } else if (itemData && itemData.creator && (itemData.creator.dateCreated || itemData.creator.datePublished)) {
-                                            try { dateStr = new Date(itemData.creator.dateCreated || itemData.creator.datePublished).toLocaleString(); } catch(e) {}
+                                            try { dateStr = new Date(itemData.creator.dateCreated || itemData.creator.datePublished).toLocaleString(); } catch (e) { }
                                         }
-                                        
+
                                         let creatorName = 'Unknown';
                                         if (itemData && itemData.creator) {
                                             if (Array.isArray(itemData.creator)) creatorName = itemData.creator.map(c => c.name || c.id || 'Unknown').join(', ');
                                             else creatorName = itemData.creator.name || itemData.creator.id || 'Unknown';
                                         }
-                                        
+
                                         marker.onclick = (e) => {
                                             e.stopPropagation();
                                             const existing = document.getElementById('provenance-popup');
                                             if (existing) existing.remove();
-                                            
+
                                             const popup = document.createElement('div');
                                             popup.id = 'provenance-popup';
                                             popup.style.cssText = "position: absolute; background: var(--bg-color); border: 1px solid var(--border-color); padding: 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 1000; font-size: 0.9rem; width: 320px; color: var(--text-color); font-family: 'Inter', sans-serif;";
-                                            
+
                                             popup.innerHTML = `<h4 style="margin:0 0 10px 0; color: var(--accent-color); border-bottom: 1px solid var(--border-color); padding-bottom: 5px;">Annotation Provenance</h4>
                                                 <div style="margin-bottom: 8px;"><strong>Creator:</strong> <span style="opacity: 0.8;">${creatorName}</span></div>
                                                 <div style="margin-bottom: 8px;"><strong>Date:</strong> <span style="opacity: 0.8;">${dateStr}</span></div>
                                                 <div><strong>Link:</strong> <a href="${(itemData ? itemData.url : '')}" target="_blank" style="color: #8b5cf6; text-decoration: underline;">${(itemData && itemData.url ? itemData.url.split('/').pop() : '')}</a></div>
                                             `;
-                                            
+
                                             popup.style.left = e.pageX + 'px';
                                             popup.style.top = (e.pageY + 15) + 'px';
-                                            
+
                                             const closePopup = (ev) => {
                                                 if (!popup.contains(ev.target) && ev.target !== marker) {
                                                     popup.remove();
                                                     document.removeEventListener('click', closePopup);
                                                 }
                                             };
-                                            
+
                                             document.body.appendChild(popup);
                                             setTimeout(() => document.addEventListener('click', closePopup), 0);
                                         };
                                     }
-                                    
+
                                     // Now append marker and elementToAppend safely
                                     if (insertPoint) {
                                         if (marker) insertPoint.parent.insertBefore(marker, insertPoint.next);
@@ -2764,7 +2997,7 @@
                                             blockRange.insertNode(elementToAppend);
                                         }
                                     }
-                                } catch(e) {
+                                } catch (e) {
                                     console.error("Error highlighting text:", e);
                                 }
                                 sel.removeAllRanges();
@@ -2776,9 +3009,9 @@
                     }
                     return null;
                 }
-                
+
                 generateTOC(contentDiv);
-                
+
                 // Handle inline intra-page links
                 contentDiv.querySelectorAll('a[href^="#"]').forEach(a => {
                     a.addEventListener('click', (e) => {
@@ -2791,7 +3024,7 @@
                         }
                     });
                 });
-                
+
                 // Scroll to hash if present on initial load
                 if (window.location.hash) {
                     setTimeout(() => {
@@ -2802,37 +3035,37 @@
                         }
                     }, 100);
                 }
-                
+
                 // Fetch JSON-LD provenance
                 try {
                     const jsonldRes = await fetch(`/vault/${docId}.jsonld?t=${Date.now()}`);
                     if (jsonldRes.ok) {
                         const data = await jsonldRes.json();
-                        
+
                         // Inject Status Banner
                         if (data.reviewStatus) {
                             let bannerColor = '#d4edda';
                             let bannerText = 'Snippet';
                             let bannerTextColor = '#000';
                             let status = data.reviewStatus.toLowerCase();
-                            
+
                             if (status === 'approve' || status === 'approved') { bannerColor = '#d4edda'; bannerText = 'Approved Snippet'; }
                             if (status === 'reject' || status === 'rejected') { bannerColor = '#ffcccc'; bannerText = 'Rejected Snippet'; }
                             if (status === 'hide') { bannerColor = '#000000'; bannerTextColor = '#fff'; bannerText = 'Hidden Snippet'; }
                             if (status === 'note') { bannerColor = '#ffeb3b'; bannerText = 'Note Snippet'; }
-                            
+
                             const banner = document.createElement('div');
                             banner.style.cssText = `background-color: ${bannerColor}; color: ${bannerTextColor}; padding: 10px; margin-bottom: 20px; border-radius: 5px; font-weight: bold; text-align: center; font-size: 1.1rem;`;
                             banner.textContent = bannerText;
                             contentDiv.insertBefore(banner, contentDiv.firstChild);
                         }
-                        
+
                         // Extract and display CSV download button if available
                         if (data.distribution) {
                             let distArray = Array.isArray(data.distribution) ? data.distribution : [data.distribution];
                             let csvDist = distArray.find(d => (d.encodingFormat === 'text/csv' || (d.name && d.name.endsWith('.csv'))) && d.contentUrl);
                             let anyDataDist = csvDist || distArray.find(d => d.contentUrl && (d.encodingFormat?.includes('spreadsheet') || d.name?.endsWith('.xlsx') || d.name?.endsWith('.tsv') || d.name?.endsWith('.sav') || d.name?.endsWith('.dta')));
-                            
+
                             const toolbarRight = document.getElementById('action-toolbar-right');
                             if (toolbarRight) {
                                 if (csvDist) {
@@ -2856,7 +3089,7 @@
                                 }
                             }
                         }
-                        
+
                         // Inject Annotations button
                         if (data.isBasedOn) {
                             const toolbarLeft = document.getElementById('action-toolbar-left');
@@ -2867,18 +3100,18 @@
                                 btnAnnotations.onclick = async () => {
                                     btnAnnotations.disabled = true;
                                     btnAnnotations.innerText = 'Loading...';
-                                    
+
                                     let basedOnArray = Array.isArray(data.isBasedOn) ? data.isBasedOn : [data.isBasedOn];
                                     let annotationCounter = 1;
                                     for (const item of basedOnArray) {
                                         if (item && (item.reviewStatus || (item.url && item.url.includes('/vault/')) || (item.name && (item.name.includes('Snippet from') || item.name.includes('Task Output'))))) {
                                             try {
 
-                                                
-                                                                                                let snippetText = "";
+
+                                                let snippetText = "";
                                                 let snippetFilename = item.url ? item.url.split('/').pop() : item.name;
                                                 if (!snippetFilename.endsWith('.md')) { snippetFilename += '.md'; }
-                                                
+
                                                 if (snippetFilename === `${docId}.md`) continue;
 
                                                 if (item.annotationText) {
@@ -2894,129 +3127,129 @@
                                                         continue;
                                                     }
                                                 }
-                                                    
-                                                    const color = (item.reviewStatus === 'rejected' || item.reviewStatus === 'reject') ? '#ffcccc' : (item.reviewStatus === 'note' ? '#ffeb3b' : '#d4edda');
-                                                    
-                                                    let textToHighlight = snippetText;
-                                                    let aiType = null;
-                                                    let aiTitle = null;
-                                                    let aiModel = 'AI';
-                                                    
-                                                    if (item.name && item.name.includes('Task Output')) {
-                                                        aiType = 'Task Output';
-                                                        aiTitle = 'Agent Task Result';
-                                                        aiModel = 'AI Agent';
-                                                        // For task outputs, we don't have a specific text to highlight in the original document,
-                                                        // so it will fail to highlight and fall back to the orphan-annotations section at the bottom.
-                                                    } else if (item.reviewStatus === 'note') {
-                                                        const taskMatch = snippetText.match(/\*\*Task Generated by (.*?)\*\*\s*\*Objective: (.*?)\*\s*\*Context:\*\s*>\s*(.*?)\s*\*\*Claude Prompt:\*\*\s*(.*)/s);
-                                                        const qaMatch = snippetText.match(/\*\*Context:\*\*\s*>\s*(.*?)\s*(?:===\s*PREVIOUS Q&A\s*===.*?)?(?:===\s*CURRENT Q&A\s*===\s*)?\*\*Question:\*\*\s*(.*?)\s*\*\*Answer(?: by (.*?))?:\*\*\s*(.*)/s);
-                                                        const noteMatch = snippetText.match(/\*\*User Note:\*\*\s*(.*?)\s*---\s*\*Source Text:\*\s*(.*)/s);
-                                                        
-                                                        if (taskMatch) {
-                                                            aiType = 'Task Plan';
-                                                            aiModel = taskMatch[1].trim();
-                                                            aiTitle = taskMatch[2].trim();
-                                                            textToHighlight = taskMatch[3].trim().replace(/\n>\s*/g, '\n');
-                                                            snippetText = taskMatch[4].trim();
-                                                        } else if (qaMatch) {
-                                                            aiType = 'Answer';
-                                                            textToHighlight = qaMatch[1].trim().replace(/\n>\s*/g, '\n');
-                                                            aiTitle = qaMatch[2].trim();
-                                                            aiModel = qaMatch[3] ? qaMatch[3].trim() : 'AI';
-                                                            snippetText = qaMatch[4].trim();
-                                                        } else if (noteMatch) {
-                                                            aiType = 'Note';
-                                                            aiTitle = 'User Note';
-                                                            snippetText = noteMatch[1].trim();
-                                                            textToHighlight = noteMatch[2].trim();
-                                                        } else {
-                                                            // Fallback: If no specific markdown pattern perfectly matches, preserve the whole snippet
-                                                            aiType = 'Note';
-                                                            aiTitle = 'Annotation';
-                                                            textToHighlight = item.annotationText || snippetText;
-                                                        }
+
+                                                const color = (item.reviewStatus === 'rejected' || item.reviewStatus === 'reject') ? '#ffcccc' : (item.reviewStatus === 'note' ? '#ffeb3b' : '#d4edda');
+
+                                                let textToHighlight = snippetText;
+                                                let aiType = null;
+                                                let aiTitle = null;
+                                                let aiModel = 'AI';
+
+                                                if (item.name && item.name.includes('Task Output')) {
+                                                    aiType = 'Task Output';
+                                                    aiTitle = 'Agent Task Result';
+                                                    aiModel = 'AI Agent';
+                                                    // For task outputs, we don't have a specific text to highlight in the original document,
+                                                    // so it will fail to highlight and fall back to the orphan-annotations section at the bottom.
+                                                } else if (item.reviewStatus === 'note') {
+                                                    const taskMatch = snippetText.match(/\*\*Task Generated by (.*?)\*\*\s*\*Objective: (.*?)\*\s*\*Context:\*\s*>\s*(.*?)\s*\*\*Claude Prompt:\*\*\s*(.*)/s);
+                                                    const qaMatch = snippetText.match(/\*\*Context:\*\*\s*>\s*(.*?)\s*(?:===\s*PREVIOUS Q&A\s*===.*?)?(?:===\s*CURRENT Q&A\s*===\s*)?\*\*Question:\*\*\s*(.*?)\s*\*\*Answer(?: by (.*?))?:\*\*\s*(.*)/s);
+                                                    const noteMatch = snippetText.match(/\*\*User Note:\*\*\s*(.*?)\s*---\s*\*Source Text:\*\s*(.*)/s);
+
+                                                    if (taskMatch) {
+                                                        aiType = 'Task Plan';
+                                                        aiModel = taskMatch[1].trim();
+                                                        aiTitle = taskMatch[2].trim();
+                                                        textToHighlight = taskMatch[3].trim().replace(/\n>\s*/g, '\n');
+                                                        snippetText = taskMatch[4].trim();
+                                                    } else if (qaMatch) {
+                                                        aiType = 'Answer';
+                                                        textToHighlight = qaMatch[1].trim().replace(/\n>\s*/g, '\n');
+                                                        aiTitle = qaMatch[2].trim();
+                                                        aiModel = qaMatch[3] ? qaMatch[3].trim() : 'AI';
+                                                        snippetText = qaMatch[4].trim();
+                                                    } else if (noteMatch) {
+                                                        aiType = 'Note';
+                                                        aiTitle = 'User Note';
+                                                        snippetText = noteMatch[1].trim();
+                                                        textToHighlight = noteMatch[2].trim();
+                                                    } else {
+                                                        // Fallback: If no specific markdown pattern perfectly matches, preserve the whole snippet
+                                                        aiType = 'Note';
+                                                        aiTitle = 'Annotation';
+                                                        textToHighlight = item.annotationText || snippetText;
+                                                    }
+                                                }
+
+                                                let blockToInsert = null;
+                                                if (aiType) {
+                                                    // Pass false for isCollapsed so that loaded annotations are fully expanded and visible by default as requested by the user
+                                                    blockToInsert = createInlineAIBlock(aiType, aiTitle, snippetText, aiModel, false);
+                                                }
+                                                let highlightSuccess = highlightTextInDOM(contentDiv, textToHighlight, color, blockToInsert, item, annotationCounter);
+
+                                                if (highlightSuccess) {
+                                                    annotationCounter++;
+                                                } else if (blockToInsert) {
+                                                    let orphanContainer = document.getElementById('orphan-annotations');
+                                                    if (!orphanContainer) {
+                                                        orphanContainer = document.createElement('div');
+                                                        orphanContainer.id = 'orphan-annotations';
+                                                        orphanContainer.style.cssText = "margin-top: 40px; padding-top: 20px; border-top: 2px dashed var(--border-color);";
+                                                        orphanContainer.innerHTML = '<h3 style="color: var(--accent-color); margin-bottom: 15px;">AI annotations</h3><p style="font-size: 0.9em; opacity: 0.8; margin-bottom: 20px;">The following annotations could not be automatically anchored to their original text context.</p>';
+                                                        contentDiv.appendChild(orphanContainer);
                                                     }
 
-                                                    let blockToInsert = null;
-                                                    if (aiType) {
-                                                        // Pass false for isCollapsed so that loaded annotations are fully expanded and visible by default as requested by the user
-                                                        blockToInsert = createInlineAIBlock(aiType, aiTitle, snippetText, aiModel, false);
+                                                    const marker = document.createElement('sup');
+                                                    marker.className = 'annotation-marker';
+                                                    marker.style.cssText = "cursor: pointer; color: #8b5cf6; font-weight: bold; margin-left: 5px; padding: 0 3px; background: rgba(139, 92, 246, 0.1); border-radius: 3px;";
+                                                    marker.innerText = `[${annotationCounter}]`;
+
+                                                    let dateStr = 'Unknown';
+                                                    if (item && (item.dateCreated || item.datePublished)) {
+                                                        try { dateStr = new Date(item.dateCreated || item.datePublished).toLocaleString(); } catch (e) { }
+                                                    } else if (item && Array.isArray(item.creator)) {
+                                                        const cWithDate = item.creator.find(c => c.dateCreated || c.datePublished);
+                                                        if (cWithDate) {
+                                                            try { dateStr = new Date(cWithDate.dateCreated || cWithDate.datePublished).toLocaleString(); } catch (e) { }
+                                                        }
+                                                    } else if (item && item.creator && (item.creator.dateCreated || item.creator.datePublished)) {
+                                                        try { dateStr = new Date(item.creator.dateCreated || item.creator.datePublished).toLocaleString(); } catch (e) { }
                                                     }
-                                                    let highlightSuccess = highlightTextInDOM(contentDiv, textToHighlight, color, blockToInsert, item, annotationCounter);
-                                                    
-                                                    if (highlightSuccess) {
-                                                        annotationCounter++;
-                                                    } else if (blockToInsert) {
-                                                        let orphanContainer = document.getElementById('orphan-annotations');
-                                                        if (!orphanContainer) {
-                                                            orphanContainer = document.createElement('div');
-                                                            orphanContainer.id = 'orphan-annotations';
-                                                            orphanContainer.style.cssText = "margin-top: 40px; padding-top: 20px; border-top: 2px dashed var(--border-color);";
-                                                            orphanContainer.innerHTML = '<h3 style="color: var(--accent-color); margin-bottom: 15px;">AI annotations</h3><p style="font-size: 0.9em; opacity: 0.8; margin-bottom: 20px;">The following annotations could not be automatically anchored to their original text context.</p>';
-                                                            contentDiv.appendChild(orphanContainer);
-                                                        }
-                                                        
-                                                        const marker = document.createElement('sup');
-                                                        marker.className = 'annotation-marker';
-                                                        marker.style.cssText = "cursor: pointer; color: #8b5cf6; font-weight: bold; margin-left: 5px; padding: 0 3px; background: rgba(139, 92, 246, 0.1); border-radius: 3px;";
-                                                        marker.innerText = `[${annotationCounter}]`;
-                                                        
-                                                        let dateStr = 'Unknown';
-                                                        if (item && (item.dateCreated || item.datePublished)) {
-                                                            try { dateStr = new Date(item.dateCreated || item.datePublished).toLocaleString(); } catch(e) {}
-                                                        } else if (item && Array.isArray(item.creator)) {
-                                                            const cWithDate = item.creator.find(c => c.dateCreated || c.datePublished);
-                                                            if (cWithDate) {
-                                                                try { dateStr = new Date(cWithDate.dateCreated || cWithDate.datePublished).toLocaleString(); } catch(e) {}
-                                                            }
-                                                        } else if (item && item.creator && (item.creator.dateCreated || item.creator.datePublished)) {
-                                                            try { dateStr = new Date(item.creator.dateCreated || item.creator.datePublished).toLocaleString(); } catch(e) {}
-                                                        }
-                                                        let creatorName = 'Unknown';
-                                                        if (item && item.creator) {
-                                                            if (Array.isArray(item.creator)) creatorName = item.creator.map(c => c.name || c.id || 'Unknown').join(', ');
-                                                            else creatorName = item.creator.name || item.creator.id || 'Unknown';
-                                                        }
-                                                        
-                                                        marker.onclick = (e) => {
-                                                            e.stopPropagation();
-                                                            const existing = document.getElementById('provenance-popup');
-                                                            if (existing) existing.remove();
-                                                            
-                                                            const popup = document.createElement('div');
-                                                            popup.id = 'provenance-popup';
-                                                            popup.style.cssText = "position: absolute; background: var(--bg-color); border: 1px solid var(--border-color); padding: 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 1000; font-size: 0.9rem; width: 320px; color: var(--text-color); font-family: 'Inter', sans-serif;";
-                                                            
-                                                            popup.innerHTML = `<h4 style="margin:0 0 10px 0; color: var(--accent-color); border-bottom: 1px solid var(--border-color); padding-bottom: 5px;">Annotation Provenance</h4>
+                                                    let creatorName = 'Unknown';
+                                                    if (item && item.creator) {
+                                                        if (Array.isArray(item.creator)) creatorName = item.creator.map(c => c.name || c.id || 'Unknown').join(', ');
+                                                        else creatorName = item.creator.name || item.creator.id || 'Unknown';
+                                                    }
+
+                                                    marker.onclick = (e) => {
+                                                        e.stopPropagation();
+                                                        const existing = document.getElementById('provenance-popup');
+                                                        if (existing) existing.remove();
+
+                                                        const popup = document.createElement('div');
+                                                        popup.id = 'provenance-popup';
+                                                        popup.style.cssText = "position: absolute; background: var(--bg-color); border: 1px solid var(--border-color); padding: 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 1000; font-size: 0.9rem; width: 320px; color: var(--text-color); font-family: 'Inter', sans-serif;";
+
+                                                        popup.innerHTML = `<h4 style="margin:0 0 10px 0; color: var(--accent-color); border-bottom: 1px solid var(--border-color); padding-bottom: 5px;">Annotation Provenance</h4>
                                                                 <div style="margin-bottom: 8px;"><strong>Creator:</strong> <span style="opacity: 0.8;">${creatorName}</span></div>
                                                                 <div style="margin-bottom: 8px;"><strong>Date:</strong> <span style="opacity: 0.8;">${dateStr}</span></div>
                                                                 <div><strong>Link:</strong> <a href="${(item ? item.url : '')}" target="_blank" style="color: #8b5cf6; text-decoration: underline;">${(item && item.url ? item.url.split('/').pop() : '')}</a></div>
                                                             `;
-                                                            
-                                                            popup.style.left = e.pageX + 'px';
-                                                            popup.style.top = (e.pageY + 15) + 'px';
-                                                            
-                                                            const closePopup = (ev) => {
-                                                                if (!popup.contains(ev.target) && ev.target !== marker) {
-                                                                    popup.remove();
-                                                                    document.removeEventListener('click', closePopup);
-                                                                }
-                                                            };
-                                                            
-                                                            document.body.appendChild(popup);
-                                                            setTimeout(() => document.addEventListener('click', closePopup), 0);
+
+                                                        popup.style.left = e.pageX + 'px';
+                                                        popup.style.top = (e.pageY + 15) + 'px';
+
+                                                        const closePopup = (ev) => {
+                                                            if (!popup.contains(ev.target) && ev.target !== marker) {
+                                                                popup.remove();
+                                                                document.removeEventListener('click', closePopup);
+                                                            }
                                                         };
-                                                        
-                                                        blockToInsert.firstChild.appendChild(marker);
-                                                        // Prepend the missing context text inside the AI block to make it clear what this was about
-                                                        const contextHint = document.createElement('div');
-                                                        contextHint.style.cssText = "font-size: 0.85em; font-style: italic; opacity: 0.7; margin-bottom: 10px; padding: 10px; background: rgba(0,0,0,0.05); border-radius: 4px;";
-                                                        contextHint.innerText = "Context: " + (textToHighlight.length > 100 ? textToHighlight.substring(0, 100) + '...' : textToHighlight);
-                                                        blockToInsert.querySelector('.markdown-body').insertBefore(contextHint, blockToInsert.querySelector('.markdown-body').firstChild);
-                                                        
-                                                        orphanContainer.appendChild(blockToInsert);
-                                                    }
+
+                                                        document.body.appendChild(popup);
+                                                        setTimeout(() => document.addEventListener('click', closePopup), 0);
+                                                    };
+
+                                                    blockToInsert.firstChild.appendChild(marker);
+                                                    // Prepend the missing context text inside the AI block to make it clear what this was about
+                                                    const contextHint = document.createElement('div');
+                                                    contextHint.style.cssText = "font-size: 0.85em; font-style: italic; opacity: 0.7; margin-bottom: 10px; padding: 10px; background: rgba(0,0,0,0.05); border-radius: 4px;";
+                                                    contextHint.innerText = "Context: " + (textToHighlight.length > 100 ? textToHighlight.substring(0, 100) + '...' : textToHighlight);
+                                                    blockToInsert.querySelector('.markdown-body').insertBefore(contextHint, blockToInsert.querySelector('.markdown-body').firstChild);
+
+                                                    orphanContainer.appendChild(blockToInsert);
+                                                }
                                             } catch (err) {
                                                 console.error("Error rendering annotation:", err, item);
                                             }
@@ -3040,7 +3273,7 @@
                                     }
                                 };
                                 toolbarLeft.appendChild(btnAnnotations);
-                                
+
                                 if (window.location.href.includes('highlights=on') || window.location.href.endsWith('/annotations')) {
                                     btnAnnotations.click();
                                 }
@@ -3061,7 +3294,7 @@
                         const unf = (data.service && data.service[0] && data.service[0].unf) ? data.service[0].unf : "N/A";
                         const sig = (data.signature && data.signature.value) ? data.signature.value : "N/A";
                         const did = data.id || "N/A";
-                        
+
                         document.getElementById('toc').style.display = 'block';
                         const provHtml = `
                             <div style="margin-top: 30px; padding-top: 15px; border-top: 1px solid var(--border-color); font-size: 0.75rem; line-height: 1.4; font-family: monospace;">
@@ -3115,11 +3348,11 @@
                         rightToolbarEl.appendChild(btnCdif);
                     }
                 }
-                
+
                 document.getElementById('loading').style.display = 'none';
                 contentDiv.style.display = 'block';
                 document.getElementById('page-footer').style.display = 'block';
-                
+
             } catch (err) {
                 document.getElementById('loading').innerHTML = `
                     <div style="color: #cf222e; text-align: center;">
@@ -3134,52 +3367,58 @@
     </script>
 
     <!-- Collections Modal -->
-    <div id="collections-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
-        <div style="background: var(--bg-color); width: 400px; max-width: 90%; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: flex; flex-direction: column;">
-            <div style="padding: 15px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: var(--header-bg); border-radius: 8px 8px 0 0;">
+    <div id="collections-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+        <div
+            style="background: var(--bg-color); width: 400px; max-width: 90%; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: flex; flex-direction: column;">
+            <div
+                style="padding: 15px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: var(--header-bg); border-radius: 8px 8px 0 0;">
                 <h3 style="margin: 0; font-size: 1.1rem; color: var(--text-color);">Add to Collection</h3>
-                <button onclick="document.getElementById('collections-modal').style.display='none'" style="background: none; border: none; cursor: pointer; font-size: 1.2rem; color: var(--text-color);">&times;</button>
+                <button onclick="document.getElementById('collections-modal').style.display='none'"
+                    style="background: none; border: none; cursor: pointer; font-size: 1.2rem; color: var(--text-color);">&times;</button>
             </div>
             <div style="padding: 20px;">
                 <div id="active-collections-container" style="margin-bottom: 15px;"></div>
-                <input type="text" id="col-search-input" placeholder="Search collections by keyword..." style="width: 100%; padding: 8px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--header-bg); color: var(--text-color);">
-                <div id="col-search-results" style="max-height: 300px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 4px; background: var(--header-bg);">
+                <input type="text" id="col-search-input" placeholder="Search collections by keyword..."
+                    style="width: 100%; padding: 8px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--header-bg); color: var(--text-color);">
+                <div id="col-search-results"
+                    style="max-height: 300px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 4px; background: var(--header-bg);">
                     <!-- Results populate here -->
                 </div>
             </div>
         </div>
     </div>
-    
+
     <script>
         let allCollections = [];
         let currentDocId = null;
-        
+
         async function openCollectionsModal(docId) {
             currentDocId = docId;
             document.getElementById('collections-modal').style.display = 'flex';
             const resultsDiv = document.getElementById('col-search-results');
             resultsDiv.innerHTML = '<div style="padding: 10px; color: #666; text-align: center;">Loading...</div>';
-            
+
             try {
                 const res = await fetch('/api/collections');
                 const data = await res.json();
                 allCollections = data.collections || [];
                 renderActiveCollections();
                 renderCollectionResults(allCollections);
-            } catch(e) {
+            } catch (e) {
                 resultsDiv.innerHTML = '<div style="padding: 10px; color: red;">Failed to load collections</div>';
             }
         }
-        
+
         function renderActiveCollections() {
             const container = document.getElementById('active-collections-container');
             const activeCols = allCollections.filter(c => c.items && c.items.includes(currentDocId));
-            
+
             if (activeCols.length === 0) {
                 container.innerHTML = '';
                 return;
             }
-            
+
             let html = '<div style="font-size: 0.9rem; margin-bottom: 8px; color: #666;">Currently in:</div><div style="display: flex; flex-wrap: wrap; gap: 8px;">';
             activeCols.forEach(c => {
                 html += `
@@ -3192,7 +3431,7 @@
             html += '</div><hr style="border: 0; border-top: 1px solid var(--border-color); margin-top: 15px;">';
             container.innerHTML = html;
         }
-        
+
         async function removeFromCollection(collectionId) {
             try {
                 const res = await fetch(`/api/collections/${collectionId}/remove`, {
@@ -3200,7 +3439,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ docId: currentDocId })
                 });
-                
+
                 if (res.ok) {
                     const data = await res.json();
                     const index = allCollections.findIndex(c => c.id === collectionId);
@@ -3211,29 +3450,29 @@
                 } else {
                     alert('Failed to remove from collection');
                 }
-            } catch(e) {
+            } catch (e) {
                 alert('Error removing from collection');
             }
         }
-        
+
         document.getElementById('col-search-input').addEventListener('input', (e) => {
             const q = e.target.value.toLowerCase();
-            const filtered = allCollections.filter(c => 
-                (c.name && c.name.toLowerCase().includes(q)) || 
+            const filtered = allCollections.filter(c =>
+                (c.name && c.name.toLowerCase().includes(q)) ||
                 (c.description && c.description.toLowerCase().includes(q))
             );
             renderCollectionResults(filtered);
         });
-        
+
         function renderCollectionResults(collections) {
             const resultsDiv = document.getElementById('col-search-results');
             const toShow = collections.slice(0, 10);
-            
+
             if (toShow.length === 0) {
                 resultsDiv.innerHTML = '<div style="padding: 10px; color: #666; text-align: center;">No collections found</div>';
                 return;
             }
-            
+
             let html = '';
             toShow.forEach(c => {
                 html += `
@@ -3248,7 +3487,7 @@
             });
             resultsDiv.innerHTML = html;
         }
-        
+
         async function addToCollection(collectionId) {
             if (!currentDocId) return;
             try {
@@ -3257,7 +3496,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ docId: currentDocId })
                 });
-                
+
                 if (res.ok) {
                     const data = await res.json();
                     const index = allCollections.findIndex(c => c.id === collectionId);
@@ -3270,75 +3509,106 @@
                     const data = await res.json();
                     alert('Failed: ' + (data.error || 'Unknown error'));
                 }
-            } catch(e) {
+            } catch (e) {
                 alert('Error adding to collection');
             }
         }
     </script>
-    <div id="add-resource-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
-        <div style="background: var(--bg-color); padding: 22px; border-radius: 8px; width: 480px; max-width: 90%; border: 1px solid var(--border-color); box-shadow: 0 4px 16px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;">
-            <h3 style="margin-top: 0; margin-bottom: 12px; color: var(--text-color); font-size: 1.15rem;">Add Resource</h3>
-            
+    <div id="add-resource-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
+        <div
+            style="background: var(--bg-color); padding: 22px; border-radius: 8px; width: 480px; max-width: 90%; border: 1px solid var(--border-color); box-shadow: 0 4px 16px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;">
+            <h3 style="margin-top: 0; margin-bottom: 12px; color: var(--text-color); font-size: 1.15rem;">Add Resource
+            </h3>
+
             <!-- Ingest via URL -->
-            <p style="font-size: 0.9rem; margin-bottom: 6px; color: var(--text-color); font-weight: 500;">Enter the URL of the resource you want to ingest:</p>
-            <input type="text" id="add-resource-input" placeholder="https://..." style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--panel-bg); color: var(--text-color); font-family: inherit; font-size: 14px;" oninput="onResourceInputChanged()" onkeydown="if(event.key === 'Enter') document.getElementById('add-resource-submit').click()">
-            
+            <p style="font-size: 0.9rem; margin-bottom: 6px; color: var(--text-color); font-weight: 500;">Enter the URL
+                of the resource you want to ingest:</p>
+            <input type="text" id="add-resource-input" placeholder="https://..."
+                style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--panel-bg); color: var(--text-color); font-family: inherit; font-size: 14px;"
+                oninput="onResourceInputChanged()"
+                onkeydown="if(event.key === 'Enter') document.getElementById('add-resource-submit').click()">
+
             <!-- Local file upload option if PALEFIRE is True -->
-            <div id="add-resource-file-container" style="display: {{PALEFIRE_DISPLAY}}; flex-direction: column; margin-bottom: 14px; padding: 10px; border: 1px dashed var(--border-color); border-radius: 6px; background: rgba(128,128,128,0.05);">
-                <label style="font-size: 0.85rem; color: var(--text-color); font-weight: 500; margin-bottom: 6px; display: block;">Or upload local file (Image, PDF, Document):</label>
-                <input type="file" id="add-resource-file-input" onchange="onResourceFileChanged()" style="font-size: 0.85rem; color: var(--text-color); width: 100%;">
+            <div id="add-resource-file-container"
+                style="display: {{PALEFIRE_DISPLAY}}; flex-direction: column; margin-bottom: 14px; padding: 10px; border: 1px dashed var(--border-color); border-radius: 6px; background: rgba(128,128,128,0.05);">
+                <label
+                    style="font-size: 0.85rem; color: var(--text-color); font-weight: 500; margin-bottom: 6px; display: block;">Or
+                    upload local file (Image, PDF, Document):</label>
+                <input type="file" id="add-resource-file-input" onchange="onResourceFileChanged()"
+                    style="font-size: 0.85rem; color: var(--text-color); width: 100%;">
             </div>
 
             <!-- Collection Options -->
-            <div style="margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 6px; background: rgba(0,0,0,0.02);">
-                <label style="font-size: 0.85rem; color: var(--text-color); font-weight: 600; display: block; margin-bottom: 8px;">Collection Options:</label>
-                
+            <div
+                style="margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 6px; background: rgba(0,0,0,0.02);">
+                <label
+                    style="font-size: 0.85rem; color: var(--text-color); font-weight: 600; display: block; margin-bottom: 8px;">Collection
+                    Options:</label>
+
                 <div style="display: flex; flex-direction: column; gap: 8px;">
-                    <label style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
-                        <input type="radio" name="add-col-option" value="none" checked onchange="toggleCollectionInputs()">
+                    <label
+                        style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                        <input type="radio" name="add-col-option" value="none" checked
+                            onchange="toggleCollectionInputs()">
                         <span>Do not add to collection</span>
                     </label>
 
-                    <label style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <label
+                        style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
                         <input type="radio" name="add-col-option" value="existing" onchange="toggleCollectionInputs()">
                         <span>Add to existing collection</span>
                     </label>
                     <div id="add-col-existing-container" style="display: none; margin-left: 20px; margin-bottom: 4px;">
-                        <select id="add-resource-col-select" style="width: 100%; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); font-size: 0.85rem;">
+                        <select id="add-resource-col-select"
+                            style="width: 100%; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); font-size: 0.85rem;">
                             <option value="">Loading collections...</option>
                         </select>
                     </div>
 
-                    <label style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <label
+                        style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
                         <input type="radio" name="add-col-option" value="new" onchange="toggleCollectionInputs()">
                         <span>Create new collection</span>
                     </label>
                     <div id="add-col-new-container" style="display: none; margin-left: 20px;">
-                        <input type="text" id="add-resource-new-col-name" placeholder="Collection name..." style="width: 100%; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); font-size: 0.85rem; box-sizing: border-box; margin-bottom: 4px;">
-                        <div style="font-size: 0.72rem; color: #888;">Suggested automatically from URL / filename, or customize as desired.</div>
+                        <input type="text" id="add-resource-new-col-name" placeholder="Collection name..."
+                            style="width: 100%; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); font-size: 0.85rem; box-sizing: border-box; margin-bottom: 4px;">
+                        <div style="font-size: 0.72rem; color: #888;">Suggested automatically from URL / filename, or
+                            customize as desired.</div>
                     </div>
                 </div>
             </div>
 
-            <label id="add-resource-vision-label" style="display: {{PALEFIRE_DISPLAY}}; align-items: center; gap: 8px; margin-bottom: 15px; font-size: 0.85rem; color: var(--text-color); cursor: pointer; user-select: none;">
+            <label id="add-resource-vision-label"
+                style="display: {{PALEFIRE_DISPLAY}}; align-items: center; gap: 8px; margin-bottom: 15px; font-size: 0.85rem; color: var(--text-color); cursor: pointer; user-select: none;">
                 <input type="checkbox" id="add-resource-vision" style="cursor: pointer; width: 15px; height: 15px;">
                 <span>Use Computer Vision</span>
             </label>
-            
+
             <div id="add-resource-progress-container" style="display: none; margin-bottom: 14px;">
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-color); margin-bottom: 6px; font-weight: 500;">
+                <div
+                    style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-color); margin-bottom: 6px; font-weight: 500;">
                     <span id="add-resource-status-text">Processing file with PaleFire OCR & Ingestion...</span>
                     <span id="add-resource-progress-percent">0%</span>
                 </div>
-                <div style="width: 100%; height: 8px; background: rgba(128,128,128,0.2); border-radius: 4px; overflow: hidden;">
-                    <div id="add-resource-progress-bar" style="width: 0%; height: 100%; background: #006bb3; transition: width 0.3s ease; border-radius: 4px;"></div>
+                <div
+                    style="width: 100%; height: 8px; background: rgba(128,128,128,0.2); border-radius: 4px; overflow: hidden;">
+                    <div id="add-resource-progress-bar"
+                        style="width: 0%; height: 100%; background: #006bb3; transition: width 0.3s ease; border-radius: 4px;">
+                    </div>
                 </div>
-                <div id="add-resource-status-subtext" style="font-size: 0.75rem; color: var(--text-color); opacity: 0.8; margin-top: 4px;">Uploading file...</div>
+                <div id="add-resource-status-subtext"
+                    style="font-size: 0.75rem; color: var(--text-color); opacity: 0.8; margin-top: 4px;">Uploading
+                    file...</div>
             </div>
-            <div id="add-resource-error" style="display: none; font-size: 0.85rem; color: #d32f2f; margin-bottom: 10px;"></div>
+            <div id="add-resource-error"
+                style="display: none; font-size: 0.85rem; color: #d32f2f; margin-bottom: 10px;"></div>
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                <button onclick="document.getElementById('add-resource-modal').style.display='none'" class="theme-toggle">Cancel</button>
-                <button id="add-resource-submit" onclick="submitAddResource()" style="background-color: #006bb3; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: 500;">Ingest</button>
+                <button onclick="document.getElementById('add-resource-modal').style.display='none'"
+                    class="theme-toggle">Cancel</button>
+                <button id="add-resource-submit" onclick="submitAddResource()"
+                    style="background-color: #006bb3; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: 500;">Ingest</button>
             </div>
         </div>
     </div>
@@ -3346,11 +3616,94 @@
     <script>
         var cachedCollectionsList = null;
 
+        async function handleImportZipFile(inputEl) {
+            const file = inputEl && inputEl.files && inputEl.files[0];
+            if (!file) return;
+            const btn = document.getElementById('btn-import-zip');
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.style.opacity = '0.7';
+                btn.innerHTML = '<span>Importing...</span>';
+            }
+            try {
+                const formData = new FormData();
+                formData.append('file', file);
+                const res = await fetch('/vault/doc/import', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(data.error || `Import failed (HTTP ${res.status})`);
+                }
+                if (data.redirect_url) {
+                    window.location.href = data.redirect_url;
+                } else {
+                    alert(`Imported ${data.imported_files ? data.imported_files.length : 0} file(s).`);
+                }
+            } catch (err) {
+                console.error('Dataset ZIP import error:', err);
+                alert(err.message || 'Failed to import dataset ZIP.');
+            } finally {
+                if (inputEl) inputEl.value = '';
+                if (btn) {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    btn.innerHTML = originalHtml;
+                }
+            }
+        }
+
+        async function exportDatasetZip() {
+            const btn = document.getElementById('btn-export-zip');
+            const docId = getDocId();
+            if (!docId) {
+                alert('Could not determine dataset ID.');
+                return;
+            }
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.style.opacity = '0.75';
+                btn.innerHTML = '<span>Exporting...</span>';
+            }
+            try {
+                const res = await fetch(`/vault/doc/export/${encodeURIComponent(docId)}`);
+                if (!res.ok) {
+                    let errMsg = `Export failed (HTTP ${res.status})`;
+                    try {
+                        const errData = await res.json();
+                        if (errData && errData.error) errMsg = errData.error;
+                    } catch (_) { }
+                    throw new Error(errMsg);
+                }
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${docId.replace(/\.(md|jsonld|json)$/i, '')}.zip`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+            } catch (err) {
+                console.error('Dataset ZIP export error:', err);
+                alert(err.message || 'Failed to export dataset ZIP.');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    btn.innerHTML = originalHtml;
+                }
+            }
+        }
+
         function openAddResourceModal() {
             var modal = document.getElementById("add-resource-modal");
             if (!modal) return;
             modal.style.display = "flex";
-            setTimeout(function() {
+            setTimeout(function () {
                 var inp = document.getElementById("add-resource-input");
                 if (inp) inp.focus();
             }, 50);
@@ -3382,7 +3735,7 @@
             var select = document.getElementById("add-resource-col-select");
             if (!select) return;
             select.innerHTML = "<option value=>-- Select a collection --</option>";
-            cols.forEach(function(c) {
+            cols.forEach(function (c) {
                 var opt = document.createElement("option");
                 opt.value = c.id;
                 opt.textContent = c.name + (c.is_private ? " (Private)" : "");
@@ -3405,7 +3758,7 @@
         function suggestCollectionName() {
             var newColInp = document.getElementById("add-resource-new-col-name");
             if (!newColInp || (newColInp.value && newColInp.getAttribute("data-user-edited") === "true")) return;
-            
+
             var fileInput = document.getElementById("add-resource-file-input");
             var urlInput = document.getElementById("add-resource-input");
             var raw = "";
@@ -3432,7 +3785,7 @@
                         }
                     }
                     if (!name) {
-                        var parts = u.pathname.split("/").filter(function(p) { return p && !p.match(/\.(html|xhtml|php|asp)$/i); });
+                        var parts = u.pathname.split("/").filter(function (p) { return p && !p.match(/\.(html|xhtml|php|asp)$/i); });
                         if (parts.length > 0) {
                             name = parts[parts.length - 1].replace(/\.[a-zA-Z0-9]+$/, "").replace(/[^a-zA-Z0-9_-]/g, " ").trim();
                         }
@@ -3441,7 +3794,7 @@
                         var hostParts = u.hostname.split(".");
                         name = hostParts.length >= 2 ? hostParts[hostParts.length - 2] : u.hostname;
                     }
-                } catch(e) {
+                } catch (e) {
                     name = raw.replace(/[^a-zA-Z0-9_-]/g, " ").trim();
                 }
             } else {
@@ -3450,7 +3803,7 @@
             }
 
             if (name) {
-                name = name.split(/\s+/).map(function(w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
+                name = name.split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
                 newColInp.value = name;
             }
         }
@@ -3481,10 +3834,10 @@
                     try {
                         await fetch("/api/collections/" + encodeURIComponent(cid) + "/add", {
                             method: "POST",
-                            headers: {"Content-Type": "application/json"},
-                            body: JSON.stringify({docId: docId})
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ docId: docId })
                         });
-                    } catch(e) {
+                    } catch (e) {
                         console.error("Failed to add to existing collection:", e);
                     }
                 }
@@ -3495,14 +3848,14 @@
                     try {
                         await fetch("/api/collections", {
                             method: "POST",
-                            headers: {"Content-Type": "application/json"},
+                            headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({
                                 name: cname,
                                 description: "Created during ingestion of resource " + docId,
                                 items: [docId]
                             })
                         });
-                    } catch(e) {
+                    } catch (e) {
                         console.error("Failed to create new collection:", e);
                     }
                 }
@@ -3521,7 +3874,7 @@
             var progPercent = document.getElementById("add-resource-progress-percent");
             var progBar = document.getElementById("add-resource-progress-bar");
             var errBox = document.getElementById("add-resource-error");
-            
+
             if (fileInput && fileInput.files && fileInput.files.length > 0) {
                 btn.disabled = true;
                 btn.innerText = "Processing...";
@@ -3532,7 +3885,7 @@
                 if (progBar) progBar.style.width = "15%";
                 if (progPercent) progPercent.innerText = "15%";
 
-                var progressInterval = setInterval(function() {
+                var progressInterval = setInterval(function () {
                     var cur = parseInt(progBar ? progBar.style.width : "15") || 15;
                     if (cur < 35) {
                         cur += 5;
@@ -3555,46 +3908,46 @@
                     method: "POST",
                     body: formData
                 })
-                .then(function(r) { return r.json().then(function(data) { return {ok: r.ok, data: data}; }); })
-                .then(async function(res) {
-                    clearInterval(progressInterval);
-                    if (res.ok && res.data.redirect_url) {
-                        if (progBar) progBar.style.width = "100%";
-                        if (progPercent) progPercent.innerText = "100%";
-                        if (progSubtext) progSubtext.innerText = "Updating collection & redirecting to Vault...";
-                        
-                        var docId = res.data.redirect_url.split("/vault/doc/")[1];
-                        if (docId) {
-                            docId = docId.split("?")[0].split("#")[0].replace(/\.md$/, "");
-                            await handlePostIngestCollection(docId);
+                    .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+                    .then(async function (res) {
+                        clearInterval(progressInterval);
+                        if (res.ok && res.data.redirect_url) {
+                            if (progBar) progBar.style.width = "100%";
+                            if (progPercent) progPercent.innerText = "100%";
+                            if (progSubtext) progSubtext.innerText = "Updating collection & redirecting to Vault...";
+
+                            var docId = res.data.redirect_url.split("/vault/doc/")[1];
+                            if (docId) {
+                                docId = docId.split("?")[0].split("#")[0].replace(/\.md$/, "");
+                                await handlePostIngestCollection(docId);
+                            }
+                            setTimeout(function () {
+                                window.location.href = res.data.redirect_url;
+                            }, 400);
+                        } else {
+                            if (progContainer) progContainer.style.display = "none";
+                            if (errBox) {
+                                errBox.style.display = "block";
+                                errBox.innerText = "Error: " + (res.data.detail || "Upload failed");
+                            }
+                            btn.disabled = false;
+                            btn.innerText = "Ingest";
                         }
-                        setTimeout(function() {
-                            window.location.href = res.data.redirect_url;
-                        }, 400);
-                    } else {
+                    })
+                    .catch(function (err) {
+                        clearInterval(progressInterval);
                         if (progContainer) progContainer.style.display = "none";
                         if (errBox) {
                             errBox.style.display = "block";
-                            errBox.innerText = "Error: " + (res.data.detail || "Upload failed");
+                            errBox.innerText = "Upload error: " + err;
                         }
                         btn.disabled = false;
                         btn.innerText = "Ingest";
-                    }
-                })
-                .catch(function(err) {
-                    clearInterval(progressInterval);
-                    if (progContainer) progContainer.style.display = "none";
-                    if (errBox) {
-                        errBox.style.display = "block";
-                        errBox.innerText = "Upload error: " + err;
-                    }
-                    btn.disabled = false;
-                    btn.innerText = "Ingest";
-                });
+                    });
             } else if (urlInput && urlInput.value.trim()) {
                 var url = urlInput.value.trim();
                 var target = "/dataverse?url=" + encodeURIComponent(url) + (cv ? "&vision=true" : "");
-                
+
                 var opt = document.querySelector('input[name="add-col-option"]:checked');
                 var val = opt ? opt.value : "none";
                 if (val === "existing") {
@@ -3632,7 +3985,7 @@
             }
         }
 
-        document.addEventListener('click', function(e) {
+        document.addEventListener('click', function (e) {
             if (!e.target.closest('.dist-tools-container')) {
                 document.querySelectorAll('.dist-tools-menu.show').forEach(m => m.classList.remove('show'));
                 document.querySelectorAll('.dist-btn-tools.active').forEach(b => b.classList.remove('active'));
@@ -3662,10 +4015,10 @@
             // Trigger Ask AI modal with the question
             const modelSelect = document.getElementById('popup-model-select');
             const selectedModel = modelSelect ? modelSelect.value : 'llama3.1';
-            
+
             // Show loading QA modal
-            const loadingMsg = (action === 'ner') 
-                ? 'Downloading file content and performing Named Entity Recognition (NER)...' 
+            const loadingMsg = (action === 'ner')
+                ? 'Downloading file content and performing Named Entity Recognition (NER)...'
                 : ('Thinking and running ' + action + ' tool...');
             showQAModal(question, loadingMsg, null, promptContext, [], selectedModel, true);
 
@@ -3674,9 +4027,9 @@
                 const response = await fetch('/vault/ask', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ 
-                        context: promptContext, 
-                        question: question, 
+                    body: JSON.stringify({
+                        context: promptContext,
+                        question: question,
                         model: selectedModel,
                         file_url: fileUrl,
                         file_name: fileName,
@@ -3686,7 +4039,7 @@
                 });
                 const result = await response.json();
 
-                
+
                 // Remove previous loading modal safely
                 document.querySelectorAll('.qa-response-modal').forEach(m => m.remove());
 
@@ -3723,7 +4076,7 @@
             titleEl.textContent = fileName || 'File Preview';
             titleEl.title = fileName || 'File Preview';
             badgeEl.textContent = encodingFormat || 'vault';
-            
+
             // Show loading state
             bodyEl.innerHTML = `
                 <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; min-height:250px; color:var(--text-color); gap:12px;">
@@ -3736,7 +4089,7 @@
 
             // Candidates to try fetching
             const candidates = [];
-            
+
             // 1. Direct Vault path if URL already contains /vault/
             if (fileUrl && fileUrl.includes('/vault/')) {
                 const pathPart = fileUrl.split('/vault/').pop();
@@ -3818,10 +4171,10 @@
                 const delimiter = isTsv ? '\t' : ',';
                 const lines = loadedData.trim().split(/\r?\n/);
                 const maxRows = Math.min(lines.length, 500);
-                
+
                 let tableHtml = `<div style="margin-bottom: 12px; font-size: 0.82rem; color: #64748b;">Showing ${maxRows} of ${lines.length} rows</div>`;
                 tableHtml += `<div style="overflow-x: auto;"><table class="vault-fv-table">`;
-                
+
                 // Simple CSV line splitter that handles quotes
                 const parseCsvLine = (line, delim) => {
                     const result = [];
@@ -3916,15 +4269,20 @@
             `;
         }
     </script>
-    
-    <div id="add-text-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
-        <div style="background: var(--bg-color); padding: 20px; border-radius: 8px; width: 600px; max-width: 90%; border: 1px solid var(--border-color);">
+
+    <div id="add-text-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
+        <div
+            style="background: var(--bg-color); padding: 20px; border-radius: 8px; width: 600px; max-width: 90%; border: 1px solid var(--border-color);">
             <h3 style="margin-top: 0; color: var(--text-color);">Add Text</h3>
-            <p style="font-size: 0.9rem; margin-bottom: 10px; color: var(--text-color);">Paste the text you want to ingest into the vault:</p>
-            <textarea id="add-text-input" placeholder="Enter text here..." style="width: 100%; height: 300px; padding: 8px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--panel-bg); color: var(--text-color); font-family: inherit; font-size: 14px;"></textarea>
+            <p style="font-size: 0.9rem; margin-bottom: 10px; color: var(--text-color);">Paste the text you want to
+                ingest into the vault:</p>
+            <textarea id="add-text-input" placeholder="Enter text here..."
+                style="width: 100%; height: 300px; padding: 8px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--panel-bg); color: var(--text-color); font-family: inherit; font-size: 14px;"></textarea>
             <div id="add-text-error" style="color: red; display: none; margin-bottom: 10px; font-size: 14px;"></div>
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                <button onclick="document.getElementById('add-text-modal').style.display='none'" class="theme-toggle">Cancel</button>
+                <button onclick="document.getElementById('add-text-modal').style.display='none'"
+                    class="theme-toggle">Cancel</button>
                 <button id="add-text-submit" onclick="
                     var btn = this;
                     var text = document.getElementById('add-text-input').value;
@@ -3951,18 +4309,23 @@
                         document.getElementById('add-text-error').innerText = e.message;
                         document.getElementById('add-text-error').style.display = 'block';
                     });
-                " style="background-color: #008855; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: 500;">Ingest</button>
+                "
+                    style="background-color: #008855; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: 500;">Ingest</button>
             </div>
         </div>
     </div>
-    <footer id="page-footer" style="position: fixed; bottom: 0; left: 0; right: 0; margin: 0; padding: 10px 20px; font-size: 0.85rem; color: #888; background-color: var(--bg-color); border-top: 1px solid var(--border-color); z-index: 10000; width: 100%; box-sizing: border-box; font-family: 'Inter', -apple-system, sans-serif; box-shadow: 0 -2px 5px rgba(0,0,0,0.05); display: flex; justify-content: center; align-items: center;">
-        <div style="text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;">
+    <footer id="page-footer"
+        style="position: fixed; bottom: 0; left: 0; right: 0; margin: 0; padding: 10px 20px; font-size: 0.85rem; color: #888; background-color: var(--bg-color); border-top: 1px solid var(--border-color); z-index: 10000; width: 100%; box-sizing: border-box; font-family: 'Inter', -apple-system, sans-serif; box-shadow: 0 -2px 5px rgba(0,0,0,0.05); display: flex; justify-content: center; align-items: center;">
+        <div
+            style="text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;">
             {{VAULT_FOOTER_HTML}}
         </div>
-            <div style="position: absolute; right: 20px; display: flex; gap: 10px; align-items: center;">
-            <button class="theme-toggle" onclick="document.getElementById('share-url-input').value = window.location.origin + '/vault/print/' + getDocId(); document.getElementById('share-modal').style.display='flex'">Share</button>
+        <div style="position: absolute; right: 20px; display: flex; gap: 10px; align-items: center;">
+            <button class="theme-toggle"
+                onclick="document.getElementById('share-url-input').value = window.location.origin + '/vault/print/' + getDocId(); document.getElementById('share-modal').style.display='flex'">Share</button>
             <button class="theme-toggle" id="theme-toggle">Toggle Theme</button>
         </div>
     </footer>
 </body>
+
 </html>

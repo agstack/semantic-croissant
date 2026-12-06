@@ -685,7 +685,7 @@ async def get_collection_documents(collection_id: str, limit: int = 50) -> list[
                     }
                 },
                 "size": limit,
-                "_source": ["name", "description", "url", "schema:name", "title"]
+                "_source": ["name", "description", "url", "schema:name", "title", "_markdown_text"]
             }
             
             es_docs = {}
@@ -707,7 +707,13 @@ async def get_collection_documents(collection_id: str, limit: int = 50) -> list[
                 if doc_id in es_docs:
                     h = es_docs[doc_id]
                     s = h.get("_source", {})
-                    name = s.get("name") or s.get("schema:name") or s.get("title") or "Unknown Title"
+                    name = s.get("name") or s.get("schema:name") or s.get("title")
+                    if not name and s.get("_markdown_text"):
+                        import re as _re
+                        m_h1 = _re.search(r'^#\s+(.+)$', str(s["_markdown_text"]), _re.MULTILINE)
+                        if m_h1:
+                            name = m_h1.group(1).strip()
+                    name = name or "Unknown Title"
                     desc = str(s.get("description", ""))
                     if len(desc) > 200:
                         desc = desc[:197] + "..."
@@ -6948,6 +6954,303 @@ Question: {question}
             except Exception as e:
                 print(f"Failed to align Dataverse distributions: {e}")
             return data
+
+        async def vault_import_zip(request):
+            import io
+            import json
+            import mimetypes
+            import secrets
+            import zipfile
+            from minio import Minio
+            from starlette.responses import JSONResponse
+
+            try:
+                form = await request.form()
+                upload = form.get("file")
+                if upload is None:
+                    return JSONResponse({"error": "Missing 'file' field in multipart upload"}, status_code=400)
+                zip_bytes = await upload.read()
+            except Exception as e:
+                return JSONResponse({"error": f"Failed to read uploaded file: {e}"}, status_code=400)
+
+            if not zip_bytes:
+                return JSONResponse({"error": "Uploaded file is empty"}, status_code=400)
+
+            try:
+                zf = zipfile.ZipFile(io.BytesIO(zip_bytes), "r")
+            except zipfile.BadZipFile:
+                return JSONResponse({"error": "Uploaded file is not a valid ZIP archive"}, status_code=400)
+
+            entries = []
+            with zf:
+                for info in zf.infolist():
+                    if info.is_dir():
+                        continue
+                    raw_name = info.filename.replace("\\", "/")
+                    if "__MACOSX" in raw_name or ".." in raw_name:
+                        continue
+                    basename = raw_name.rsplit("/", 1)[-1].strip()
+                    if not basename or basename.startswith("."):
+                        continue
+                    entries.append((basename, zf.read(info.filename)))
+
+            if not entries:
+                return JSONResponse({"error": "ZIP archive contains no valid files"}, status_code=400)
+
+            # Determine primary doc_id from .jsonld stem, else .md stem, else generated token
+            jsonld_entries = [(name, data) for name, data in entries if name.lower().endswith(".jsonld")]
+            md_entries = [(name, data) for name, data in entries if name.lower().endswith(".md")]
+
+            if jsonld_entries:
+                doc_id = jsonld_entries[0][0][:-7]
+            elif md_entries:
+                doc_id = md_entries[0][0][:-3]
+            else:
+                doc_id = secrets.token_urlsafe(16)
+
+            minio_base = get_minio_base_url()
+            endpoint = minio_base.replace("http://", "").replace("https://", "")
+            m_client = Minio(
+                endpoint,
+                access_key=os.environ.get("MINIO_ROOT_USER", "minioadmin"),
+                secret_key=os.environ.get("MINIO_ROOT_PASSWORD", "minioadmin"),
+                secure=False,
+            )
+
+            try:
+                if not m_client.bucket_exists("vault"):
+                    m_client.make_bucket("vault")
+            except Exception as e:
+                logger.warning(f"vault_import_zip bucket check failed: {e}")
+
+            imported_files = []
+            has_primary_md = False
+            primary_jsonld_obj = None
+
+            for basename, data in entries:
+                ctype, _ = mimetypes.guess_type(basename)
+                if basename.lower().endswith(".jsonld"):
+                    ctype = "application/ld+json"
+                elif basename.lower().endswith(".md"):
+                    ctype = "text/markdown"
+                elif not ctype:
+                    ctype = "application/octet-stream"
+
+                try:
+                    m_client.put_object(
+                        "vault",
+                        basename,
+                        io.BytesIO(data),
+                        length=len(data),
+                        content_type=ctype,
+                    )
+                    imported_files.append(basename)
+                    if basename == f"{doc_id}.md":
+                        has_primary_md = True
+                    if basename == f"{doc_id}.jsonld":
+                        try:
+                            primary_jsonld_obj = json.loads(data.decode("utf-8"))
+                        except Exception:
+                            pass
+                except Exception as e:
+                    logger.error(f"vault_import_zip failed uploading {basename}: {e}")
+                    return JSONResponse({"error": f"Failed to store {basename} in Vault: {e}"}, status_code=500)
+
+            # Ensure a primary markdown document exists so /vault/doc/{doc_id} renders cleanly
+            if not has_primary_md:
+                md_lines = [f"# Imported Dataset ({doc_id})\n"]
+                for fname in imported_files:
+                    md_lines.append(f"- [{fname}](/vault/{fname})")
+                md_bytes = "\n".join(md_lines).encode("utf-8")
+                try:
+                    m_client.put_object(
+                        "vault",
+                        f"{doc_id}.md",
+                        io.BytesIO(md_bytes),
+                        length=len(md_bytes),
+                        content_type="text/markdown",
+                    )
+                    imported_files.append(f"{doc_id}.md")
+                except Exception as e:
+                    logger.warning(f"vault_import_zip failed creating fallback markdown: {e}")
+
+            # Best-effort Elasticsearch upsert if Croissant JSON-LD was imported
+            if isinstance(primary_jsonld_obj, dict):
+                try:
+                    import httpx
+                    vault_es_url = get_vault_elasticsearch_url()
+                    async with httpx.AsyncClient(timeout=5.0) as es_client:
+                        await es_client.put(
+                            f"{vault_es_url}/croissant/_doc/{doc_id}",
+                            json=primary_jsonld_obj,
+                        )
+                except Exception as e:
+                    logger.warning(f"vault_import_zip ES indexing skipped for {doc_id}: {e}")
+
+            return JSONResponse({
+                "status": "success",
+                "doc_id": doc_id,
+                "redirect_url": f"/vault/doc/{doc_id}",
+                "imported_files": imported_files,
+            })
+
+        async def vault_export_zip(request):
+            import io
+            import json
+            import zipfile
+            from urllib.parse import urlparse, unquote
+            from minio import Minio
+            from starlette.responses import Response, JSONResponse
+
+            raw_id = request.path_params["es_id"]
+            es_id = raw_id
+            for suffix in (".md", ".jsonld", ".json"):
+                if es_id.endswith(suffix):
+                    es_id = es_id[:-len(suffix)]
+                    break
+            es_id = es_id.strip("/")
+            if not es_id or ".." in es_id:
+                return JSONResponse({"error": "Invalid dataset ID"}, status_code=400)
+
+            minio_base = get_minio_base_url()
+            endpoint = minio_base.replace("http://", "").replace("https://", "")
+            m_client = Minio(
+                endpoint,
+                access_key=os.environ.get("MINIO_ROOT_USER", "minioadmin"),
+                secret_key=os.environ.get("MINIO_ROOT_PASSWORD", "minioadmin"),
+                secure=False,
+            )
+
+            added_names = set()
+            zip_buffer = io.BytesIO()
+
+            def _safe_arcname(name: str) -> str:
+                clean = unquote(name).split("?")[0].split("#")[0].strip("/")
+                if "/" in clean:
+                    clean = clean.rsplit("/", 1)[-1]
+                return clean or "file"
+
+            def _add_minio_object(zf: zipfile.ZipFile, obj_name: str, arcname: str = None) -> bool:
+                obj_name = unquote(obj_name).strip("/")
+                if not obj_name:
+                    return False
+                target_name = _safe_arcname(arcname or obj_name)
+                if target_name in added_names:
+                    return True
+                try:
+                    resp = m_client.get_object("vault", obj_name)
+                    try:
+                        data = resp.read()
+                    finally:
+                        resp.close()
+                        resp.release_conn()
+                    zf.writestr(target_name, data)
+                    added_names.add(target_name)
+                    return True
+                except Exception:
+                    return False
+
+            def _extract_vault_obj(url_or_id: str):
+                if not url_or_id or not isinstance(url_or_id, str):
+                    return None
+                if "/vault/doc/" in url_or_id:
+                    part = url_or_id.split("/vault/doc/", 1)[1].split("?")[0].split("#")[0].strip("/")
+                    return part if "." in part else f"{part}.md"
+                if "/vault/" in url_or_id:
+                    return url_or_id.split("/vault/", 1)[1].split("?")[0].split("#")[0].strip("/")
+                if not url_or_id.startswith(("http://", "https://")):
+                    return url_or_id.strip("/")
+                return None
+
+            external_urls = []
+            jdata = None
+
+            with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+                # 1. Include all MinIO vault objects sharing the dataset ID prefix (e.g. .md, .jsonld, .csv, .xlsx, .pdf, .jpg)
+                try:
+                    for obj in m_client.list_objects("vault", prefix=f"{es_id}.", recursive=True):
+                        _add_minio_object(zf, obj.object_name)
+                except Exception as e:
+                    logger.warning(f"vault_export_zip list_objects failed for {es_id}: {e}")
+
+                # Ensure primary .md and .jsonld are attempted directly even if listing failed
+                _add_minio_object(zf, f"{es_id}.md")
+                _add_minio_object(zf, f"{es_id}.jsonld")
+
+                # 2. Load Croissant JSON-LD metadata to discover distribution, hasPart, and isBasedOn files
+                try:
+                    jresp = m_client.get_object("vault", f"{es_id}.jsonld")
+                    try:
+                        jdata = json.loads(jresp.read().decode("utf-8"))
+                    finally:
+                        jresp.close()
+                        jresp.release_conn()
+                except Exception:
+                    jdata = None
+
+                if isinstance(jdata, dict):
+                    # distribution / fileObject / fileSet
+                    for key in ("distribution", "fileObject", "fileSet"):
+                        items = jdata.get(key)
+                        if not items:
+                            continue
+                        if not isinstance(items, list):
+                            items = [items]
+                        for item in items:
+                            if not isinstance(item, dict):
+                                continue
+                            content_url = item.get("contentUrl") or item.get("url") or item.get("@id") or ""
+                            name = item.get("name") or ""
+                            vault_obj = _extract_vault_obj(content_url) or _extract_vault_obj(name)
+                            if vault_obj and _add_minio_object(zf, vault_obj, arcname=name or vault_obj):
+                                continue
+                            if isinstance(content_url, str) and content_url.startswith(("http://", "https://")):
+                                external_urls.append((content_url, name))
+
+                    # hasPart and isBasedOn references
+                    for key in ("hasPart", "isBasedOn"):
+                        items = jdata.get(key)
+                        if not items:
+                            continue
+                        if not isinstance(items, list):
+                            items = [items]
+                        for item in items:
+                            if not isinstance(item, dict):
+                                continue
+                            ref_url = item.get("url") or item.get("@id") or ""
+                            ref_name = item.get("name") or ""
+                            vault_obj = _extract_vault_obj(ref_url) or _extract_vault_obj(ref_name)
+                            if vault_obj:
+                                _add_minio_object(zf, vault_obj, arcname=ref_name or vault_obj)
+
+                # 3. Fetch any external distribution files (best-effort with size and timeout caps)
+                if external_urls:
+                    import httpx
+                    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+                        for ext_url, ext_name in external_urls:
+                            arcname = _safe_arcname(ext_name or urlparse(ext_url).path)
+                            if arcname in added_names:
+                                continue
+                            try:
+                                r = await client.get(ext_url)
+                                if r.status_code == 200 and len(r.content) <= 50 * 1024 * 1024:
+                                    zf.writestr(arcname, r.content)
+                                    added_names.add(arcname)
+                            except Exception as e:
+                                logger.warning(f"vault_export_zip skipped external URL {ext_url}: {e}")
+
+            if not added_names:
+                return JSONResponse({"error": f"No files found for dataset {es_id}"}, status_code=404)
+
+            zip_bytes = zip_buffer.getvalue()
+            return Response(
+                content=zip_bytes,
+                media_type="application/zip",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{es_id}.zip"',
+                    "Cache-Control": "no-store",
+                },
+            )
 
         async def proxy_vault(request):
             filename = request.path_params["filename"]
@@ -15406,6 +15709,8 @@ Output a JSON object with:
                 Route("/vault/models", endpoint=vault_models, methods=["GET"]),
                 Route("/vault/approve/{es_id}", endpoint=vault_approve_highlight, methods=["POST"]),
                 Route("/vault/doc/raw/{es_id}", endpoint=vault_es_doc_raw),
+                Route("/vault/doc/export/{es_id}", endpoint=vault_export_zip, methods=["GET"]),
+                Route("/vault/doc/import", endpoint=vault_import_zip, methods=["POST"]),
                 Route("/vault/print/{es_id}", endpoint=vault_es_doc_raw),
                 Route("/vault/{filename:path}", endpoint=proxy_vault),
                 Route("/downloads/{filename:path}", endpoint=proxy_downloads),
