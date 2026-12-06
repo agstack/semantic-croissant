@@ -6995,7 +6995,6 @@ Question: {question}
                     if "__MACOSX" in raw_name or ".." in raw_name:
                         continue
                     basename = raw_name.rsplit("/", 1)[-1].strip()
-                    if not basename or basename.startswith(".") or basename == "CDIF_manifest.json":
                     if not basename or basename.startswith("."):
                         continue
                     if basename == "CDIF_manifest.json":
@@ -7068,7 +7067,6 @@ Question: {question}
             import hashlib
             from datetime import datetime, timezone
 
-            # Map per-file provenance from CDIF_manifest.json if present
             manifest_file_map = {}
             if isinstance(manifest_data, dict) and isinstance(manifest_data.get("files"), list):
                 for mf in manifest_data["files"]:
@@ -7179,7 +7177,6 @@ Question: {question}
                 })
                 existing_names.add(fname)
 
-            # Restore dataset-level dates & provenance metadata from CDIF_manifest.json if present
             if isinstance(manifest_data, dict):
                 if manifest_data.get("title") and not primary_jsonld_obj.get("name"):
                     primary_jsonld_obj["name"] = manifest_data["title"]
@@ -7226,7 +7223,6 @@ Question: {question}
                     doc_desc = primary_jsonld_obj.get("description")
                     if isinstance(primary_jsonld_obj.get("keywords"), list):
                         doc_keywords = primary_jsonld_obj.get("keywords")
-                    doc_date = primary_jsonld_obj.get("dateModified") or primary_jsonld_obj.get("datePublished") or primary_jsonld_obj.get("dateCreated")
                     for dk in ("dateCreated", "datePublished", "dateModified"):
                         if primary_jsonld_obj.get(dk):
                             doc_dates[dk] = primary_jsonld_obj.get(dk)
@@ -7263,8 +7259,6 @@ Question: {question}
                 }
                 if doc_keywords:
                     es_payload["keywords"] = doc_keywords
-                if doc_date:
-                    es_payload["dateModified"] = doc_date
                 for dk, dv in doc_dates.items():
                     es_payload[dk] = dv
 
@@ -7504,7 +7498,6 @@ Question: {question}
             if not added_names:
                 return JSONResponse({"error": f"No files found for dataset {es_id}"}, status_code=404)
 
-            # Resolve readable dataset title for CDIF_{title}.ZIP
             dataset_title = None
             if isinstance(jdata, dict):
                 dataset_title = jdata.get("name") or jdata.get("title")
@@ -7527,7 +7520,6 @@ Question: {question}
             safe_title = re.sub(r"[^A-Za-z0-9._-]+", "_", str(dataset_title)).strip("_")[:80] or es_id
             zip_filename = f"CDIF_{safe_title}.ZIP"
 
-            # Enrich per-file creator info from JSON-LD isBasedOn / dataset creator
             dataset_creators = None
             dataset_dates = {}
             is_based_on_creators = {}
@@ -8986,4 +8978,7103 @@ Question: {question}
                                     # Detect header start row
                                     header_start_row = 1
                                     for r in range(1, data_start_row):
-... [truncated for diff preview]
+                                        row_vals = [ws.cell(r, c).value for c in range(1, min(ws.max_column + 1, 15))]
+                                        non_nulls = [v for v in row_vals if v is not None and str(v).strip()]
+                                        if len(non_nulls) >= 3 or any('schl\u00fcssel' in str(v).lower() for v in non_nulls):
+                                            header_start_row = r
+                                            break
+
+                                    headers = []
+                                    max_c = min(ws.max_column, 25)
+                                    for c in range(1, max_c + 1):
+                                        parts = []
+                                        for r in range(header_start_row, data_start_row):
+                                            v = ws.cell(r, c).value
+                                            if v:
+                                                v_str = str(v).replace('\xa0', ' ').strip()
+                                                if v_str and v_str not in parts and v_str != unit_str:
+                                                    parts.append(v_str)
+                                        h_name = ' - '.join(parts) or f'Column_{c}'
+                                        headers.append(h_name)
+                                        # Save display label and clean variable name
+                                        extracted_file_meta["col_labels"][h_name] = {
+                                            "name": parts[-1] if parts else f'Column_{c}',
+                                            "displayLabel": ' - '.join(parts) if len(parts) > 1 else (parts[0] if parts else f'Column_{c}')
+                                        }
+
+                                    out_csv = io.StringIO()
+                                    w_csv = csv.writer(out_csv)
+                                    w_csv.writerow(headers)
+                                    for r in range(data_start_row, ws.max_row + 1):
+                                        row_vals = [ws.cell(r, c).value for c in range(1, max_c + 1)]
+                                        first_val = str(row_vals[0]).strip().lower() if row_vals[0] is not None else ''
+                                        if 'erstellt am' in first_val or 'copyright' in first_val or 'quelle:' in first_val:
+                                            break
+                                        if any(v is not None and str(v).strip() for v in row_vals):
+                                            w_csv.writerow(['' if v is None else str(v).replace('\xa0', ' ').strip() for v in row_vals])
+
+                                    file_content = out_csv.getvalue().encode("utf-8")
+                                    filename = filename.rsplit(".", 1)[0] + ".csv"
+                                    converted = True
+                        except Exception as openpyxl_err:
+                            print(f"openpyxl smart conversion failed: {openpyxl_err}")
+
+                        if not converted:
+                            try:
+                                import pandas as pd
+                                xls = pd.ExcelFile(io.BytesIO(file_content))
+                                best_df = None
+                                for s in xls.sheet_names:
+                                    df = pd.read_excel(xls, sheet_name=s)
+                                    if not df.empty and (best_df is None or len(df) > len(best_df)):
+                                        best_df = df
+                                if best_df is not None and not best_df.empty:
+                                    file_content = best_df.to_csv(index=False).encode("utf-8")
+                                    filename = filename.rsplit(".", 1)[0] + ".csv"
+                                    converted = True
+                            except Exception as pd_err:
+                                print(f"pandas Excel reading failed, trying fallback: {pd_err}")
+
+                        # If openpyxl and pandas Excel readers failed, check if the .xls is actually an HTML table
+                        if not converted and (b"<table" in file_content.lower() or b"<html" in file_content.lower()):
+                            try:
+                                import bs4
+                                soup = bs4.BeautifulSoup(file_content, "html.parser")
+                                table = soup.find("table")
+                                if table:
+                                    rows = []
+                                    for tr in table.find_all("tr"):
+                                        cells = [td.get_text(strip=True) for td in tr.find_all(["td", "th"])]
+                                        if any(cells):
+                                            rows.append(cells)
+                                    if len(rows) >= 2:
+                                        max_cols = max(len(r) for r in rows)
+                                        # Synthesize clean header row if first row has fewer columns than data rows
+                                        header = [f"Column_{i+1}" for i in range(max_cols)]
+                                        data_rows = rows
+                                        if len(rows[0]) == max_cols and all(rows[0]):
+                                            header = [c or f"Column_{i+1}" for i, c in enumerate(rows[0])]
+                                            data_rows = rows[1:]
+                                        elif len(rows) > 2 and len(rows[2]) == max_cols:
+                                            # Combined header from rows[0] and rows[1]
+                                            h_candidates = []
+                                            for idx in range(max_cols):
+                                                val1 = rows[0][idx] if idx < len(rows[0]) else ""
+                                                val2 = rows[1][idx] if idx < len(rows[1]) else ""
+                                                combined_val = f"{val1}_{val2}".strip("_") or f"Column_{idx+1}"
+                                                h_candidates.append(combined_val)
+                                            header = h_candidates
+                                            data_rows = rows[2:]
+
+                                        out_csv = io.StringIO()
+                                        w = csv.writer(out_csv)
+                                        w.writerow(header)
+                                        for r in data_rows:
+                                            if len(r) < max_cols:
+                                                r = r + [""] * (max_cols - len(r))
+                                            w.writerow(r)
+                                        file_content = out_csv.getvalue().encode("utf-8")
+                                        filename = filename.rsplit(".", 1)[0] + ".csv"
+                                        converted = True
+                            except Exception as html_table_err:
+                                print(f"HTML table spreadsheet conversion failed: {html_table_err}")
+
+                    # If file is an SPSS file (.por, .sav, .zsav) or Stata (.dta) / SAS (.sas7bdat), convert using pyreadstat
+                    spss_exts = [".por", ".sav", ".zsav", ".dta", ".sas7bdat", ".xpt"]
+                    is_spss_or_stat = any(filename.lower().endswith(ext) for ext in spss_exts) or "spss" in content_type_header or "stata" in content_type_header
+                    if is_spss_or_stat:
+                        try:
+                            import pyreadstat, tempfile
+                            ext = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ".por"
+                            if ext not in spss_exts:
+                                ext = ".por" if "por" in content_type_header else ".sav"
+
+                            with tempfile.NamedTemporaryFile(suffix=ext, delete=True) as tmp_stat:
+                                tmp_stat.write(file_content)
+                                tmp_stat.flush()
+                                if ext == ".por":
+                                    df, meta = pyreadstat.read_por(tmp_stat.name)
+                                elif ext in [".sav", ".zsav"]:
+                                    df, meta = pyreadstat.read_sav(tmp_stat.name)
+                                elif ext == ".dta":
+                                    df, meta = pyreadstat.read_dta(tmp_stat.name)
+                                elif ext in [".xpt", ".sas7bdat"]:
+                                    df, meta = pyreadstat.read_xport(tmp_stat.name) if ext == ".xpt" else pyreadstat.read_sas7bdat(tmp_stat.name)
+                                else:
+                                    df, meta = pyreadstat.read_por(tmp_stat.name)
+
+                                file_content = df.to_csv(index=False).encode("utf-8")
+                                filename = filename.rsplit(".", 1)[0] + ".csv"
+                        except Exception as spss_err:
+                            print(f"Failed to auto-convert SPSS/statistical file with pyreadstat: {spss_err}")
+
+                    # If file is NetCDF (.nc, .nc4, .cdf, .netcdf) or starts with CDF magic bytes, convert using xarray
+                    netcdf_exts = [".nc", ".nc4", ".cdf", ".netcdf"]
+                    is_netcdf = any(filename.lower().endswith(ext) for ext in netcdf_exts) or \
+                                "netcdf" in content_type_header or \
+                                file_content.startswith(b"CDF\x01") or \
+                                file_content.startswith(b"CDF\x02") or \
+                                file_content.startswith(b"\x89HDF\r\n\x1a\n")
+
+                    if is_netcdf:
+                        try:
+                            import tempfile, xarray as xr, os
+                            ext = ".nc"
+                            with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp_nc:
+                                tmp_nc.write(file_content)
+                                tmp_nc_path = tmp_nc.name
+
+                            try:
+                                ds = xr.open_dataset(tmp_nc_path)
+                                
+                                # Extract global attributes (ignoring placeholder values like 'UNSET')
+                                if ds.attrs:
+                                    nc_title = ds.attrs.get("title") or ds.attrs.get("institution")
+                                    if nc_title and str(nc_title).strip().upper() not in ["UNSET", "NONE", "NULL", ""]:
+                                        extracted_file_meta["title"] = str(nc_title).strip()
+                                    
+                                    nc_desc = ds.attrs.get("summary") or ds.attrs.get("comment")
+                                    if nc_desc and str(nc_desc).strip().upper() not in ["UNSET", "NONE", "NULL", ""]:
+                                        extracted_file_meta["description"] = str(nc_desc).strip()
+                                        
+                                    if "Conventions" in ds.attrs and str(ds.attrs["Conventions"]).strip().upper() not in ["UNSET", "NONE", "NULL", ""]:
+                                        extracted_file_meta["unit"] = str(ds.attrs["Conventions"]).strip()
+
+
+                                # Extract variable attributes and metadata
+                                for v_name, var in ds.variables.items():
+                                    long_name = var.attrs.get("long_name") or var.attrs.get("standard_name") or v_name
+                                    v_unit = var.attrs.get("units")
+                                    display_label = f"{long_name} ({v_unit})" if v_unit else str(long_name)
+                                    extracted_file_meta["col_labels"][v_name] = {
+                                        "name": v_name,
+                                        "displayLabel": display_label,
+                                        "units": v_unit,
+                                        "description": var.attrs.get("long_name") or var.attrs.get("standard_name") or ""
+                                    }
+
+                                # Slice or sample dataset for tabular conversion if large
+                                # We take a representative slice across dimensions to keep conversion snappy
+                                sub_ds = ds
+                                slice_dict = {}
+                                for dim_name, dim_size in ds.sizes.items():
+                                    if dim_size > 10:
+                                        slice_dict[dim_name] = slice(0, 10)
+                                if slice_dict:
+                                    sub_ds = ds.isel(slice_dict)
+
+                                df = sub_ds.to_dataframe().reset_index()
+                                # Limit max preview rows to 500
+                                if len(df) > 500:
+                                    df = df.iloc[:500]
+
+                                file_content = df.to_csv(index=False).encode("utf-8")
+                                filename = filename.rsplit(".", 1)[0] + ".csv"
+                                ds.close()
+                            finally:
+                                if os.path.exists(tmp_nc_path):
+                                    try:
+                                        os.remove(tmp_nc_path)
+                                    except Exception:
+                                        pass
+                        except Exception as nc_err:
+                            print(f"Failed to auto-convert NetCDF file with xarray: {nc_err}")
+
+
+                    # If file is a NumPy .npz or .npy archive
+                    is_npz = filename.lower().endswith(".npz") or (file_content.startswith(b"PK\x03\x04") and ".npz" in target_url.lower())
+                    is_npy = filename.lower().endswith(".npy") or file_content.startswith(b"\x93NUMPY")
+
+                    if is_npz:
+                        try:
+                            import numpy as np, pandas as pd
+                            npz = np.load(io.BytesIO(file_content))
+                            df_dict = {}
+                            shape_notes = []
+                            # First find the primary record length from 1D/column vectors
+                            primary_len = 0
+                            for k in npz.files:
+                                arr = npz[k]
+                                if arr.ndim == 1:
+                                    primary_len = max(primary_len, min(len(arr), 500))
+                                elif arr.ndim == 2 and (arr.shape[1] == 1 or arr.shape[0] == 1):
+                                    primary_len = max(primary_len, min(arr.size, 500))
+
+                            target_rows = primary_len if primary_len > 0 else 1
+
+                            for k in npz.files:
+                                arr = npz[k]
+                                if arr.ndim == 1:
+                                    vals = list(arr.flatten()[:target_rows])
+                                    if len(vals) < target_rows:
+                                        vals.extend([None] * (target_rows - len(vals)))
+                                    df_dict[k] = vals
+                                elif arr.ndim == 2 and (arr.shape[1] == 1 or arr.shape[0] == 1):
+                                    vals = list(arr.flatten()[:target_rows])
+                                    if len(vals) < target_rows:
+                                        vals.extend([None] * (target_rows - len(vals)))
+                                    df_dict[k] = vals
+                                else:
+                                    # Multidimensional array (e.g. 4D image tensor) - broadcast its shape metadata across the rows
+                                    df_dict[f"{k}_shape"] = [str(arr.shape)] * target_rows
+                                    df_dict[f"{k}_dtype"] = [str(arr.dtype)] * target_rows
+                                    shape_notes.append(f"{k}: shape={arr.shape}, dtype={arr.dtype}")
+
+                            if df_dict:
+                                df_npz = pd.DataFrame(df_dict)
+                                file_content = df_npz.to_csv(index=False).encode("utf-8")
+                                filename = filename.rsplit(".", 1)[0] + ".csv"
+                                if shape_notes and not extracted_file_meta.get("description"):
+                                    extracted_file_meta["description"] = "NumPy NPZ archive containing: " + "; ".join(shape_notes)
+                        except Exception as npz_err:
+                            print(f"Failed to auto-convert .npz with numpy: {npz_err}")
+                    elif is_npy:
+                        try:
+                            import numpy as np, pandas as pd
+                            arr = np.load(io.BytesIO(file_content))
+                            if arr.ndim == 1:
+                                df_npy = pd.DataFrame({"value": arr[:500]})
+                            elif arr.ndim == 2:
+                                df_npy = pd.DataFrame(arr[:500])
+                            else:
+                                df_npy = pd.DataFrame({"shape": [str(arr.shape)], "dtype": [str(arr.dtype)]})
+                            file_content = df_npy.to_csv(index=False).encode("utf-8")
+                            filename = filename.rsplit(".", 1)[0] + ".csv"
+                        except Exception as npy_err:
+                            print(f"Failed to auto-convert .npy with numpy: {npy_err}")
+
+                    # If file is a ZIP archive, inspect and extract the first tabular/data file
+                    if not is_npz and (filename.lower().endswith(".zip") or "zip" in content_type_header or file_content.startswith(b"PK\x03\x04")):
+                        try:
+                            import zipfile, struct
+                            with zipfile.ZipFile(io.BytesIO(file_content)) as z:
+                                namelist = z.namelist()
+                                # Prioritize tabular / data formats inside the zip
+                                priority_exts = [".csv", ".tsv", ".tab", ".dbf", ".por", ".sav", ".zsav", ".dta", ".parquet", ".xlsx", ".txt", ".npy"]
+                                chosen_name = None
+                                for p_ext in priority_exts:
+                                    for z_name in namelist:
+                                        if z_name.lower().endswith(p_ext) and not z_name.startswith("__MACOSX"):
+                                            chosen_name = z_name
+                                            break
+                                    if chosen_name:
+                                        break
+
+                                if chosen_name:
+                                    extracted_bytes = z.read(chosen_name)
+                                    extracted_lower = chosen_name.lower()
+                                    if extracted_lower.endswith(".dbf"):
+                                        # Decode dBASE .dbf to CSV
+                                        try:
+                                            dbf_io = io.BytesIO(extracted_bytes)
+                                            hdr = dbf_io.read(32)
+                                            num_recs, hdr_len, rec_len = struct.unpack('<IHH', hdr[4:12])
+                                            n_flds = (hdr_len - 33) // 32
+                                            fields = []
+                                            for _ in range(n_flds):
+                                                f_desc = dbf_io.read(32)
+                                                f_name = f_desc[:11].replace(b'\x00', b'').decode('ascii', errors='ignore').strip()
+                                                f_typ = chr(f_desc[11])
+                                                f_len = f_desc[16]
+                                                fields.append((f_name, f_typ, f_len))
+                                            dbf_io.seek(hdr_len)
+                                            out_dbf = io.StringIO()
+                                            w_dbf = csv.writer(out_dbf)
+                                            w_dbf.writerow([f[0] for f in fields])
+                                            for _ in range(num_recs):
+                                                flg = dbf_io.read(1)
+                                                if not flg or flg == b'\x1a': break
+                                                rc = dbf_io.read(rec_len - 1)
+                                                if flg == b'*': continue
+                                                r_vals = []
+                                                p = 0
+                                                for f_name, f_typ, f_len in fields:
+                                                    r_vals.append(rc[p:p+f_len].decode('utf-8', errors='replace').strip())
+                                                    p += f_len
+                                                w_dbf.writerow(r_vals)
+                                            file_content = out_dbf.getvalue().encode('utf-8')
+                                            filename = chosen_name.rsplit('/', 1)[-1].rsplit('.', 1)[0] + '.csv'
+                                        except Exception as dbf_err:
+                                            print(f"Error converting extracted dbf: {dbf_err}")
+                                            file_content = extracted_bytes
+                                            filename = chosen_name.rsplit('/', 1)[-1]
+                                    elif extracted_lower.endswith(".npy"):
+                                        try:
+                                            import numpy as np, pandas as pd
+                                            arr = np.load(io.BytesIO(extracted_bytes))
+                                            if arr.ndim == 1:
+                                                df_npy = pd.DataFrame({"value": arr[:500]})
+                                            elif arr.ndim == 2:
+                                                df_npy = pd.DataFrame(arr[:500])
+                                            else:
+                                                df_npy = pd.DataFrame({"shape": [str(arr.shape)]})
+                                            file_content = df_npy.to_csv(index=False).encode("utf-8")
+                                            filename = chosen_name.rsplit('/', 1)[-1].rsplit('.', 1)[0] + '.csv'
+                                        except Exception as npy_err:
+                                            file_content = extracted_bytes
+                                            filename = chosen_name.rsplit('/', 1)[-1]
+                                    else:
+                                        file_content = extracted_bytes
+                                        filename = chosen_name.rsplit('/', 1)[-1]
+                        except Exception as zip_err:
+                            print(f"Failed to extract tabular data from zip: {zip_err}")
+
+                    # If file is a RAR archive (.rar or starts with Rar! magic bytes)
+                    is_rar = filename.lower().endswith(".rar") or "rar" in content_type_header or file_content.startswith(b"Rar!\x1a\x07")
+                    if is_rar:
+                        try:
+                            import subprocess, tempfile, shutil
+                            ext = ".rar"
+                            with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp_rar:
+                                tmp_rar.write(file_content)
+                                tmp_rar_path = tmp_rar.name
+
+                            out_dir = tempfile.mkdtemp()
+                            try:
+                                # Try unar first, fallback to 7z
+                                res = subprocess.run(["unar", "-q", "-o", out_dir, tmp_rar_path], capture_output=True, text=True)
+                                if res.returncode != 0:
+                                    subprocess.run(["7z", "x", f"-o{out_dir}", "-y", tmp_rar_path], capture_output=True, text=True)
+
+                                # Search extracted directory for priority tabular data files
+                                priority_exts = [".csv", ".tsv", ".tab", ".parquet", ".xlsx", ".xls", ".dbf", ".sav", ".dta", ".txt"]
+                                chosen_file = None
+                                for p_ext in priority_exts:
+                                    for root, _, files_in_dir in os.walk(out_dir):
+                                        for f_item in files_in_dir:
+                                            if f_item.lower().endswith(p_ext) and not f_item.startswith("."):
+                                                chosen_file = os.path.join(root, f_item)
+                                                break
+                                        if chosen_file:
+                                            break
+                                    if chosen_file:
+                                        break
+
+                                if chosen_file and os.path.exists(chosen_file):
+                                    with open(chosen_file, "rb") as extracted_fh:
+                                        file_content = extracted_fh.read()
+                                    filename = os.path.basename(chosen_file)
+                            finally:
+                                if os.path.exists(tmp_rar_path):
+                                    try:
+                                        os.remove(tmp_rar_path)
+                                    except Exception:
+                                        pass
+                                if os.path.exists(out_dir):
+                                    shutil.rmtree(out_dir, ignore_errors=True)
+                        except Exception as rar_err:
+                            print(f"Failed to extract tabular data from RAR: {rar_err}")
+
+                    # If no valid tabular extension, fallback to .csv
+                    known_exts = [".csv", ".tsv", ".tab", ".txt", ".sav", ".dta", ".parquet", ".por", ".zsav", ".xpt"]
+                    if not any(filename.lower().endswith(ext) for ext in known_exts):
+                        filename += ".csv"
+
+                    # Normalize delimited text headers (deduplicate repeated names, fill empty headers, or synthesize headers if numeric)
+                    # so DDI-CDI Studio's header validator never rejects files with duplicate/blank/missing column names
+                    if any(filename.lower().endswith(ext) for ext in [".csv", ".tsv", ".tab", ".txt"]):
+                        try:
+                            raw_text = file_content.decode("utf-8-sig", errors="replace")
+                            first_chunk = raw_text[:65536]
+                            cand_delims = ["\t", ",", ";", "|"] if filename.lower().endswith((".tsv", ".tab")) else [",", ";", "\t", "|"]
+                            chosen_delim = cand_delims[0]
+                            sample_rows = []
+                            for d_cand in cand_delims:
+                                try:
+                                    r_list = []
+                                    for r_item in csv.reader(io.StringIO(first_chunk), delimiter=d_cand):
+                                        if r_item:
+                                            r_list.append(r_item)
+                                        if len(r_list) >= 25:
+                                            break
+                                    if r_list and len(r_list[0]) > 1 and len({len(x) for x in r_list}) == 1:
+                                        chosen_delim = d_cand
+                                        sample_rows = r_list
+                                        break
+                                except Exception:
+                                    continue
+                            if not sample_rows:
+                                for r_item in csv.reader(io.StringIO(first_chunk), delimiter=chosen_delim):
+                                    if r_item:
+                                        sample_rows.append(r_item)
+                                    if len(sample_rows) >= 5:
+                                        break
+                            if sample_rows and len(sample_rows[0]) >= 1:
+                                hdr = [c.strip() for c in sample_rows[0]]
+                                def _is_num(val: str) -> bool:
+                                    if not val:
+                                        return False
+                                    try:
+                                        float(val.replace(",", ".", 1))
+                                        return True
+                                    except ValueError:
+                                        return False
+                                has_numeric_hdr = any(_is_num(c) for c in hdr if c != "")
+                                has_empty_or_dup = any(c == "" for c in hdr) or len(set(hdr)) != len(hdr)
+                                if has_numeric_hdr and all(_is_num(c) or c == "" for c in hdr):
+                                    # Purely headerless file -> prepend synthetic Column_1..Column_N header row
+                                    syn_hdr = [f"Column_{i+1}" for i in range(len(hdr))]
+                                    hdr_buf = io.StringIO()
+                                    csv.writer(hdr_buf, delimiter=chosen_delim, lineterminator="\n").writerow(syn_hdr)
+                                    file_content = (hdr_buf.getvalue() + raw_text).encode("utf-8")
+                                elif has_empty_or_dup or has_numeric_hdr:
+                                    # Repair empty, numeric, or duplicate column names in row 0
+                                    all_rows = list(csv.reader(io.StringIO(raw_text), delimiter=chosen_delim))
+                                    if all_rows:
+                                        seen_cols = {}
+                                        fixed_hdr = []
+                                        for idx_c, raw_col in enumerate(all_rows[0]):
+                                            base_col = raw_col.strip()
+                                            if not base_col or _is_num(base_col):
+                                                base_col = f"Column_{idx_c+1}" if not base_col else f"Col_{base_col}"
+                                            if base_col in seen_cols:
+                                                seen_cols[base_col] += 1
+                                                col_final = f"{base_col}_{seen_cols[base_col]}"
+                                                while col_final in seen_cols:
+                                                    seen_cols[base_col] += 1
+                                                    col_final = f"{base_col}_{seen_cols[base_col]}"
+                                                seen_cols[col_final] = 1
+                                                fixed_hdr.append(col_final)
+                                            else:
+                                                seen_cols[base_col] = 1
+                                                fixed_hdr.append(base_col)
+                                        all_rows[0] = fixed_hdr
+                                        out_buf = io.StringIO()
+                                        csv.writer(out_buf, delimiter=",", lineterminator="\n").writerows(all_rows)
+                                        file_content = out_buf.getvalue().encode("utf-8")
+                                        if not filename.lower().endswith(".csv"):
+                                            filename = filename.rsplit(".", 1)[0] + ".csv"
+                        except Exception as csv_norm_err:
+                            print(f"CSV header normalization note: {csv_norm_err}", file=sys.stderr)
+
+                    # 2. Forward file to DDI-CDI Studio /api/convert
+                    files = {
+                        "file": (filename, file_content, "application/octet-stream")
+                    }
+                    data = {
+                        "max_rows": request.query_params.get("max_rows", "5"),
+                        "process_all_rows": request.query_params.get("process_all_rows", "false"),
+                        "include_statistics": request.query_params.get("include_statistics", "false")
+                    }
+                    conv_headers = {}
+                    if api_key:
+                        conv_headers["X-API-Key"] = api_key
+
+                    conv_resp = await client.post(
+                        f"{ddi_cdi_base}/api/convert",
+                        files=files,
+                        data=data,
+                        headers=conv_headers,
+                        timeout=180.0
+                    )
+
+                    if conv_resp.status_code == 200:
+                        base_cdif_filename = filename.rsplit(".", 1)[0] + "_cdif.jsonld"
+                        resp_content = conv_resp.content
+                        try:
+                            cdif_json = json.loads(resp_content.decode("utf-8"))
+                            if isinstance(cdif_json, dict):
+                                # Determine dataset identifier and vault document ID
+                                matched_doc_id = None
+                                matched_ds_url = ds_url
+
+                                es_doc_src = {}
+                                # 1. If ds_url provided, try direct hash or query across ES nodes
+                                if matched_ds_url:
+                                    norm_doi = matched_ds_url
+                                    if "doi.org/" in norm_doi:
+                                        norm_doi = "https://doi.org/" + norm_doi.split("doi.org/")[-1]
+                                    h1 = hashlib.sha256(norm_doi.encode("utf-8")).hexdigest()[:16]
+                                    for cand_es in es_lookup_list:
+                                        try:
+                                            r_check = await client.get(f"{cand_es}/croissant/_doc/{h1}", timeout=4.0)
+                                            if r_check.status_code == 200:
+                                                matched_doc_id = h1
+                                                matched_ds_url = norm_doi
+                                                es_doc_src = r_check.json().get("_source", {})
+                                                break
+                                        except Exception:
+                                            pass
+
+                                # 2. If still not matched, search ES for dataset containing target_url in distribution
+                                if not matched_doc_id:
+                                    q_nested = {
+                                        "query": {
+                                            "nested": {
+                                                "path": "distribution",
+                                                "query": {
+                                                    "term": {"distribution.contentUrl": target_url}
+                                                }
+                                            }
+                                        },
+                                        "_source": True,
+                                        "size": 1
+                                    }
+                                    for cand_es in es_lookup_list:
+                                        try:
+                                            r_nested = await client.post(f"{cand_es}/_all/_search", json=q_nested, timeout=5.0)
+                                            if r_nested.status_code == 200:
+                                                hits = r_nested.json().get("hits", {}).get("hits", [])
+                                                if hits:
+                                                    matched_doc_id = hits[0].get("_id")
+                                                    es_doc_src = hits[0].get("_source", {})
+                                                    if not matched_ds_url:
+                                                        matched_ds_url = es_doc_src.get("url") or es_doc_src.get("identifier")
+                                                    break
+                                        except Exception:
+                                            pass
+
+                                # 3. Fallback: hash matched_ds_url if present
+                                if not matched_doc_id and matched_ds_url:
+                                    matched_doc_id = hashlib.sha256(matched_ds_url.encode("utf-8")).hexdigest()[:16]
+
+                                # If we didn't fetch es_doc_src yet, try by matched_doc_id across ES nodes
+                                if matched_doc_id and not es_doc_src:
+                                    for cand_es in es_lookup_list:
+                                        try:
+                                            r_doc = await client.get(f"{cand_es}/croissant/_doc/{matched_doc_id}", timeout=4.0)
+                                            if r_doc.status_code == 200:
+                                                es_doc_src = r_doc.json().get("_source", {})
+                                                break
+                                        except Exception:
+                                            pass
+
+                                # Extract distribution details from Croissant if available
+                                matched_dist = {}
+                                for d_obj in es_doc_src.get("distribution", []):
+                                    d_url = d_obj.get("contentUrl", "")
+                                    if target_url in d_url or d_url in target_url:
+                                        matched_dist = d_obj
+                                        break
+
+                                # Extract field definitions from recordSet
+                                field_definitions = {}
+                                for rs_obj in es_doc_src.get("recordSet", []):
+                                    for f_obj in rs_obj.get("field", []):
+                                        f_name = f_obj.get("name", "")
+                                        f_desc = f_obj.get("description", "")
+                                        if f_name and f_desc:
+                                            field_definitions[f_name.lower()] = f_desc
+
+                                # Resolve metadata values:
+                                # For a specific file distribution, use matched_dist name/description or fall back to dataset title
+                                dist_name = matched_dist.get("name")
+                                dist_desc = matched_dist.get("description")
+                                file_title = extracted_file_meta.get("title")
+                                if file_title and file_title.upper() in ["UNSET", "NONE", "NULL", ""]:
+                                    file_title = None
+
+                                ds_title = file_title or dist_name or es_doc_src.get("name") or filename
+                                ds_desc = dist_desc or extracted_file_meta.get("description") or es_doc_src.get("description") or ""
+                                ds_temporal = extracted_file_meta.get("temporal") or es_doc_src.get("temporalCoverage") or ""
+                                ds_spatial = extracted_file_meta.get("spatial") or es_doc_src.get("spatialCoverage") or ""
+                                ds_license = es_doc_src.get("license") or "https://creativecommons.org/publicdomain/zero/1.0/"
+                                ds_language = es_doc_src.get("inLanguage") or "en"
+                                ds_unit = extracted_file_meta.get("unit") or ""
+                                final_file_size = matched_dist.get("contentSize") or extracted_file_meta.get("file_size")
+                                final_md5 = matched_dist.get("md5") or extracted_file_meta.get("file_md5")
+
+
+                                # Build context
+                                orig_context = cdif_json.get("@context")
+                                new_context = [
+                                    "https://ddi-cdi.github.io/m2t-ng/DDI-CDI_1-1beta/encoding/json-ld/ddi-cdi.jsonld",
+                                    {
+                                        "dct": "http://purl.org/dc/terms/",
+                                        "prov": "http://www.w3.org/ns/prov#",
+                                        "schema": "http://schema.org/"
+                                    }
+                                ]
+                                if isinstance(orig_context, list):
+                                    for ctx_item in orig_context:
+                                        if ctx_item != "https://ddi-cdi.github.io/m2t-ng/DDI-CDI_1-1beta/encoding/json-ld/ddi-cdi.jsonld" and ctx_item not in new_context:
+                                            new_context.append(ctx_item)
+                                elif isinstance(orig_context, dict):
+                                    new_context.append(orig_context)
+
+                                base_host = f"https://{MCP_DOMAIN}"
+                                
+                                # Canonical @id with percent-encoded query parameters
+                                if matched_ds_url:
+                                    query_string = urllib.parse.urlencode([("ds", matched_ds_url), ("file", target_url)])
+                                else:
+                                    query_string = urllib.parse.urlencode([("file", target_url)])
+                                export_id = f"{base_host}/export?{query_string}"
+
+                                # Construct dct:isPartOf targets: deposit DOI and vault Croissant export
+                                is_part_of = []
+                                if matched_ds_url:
+                                    is_part_of.append({"@id": matched_ds_url})
+                                if matched_doc_id:
+                                    is_part_of.append({"@id": f"{base_host}/vault/{matched_doc_id}.jsonld"})
+
+                                # Construct enriched root dictionary with @type and metadata
+                                enriched_json = {
+                                    "@context": new_context,
+                                    "@id": export_id,
+                                    "@type": ["schema:Dataset", "prov:Entity"],
+                                    "dct:conformsTo": "https://ddialliance.org/Specification/DDI-CDI/1.0/"
+                                }
+                                if is_part_of:
+                                    enriched_json["dct:isPartOf"] = is_part_of if len(is_part_of) > 1 else is_part_of[0]
+                                enriched_json["dct:identifier"] = export_id
+                                enriched_json["dct:title"] = ds_title
+                                if ds_desc:
+                                    enriched_json["dct:description"] = ds_desc
+                                if ds_license:
+                                    enriched_json["dct:license"] = ds_license
+                                if ds_language:
+                                    enriched_json["dct:language"] = ds_language
+                                if ds_temporal:
+                                    enriched_json["dct:temporal"] = ds_temporal
+                                if ds_spatial:
+                                    enriched_json["dct:spatial"] = ds_spatial
+                                if final_file_size:
+                                    enriched_json["schema:contentSize"] = int(final_file_size) if str(final_file_size).isdigit() else final_file_size
+                                if final_md5:
+                                    enriched_json["schema:checksum"] = {
+                                        "@type": "schema:Checksum",
+                                        "schema:algorithm": "md5",
+                                        "schema:checksumValue": final_md5
+                                    }
+                                enriched_json["prov:wasDerivedFrom"] = {
+                                    "@id": target_url
+                                }
+
+                                for k, v in cdif_json.items():
+                                    if k not in ["@context", "@id"]:
+                                        enriched_json[k] = v
+
+                                # Also enrich dataset nodes and variable nodes in DDICDIModels
+                                if "DDICDIModels" in enriched_json and isinstance(enriched_json["DDICDIModels"], list):
+                                    for model_elem in enriched_json["DDICDIModels"]:
+                                        if isinstance(model_elem, dict):
+                                            elem_id = model_elem.get("@id", "")
+                                            elem_type = model_elem.get("@type", "")
+                                            
+                                            # Dataset nodes
+                                            if elem_id in ["#wideDataSet", "#tabularTextDataSet"] or "DataSet" in elem_type:
+                                                model_elem["prov:wasDerivedFrom"] = {
+                                                    "@id": target_url
+                                                }
+                                                model_elem["dct:conformsTo"] = "https://ddialliance.org/Specification/DDI-CDI/1.0/"
+                                                if is_part_of:
+                                                    model_elem["dct:isPartOf"] = is_part_of if len(is_part_of) > 1 else is_part_of[0]
+                                                model_elem["dct:title"] = ds_title
+                                                if ds_desc:
+                                                    model_elem["dct:description"] = ds_desc
+                                                if ds_temporal:
+                                                    model_elem["dct:temporal"] = ds_temporal
+                                                if ds_spatial:
+                                                    model_elem["dct:spatial"] = ds_spatial
+                                                if ds_license:
+                                                    model_elem["dct:license"] = ds_license
+                                                if ds_language:
+                                                    model_elem["dct:language"] = ds_language
+                                                if final_file_size:
+                                                    model_elem["schema:contentSize"] = int(final_file_size) if str(final_file_size).isdigit() else final_file_size
+                                                if final_md5:
+                                                    model_elem["schema:checksum"] = final_md5
+
+                                            # Physical mapping nodes / null sequence
+                                            if "nullSequence" in model_elem or elem_type in ["TextMapping", "PhysicalSegmentLayout"]:
+                                                model_elem["nullSequence"] = ["", "NA", "N/A", "NaN", "null", "None", "-", "."]
+
+                                            # InstanceVariable / RepresentedVariable / MeasureComponent nodes
+                                            if elem_type == "InstanceVariable":
+                                                cur_name_obj = model_elem.get("name", {})
+                                                raw_name = cur_name_obj.get("name", "") if isinstance(cur_name_obj, dict) else str(cur_name_obj)
+                                                
+                                                # Check if we have extracted structured labels
+                                                lbl_info = extracted_file_meta.get("col_labels", {}).get(raw_name)
+                                                if lbl_info:
+                                                    var_short_name = lbl_info["name"]
+                                                    var_display = lbl_info["displayLabel"]
+                                                    model_elem["name"] = {
+                                                        "@type": "ObjectName",
+                                                        "name": var_short_name
+                                                    }
+                                                    model_elem["displayLabel"] = {
+                                                        "@type": "LabelForDisplay",
+                                                        "locationVariant": {
+                                                            "@type": "ControlledVocabularyEntry",
+                                                            "entryValue": var_display
+                                                        }
+                                                    }
+                                                    model_elem["dct:description"] = var_display
+
+                                                # Check definitions from Croissant recordSet
+                                                for k_def, v_def in field_definitions.items():
+                                                    if k_def in raw_name.lower():
+                                                        model_elem["definition"] = {
+                                                            "@type": "InternationalString",
+                                                            "language": ds_language,
+                                                            "content": v_def
+                                                        }
+                                                        break
+
+                                                # Add unit of measure if applicable
+                                                phys_type = model_elem.get("physicalDataType", {})
+                                                p_val = phys_type.get("entryValue", "") if isinstance(phys_type, dict) else str(phys_type)
+                                                if p_val == "numeric" and ds_unit:
+                                                    model_elem["schema:unitText"] = ds_unit
+
+                                resp_content = json.dumps(enriched_json, indent=4).encode("utf-8")
+                        except Exception as enrich_err:
+                            print(f"Error enriching CDIF jsonld: {enrich_err}")
+
+                        # Save to MinIO vault cache for subsequent requests
+                        try:
+                            m_cache_client.put_object(
+                                "vault",
+                                vault_cache_key,
+                                io.BytesIO(resp_content),
+                                length=len(resp_content),
+                                content_type="application/ld+json; charset=utf-8"
+                            )
+                        except Exception as cache_write_err:
+                            pass
+
+                        # Also index in Elasticsearch 'cdif' index for instantaneous subsequent access
+                        try:
+                            models_count = len(enriched_json.get("DDICDIModels", [])) if isinstance(enriched_json.get("DDICDIModels"), list) else 0
+                            es_record = {
+                                "dataset_id": matched_doc_id or "",
+                                "dataset_url": matched_ds_url or ds_url or "",
+                                "file_name": filename,
+                                "file_url": target_url,
+                                "cdif_export_url": export_id,
+                                "title": ds_title or filename,
+                                "description": ds_desc or "",
+                                "models_count": models_count,
+                                "created_at": datetime.datetime.utcnow().isoformat() + "Z",
+                                "status": "success",
+                                "cdif_jsonld": enriched_json
+                            }
+                            async with httpx.AsyncClient(timeout=10.0) as es_save_client:
+                                await es_save_client.put(f"{es_url}/cdif/_doc/{doc_cache_id}", json=es_record)
+                        except Exception as es_index_err:
+                            pass
+
+                        final_resp_bytes = prepare_cdif_response(enriched_json if enriched_json is not None else resp_content)
+                        return build_export_response(final_resp_bytes, base_cdif_filename, cache_header="MISS")
+                    else:
+                        return Response(
+                            content=conv_resp.content,
+                            status_code=conv_resp.status_code,
+                            media_type=conv_resp.headers.get("content-type", "application/json")
+                        )
+
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+            
+        
+        async def vault_es_doc_html(request):
+            user_agent = request.headers.get("user-agent", "").lower()
+            accept = request.headers.get("accept", "").lower()
+            is_bot = any(bot in user_agent for bot in ["bot", "spider", "crawl", "claude", "gpt", "anthropic", "curl", "wget", "python"])
+            
+            es_id = request.path_params.get("es_id", "")
+            
+            if is_bot or "application/json" in accept or "application/ld+json" in accept or "text/markdown" in accept or "go-http-client" in user_agent or "node-fetch" in user_agent or "axios" in user_agent:
+                import httpx
+                from starlette.responses import Response
+                async with httpx.AsyncClient(timeout=10.0) as client:
+                    if "json" in accept:
+                        resp = await client.get(f"http://localhost:7070/vault/{es_id}.jsonld")
+                        return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "application/json"))
+                    else:
+                        resp = await client.get(f"http://localhost:7070/vault/doc/raw/{es_id}")
+                        return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "text/markdown"))
+                    
+            import os
+            from starlette.responses import HTMLResponse
+            index_path = "/app/static/doc_viewer.html"
+            if not os.path.exists(index_path): index_path = "api/static/doc_viewer.html"
+            html_content = render_html_template(index_path, request)
+            return HTMLResponse(content=html_content, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
+            
+        async def vault_es_doc_raw(request):
+            def _generate_md(data):
+                md = []
+                name = data.get('name', 'Dataset')
+                md.append(f"# 🥐 {name}\n")
+                url = data.get('url')
+                if url:
+                    md.append(f"**[Original URL \u2192]({url})**\n")
+                desc = data.get('description')
+                if desc:
+                    md.append(f"> {desc}\n")
+                md.append("---\n")
+                
+                md.append("### Core Metadata\n")
+                md.append("| Field | Value |")
+                md.append("|---|---|")
+                skip_keys = ['@context', '@type', 'name', 'url', 'description', 'distribution', 'recordSet', 'fileObject', 'fileSet', '_source_url', '_markdown_text', '_full_text']
+                for key, value in data.items():
+                    if key in skip_keys:
+                        continue
+                    val_md = ""
+                    if isinstance(value, dict):
+                        val_md = value.get('name') or value.get('url') or str(value)
+                    elif isinstance(value, list):
+                        val_md = ", ".join([v.get('name') or v.get('url') or str(v) if isinstance(v, dict) else str(v) for v in value])
+                    else:
+                        s_val = str(value)
+                        val_md = f"[{s_val}]({s_val})" if s_val.startswith('http') else s_val
+                    val_md = val_md.replace('|', '\\|').replace('\n', ' ')
+                    
+                    if key == "citation":
+                        doi = None
+                        dataset_url = data.get("url", "")
+                        dataset_id = data.get("identifier", "")
+                        
+                        if isinstance(dataset_url, str) and "doi.org" in dataset_url:
+                            doi = dataset_url
+                        elif isinstance(dataset_id, str) and "doi" in dataset_id.lower():
+                            doi = dataset_id
+                            if doi.lower().startswith("doi:"):
+                                doi = "https://doi.org/" + doi[4:]
+                            elif not doi.startswith("http"):
+                                doi = "https://doi.org/" + doi
+                                
+                        if doi:
+                            val_md = f"{val_md}. DOI: [{doi}]({doi})"
+                            
+                    md.append(f"| **{key}** | {val_md} |")
+                md.append("\n")
+                
+                dists = data.get('distribution') or data.get('fileObject') or data.get('fileSet')
+                if dists and isinstance(dists, list) and len(dists) > 0:
+                    md.append("### Files & Distributions\n")
+                    md.append("| File | Title | Format | Size | Download | CDIF | Tools |")
+                    md.append("|---|---|---|---|:---:|:---:|:---:|")
+                    import urllib.parse
+                    ds_for_export = data.get('url') or data.get('identifier')
+                    for d in dists:
+                        d_name = d.get('name') or d.get('@id') or 'File'
+                        d_title = d.get('title') or d.get('description') or d.get('headline') or d.get('alternateName') or '-'
+                        fmt = d.get('encodingFormat') or '-'
+                        size = d.get('contentSize') or '-'
+                        curl = d.get('contentUrl')
+                        dl_str = f"[📥]({curl})" if curl else "-"
+                        cdif_str = "-"
+                        tools_str = "[⚙️](#tools)" if curl else "-"
+                        if curl:
+                            if ds_for_export:
+                                export_url = f"/export?ds={urllib.parse.quote(ds_for_export, safe='')}&file={urllib.parse.quote(curl, safe='')}"
+                            else:
+                                export_url = f"/export?file={urllib.parse.quote(curl, safe='')}"
+                            cdif_str = f"[⚡]({export_url})"
+                        clean_name = str(d_name).replace('|', '\\|')
+                        clean_title = str(d_title).replace('|', '\\|').replace('\n', ' ')
+                        clean_fmt = str(fmt).replace('|', '\\|')
+                        clean_size = str(size).replace('|', '\\|')
+                        md.append(f"| **{clean_name}** | {clean_title} | {clean_fmt} | {clean_size} | {dl_str} | {cdif_str} | {tools_str} |")
+                    md.append("\n")
+                    
+                record_sets = data.get('recordSet')
+                if record_sets and isinstance(record_sets, list):
+                    md.append("### Record Sets (Schema)\n")
+                    for rs in record_sets:
+                        rs_name = rs.get('name', 'Record Set')
+                        md.append(f"#### {rs_name}")
+                        
+                        # Determine source file and CDIF link
+                        file_id = None
+                        rs_src = rs.get('data') or rs.get('source') or {}
+                        if isinstance(rs_src, dict):
+                            file_id = rs_src.get('@id') or (rs_src.get('fileObject', {}).get('@id') if isinstance(rs_src.get('fileObject'), dict) else rs_src.get('fileObject'))
+                        elif isinstance(rs_src, str):
+                            file_id = rs_src
+                            
+                        if not file_id and rs.get('field') and isinstance(rs.get('field'), list):
+                            for f in rs.get('field'):
+                                f_src = f.get('source')
+                                if isinstance(f_src, dict):
+                                    fo = f_src.get('fileObject')
+                                    if isinstance(fo, dict) and fo.get('@id'):
+                                        file_id = fo.get('@id')
+                                        break
+                                    elif isinstance(fo, str):
+                                        file_id = fo
+                                        break
+                                    elif f_src.get('@id'):
+                                        file_id = f_src.get('@id')
+                                        break
+                                        
+                        matched_dist = None
+                        if dists and isinstance(dists, list):
+                            for d in dists:
+                                if not isinstance(d, dict): continue
+                                if file_id and (d.get('@id') == file_id or d.get('name') == file_id):
+                                    matched_dist = d
+                                    break
+                            if not matched_dist and file_id:
+                                for d in dists:
+                                    if not isinstance(d, dict): continue
+                                    d_name = str(d.get('name', ''))
+                                    if d_name and (d_name.endswith(str(file_id)) or str(file_id).endswith(d_name)):
+                                        matched_dist = d
+                                        break
+                            if not matched_dist and len(dists) == 1 and isinstance(dists[0], dict):
+                                matched_dist = dists[0]
+                                
+                        source_file_name = (matched_dist.get('name') or matched_dist.get('@id')) if matched_dist else file_id
+                        cdif_export_url = None
+                        if matched_dist and matched_dist.get('contentUrl'):
+                            curl = matched_dist.get('contentUrl')
+                            if ds_for_export:
+                                cdif_export_url = f"/export?ds={urllib.parse.quote(ds_for_export, safe='')}&file={urllib.parse.quote(curl, safe='')}"
+                            else:
+                                cdif_export_url = f"/export?file={urllib.parse.quote(curl, safe='')}"
+                        elif matched_dist and isinstance(matched_dist.get('subjectOf'), dict):
+                            cdif_export_url = matched_dist.get('subjectOf', {}).get('@id')
+                            
+                        info_line = []
+                        if source_file_name:
+                            info_line.append(f"**Source File:** `{source_file_name}`")
+                        if cdif_export_url:
+                            info_line.append(f"**CDIF:** [⚡ Download CDIF]({cdif_export_url})")
+                        if info_line:
+                            md.append(f"{' &nbsp;|&nbsp; '.join(info_line)}\n")
+
+                        rs_desc = rs.get('description')
+                        if rs_desc: md.append(f"{rs_desc}\n")
+                        fields = rs.get('field')
+                        if fields and isinstance(fields, list):
+                            md.append("| Field | Type | Description |")
+                            md.append("|---|---|---|")
+                            for f in fields:
+                                f_name = f.get('name', '')
+                                f_type = f.get('dataType') or f.get('cr:dataType') or ''
+                                f_type = str(f_type).replace('sc:', '')
+                                raw_desc = f.get('description', '')
+                                if not raw_desc or raw_desc.strip().lower() == f_name.strip().lower():
+                                    f_desc = '-'
+                                else:
+                                    f_desc = raw_desc.replace('|', '\\|').replace('\n', ' ')
+                                md.append(f"| **{f_name}** | `{f_type}` | {f_desc} |")
+                        md.append("\n")
+                return "\n".join(md)
+
+            es_id = request.path_params["es_id"]
+            md_text = None
+            media_type = "text/markdown"
+            es_nodes = get_elasticsearch_lookup_urls()
+            vault_es_url = get_vault_elasticsearch_url()
+            if vault_es_url not in es_nodes:
+                es_nodes.insert(0, vault_es_url)
+            candidate_indices = ["croissant", "dataverse", "openml", "sshoc", "trump", "cdif"]
+            
+            async with httpx.AsyncClient(timeout=4.0) as client:
+                try:
+                    doc_source = None
+                    for es_url in es_nodes:
+                        if doc_source:
+                            break
+                        for idx_name in candidate_indices:
+                            try:
+                                r = await client.get(f"{es_url}/{idx_name}/_doc/{es_id}", timeout=2.0)
+                                if r.status_code == 200:
+                                    doc_source = r.json().get("_source", {})
+                                    break
+                            except Exception:
+                                pass
+                        if not doc_source:
+                            try:
+                                r = await client.post(f"{es_url}/_search", json={"query": {"ids": {"values": [es_id]}}, "size": 1}, timeout=2.0)
+                                if r.status_code == 200:
+                                    hits = r.json().get("hits", {}).get("hits", [])
+                                    if hits:
+                                        doc_source = hits[0].get("_source", {})
+                                        break
+                            except Exception:
+                                pass
+
+                    if doc_source:
+                        md_text = doc_source.get("_markdown_text", None)
+                        
+                        # Some ingested documents mistakenly have their raw JSON-LD or other JSON saved in the _markdown_text field.
+                        if md_text and isinstance(md_text, str):
+                            stripped = md_text.strip()
+                            if stripped.startswith("{") and stripped.endswith("}"):
+                                import json
+                                try:
+                                    parsed = json.loads(stripped)
+                                    if isinstance(parsed, dict):
+                                        md_text = None
+                                except Exception:
+                                    pass
+                                
+                        if not md_text:
+                            # Dynamically generate Markdown for JSON-LD without baked-in Markdown
+                            doc_source = fix_croissant_dataverse_distributions(doc_source)
+                            md_text = _generate_md(doc_source)
+                except Exception:
+                    pass
+                    
+                if not md_text:
+                    # Fallback to MinIO Vault across configured MinIO endpoints
+                    minio_urls = get_minio_lookup_urls()
+                    from minio import Minio
+                    for minio_base in minio_urls:
+                        if md_text:
+                            break
+                        try:
+                            endpoint = minio_base.replace("http://", "").replace("https://", "")
+                            m_client = Minio(endpoint, access_key=os.environ.get("MINIO_ROOT_USER", "minioadmin"), secret_key=os.environ.get("MINIO_ROOT_PASSWORD", "minioadmin"), secure=False)
+                            
+                            for ext in [".md", ".jsonld", ".csv", ""]:
+                                try:
+                                    response = m_client.get_object("vault", es_id + ext)
+                                    data = response.read()
+                                    response.close()
+                                    response.release_conn()
+                                    
+                                    md_text = data.decode("utf-8") if not ext.endswith(".csv") else data
+                                    if ext == ".jsonld": 
+                                        import json
+                                        try:
+                                            parsed = json.loads(md_text)
+                                            parsed = fix_croissant_dataverse_distributions(parsed)
+                                            md_text = _generate_md(parsed)
+                                            media_type = "text/markdown"
+                                        except Exception:
+                                            media_type = "application/ld+json"
+                                    elif ext == ".csv": media_type = "text/csv"
+                                    break
+                                except Exception:
+                                    pass
+                        except Exception:
+                            pass
+                
+                if md_text is None:
+                    from starlette.responses import Response
+                    return Response(content="Not Found in Elasticsearch or Vault", status_code=404)
+                    
+                # Append annotations for AI if it's markdown and explicitly requested via /vault/print
+                if media_type == "text/markdown" and isinstance(md_text, str) and request.url.path.startswith("/vault/print"):
+                    import json, re
+                    try:
+                        minio_base = get_minio_base_url()
+                        from minio import Minio
+                        endpoint = minio_base.replace("http://", "").replace("https://", "")
+                        m_client = Minio(endpoint, access_key=os.environ.get("MINIO_ROOT_USER", "minioadmin"), secret_key=os.environ.get("MINIO_ROOT_PASSWORD", "minioadmin"), secure=False)
+                        
+                        resp = m_client.get_object("vault", es_id + ".jsonld")
+                        jdata = json.loads(resp.read().decode("utf-8"))
+                        resp.close()
+                        resp.release_conn()
+                        
+                        annotations = []
+                        if "isBasedOn" in jdata:
+                            for item in jdata["isBasedOn"]:
+                                if isinstance(item, dict) and ("Snippet from" in item.get("name", "") or "reviewStatus" in item):
+                                    snippet_url = item.get("url", "")
+                                    status = item.get("reviewStatus", "unknown")
+                                    if snippet_url:
+                                        snippet_id = snippet_url.split("/")[-1]
+                                        try:
+                                            s_res = m_client.get_object("vault", snippet_id)
+                                            s_data = s_res.read().decode("utf-8")
+                                            s_res.close()
+                                            s_res.release_conn()
+                                            s_text = re.sub(r"^\[View Croissant JSON-LD Data\].*?</button>\s*", "", s_data, flags=re.DOTALL|re.IGNORECASE)
+                                            s_text = re.sub(r"\s*---\s*\*Source Document:\* \[View Original\].*?(?=\s*---|$)", "", s_text, flags=re.DOTALL|re.IGNORECASE)
+                                            s_text = re.sub(r"\s*---\s*\*\*Digital Signature:\*\* `.*?`\s*$", "", s_text, flags=re.DOTALL|re.IGNORECASE)
+                                            annotations.append((status, s_text.strip()))
+                                        except Exception:
+                                            pass
+                        
+                        if annotations:
+                            md_text += "\n\n---\n\n### AI Model Context: Review Status Annotations\n\n"
+                            md_text += "*The following sections are snippets of the above document that have been explicitly approved or rejected during human review. When analyzing this document, please factor in this approval/rejection context:*\n\n"
+                            for idx, (status, text) in enumerate(annotations):
+                                md_text += f"#### Annotation {idx+1} (Status: {status.upper()})\n"
+                                md_text += f"> {text.replace(chr(10), chr(10)+'> ')}\n\n"
+                    except Exception as e:
+                        import sys
+                        print(f"Error fetching annotations for raw print: {e}", file=sys.stderr)
+                        
+                if media_type == "text/markdown" and isinstance(md_text, str):
+                    import re
+                    md_text = re.sub(r'\|\s*\*\*_(?:source_url|markdown_text|full_text)\*\*\s*\|[^\n]*\n?', '', md_text)
+
+                from starlette.responses import Response
+                return Response(content=md_text, media_type=media_type)
+                    
+
+        async def proxy_downloads(request):
+            filename = request.path_params["filename"]
+            minio_base = get_minio_base_url()
+            from minio import Minio
+            from datetime import timedelta
+            endpoint = minio_base.replace("http://", "").replace("https://", "")
+            try:
+                m_client = Minio(endpoint, access_key=os.environ.get("MINIO_ROOT_USER", "minioadmin"), secret_key=os.environ.get("MINIO_ROOT_PASSWORD", "minioadmin"), secure=False)
+                minio_url = m_client.presigned_get_object("downloads", filename, expires=timedelta(hours=1))
+            except Exception:
+                minio_url = f"{minio_base}/downloads/{filename}"
+                
+            async with httpx.AsyncClient() as client:
+                try:
+                    r = await client.get(minio_url)
+                    if r.status_code == 200:
+                        from starlette.responses import Response
+                        return Response(r.content, media_type="application/octet-stream", headers={
+                            "Content-Disposition": f"attachment; filename={filename}"
+                        })
+                except Exception as e:
+                    print(f"Error proxying minio: {e}", file=sys.stderr)
+            from starlette.responses import Response
+            return Response("Not Found", status_code=404)
+
+        async def proxy_expert(request):
+            index_name = request.path_params.get("index_name")
+            valid_indices = ["croissant", "dataverse", "ollama", "huggingface", "openml", "hips", "honduras", "sshoc"]
+            if index_name not in valid_indices:
+                from starlette.responses import Response
+                return Response("Invalid index", status_code=400)
+                
+            path = request.path_params.get("path", "")
+            es_url = os.environ.get("ELASTICSEARCH_URL", "http://localhost:9200").rstrip("/")
+            
+            target_url = f"{es_url}/{index_name}"
+            if path:
+                target_url += f"/{path}"
+                
+            if request.url.query:
+                target_url += f"?{request.url.query}"
+                
+            async with httpx.AsyncClient(headers=get_auth_headers()) as client:
+                try:
+                    method = request.method
+                    headers = dict(request.headers)
+                    if "host" in headers:
+                        del headers["host"]
+                        
+                    body = await request.body()
+                    
+                    r = await client.request(
+                        method=method,
+                        url=target_url,
+                        headers=headers,
+                        content=body
+                    )
+                    
+                    from starlette.responses import Response
+                    content_type = r.headers.get("content-type", "application/json")
+                    return Response(
+                        content=r.content,
+                        status_code=r.status_code,
+                        media_type=content_type
+                    )
+                except Exception as e:
+                    print(f"Error proxying elasticsearch: {e}", file=sys.stderr)
+            from starlette.responses import Response
+            return Response("Error proxying to Elasticsearch", status_code=500)
+
+        async def proxy_gateway(request):
+            import random
+            from starlette.responses import StreamingResponse, Response
+            
+            config_path = os.path.join(os.path.dirname(__file__), "gateway_config.json")
+            if not os.path.exists(config_path):
+                config = {"api_keys": [], "ollama_endpoints": []}
+            else:
+                with open(config_path, "r") as f:
+                    config = json.load(f)
+                    
+            allowed_keys = config.get("api_keys", [])
+            env_key = os.environ.get("OLLAMA_API_KEY")
+            if env_key and env_key not in allowed_keys:
+                allowed_keys.append(env_key)
+            x_api_key = request.headers.get("X-API-Key")
+            auth_header = request.headers.get("Authorization")
+            is_authorized = False
+            
+            if x_api_key in allowed_keys or (x_api_key and x_api_key.startswith("sk-ant")):
+                is_authorized = True
+            elif auth_header and auth_header.startswith("Bearer "):
+                token = auth_header.split(" ")[1]
+                if token in allowed_keys or token.startswith("sk-ant"):
+                    is_authorized = True
+                    
+            if not is_authorized and get_odrl_token():
+                # Allow access to the gateway if the server is authenticated via ODRL
+                is_authorized = True
+                
+            if not is_authorized and get_user_info_from_odrl(request):
+                # Allow access if the request has a valid user session cookie
+                is_authorized = True
+                    
+            if not is_authorized:
+                return Response(json.dumps({"detail": "Unauthorized: Invalid API Key"}), status_code=401, media_type="application/json")
+                
+            endpoints = []
+            env_endpoint = os.environ.get("OLLAMA_HOST")
+            if env_endpoint:
+                endpoints.append(env_endpoint)
+            for ep in config.get("ollama_endpoints", []):
+                if ep not in endpoints:
+                    endpoints.append(ep)
+                
+            if not endpoints:
+                return Response(json.dumps({"detail": "Gateway Error: No backend Ollama endpoints configured"}), status_code=500, media_type="application/json")
+                
+            req_path = request.url.path
+            if req_path.startswith("/gateway"):
+                req_path = req_path[len("/gateway"):]
+            if not req_path.startswith("/"):
+                req_path = "/" + req_path
+                
+            client = httpx.AsyncClient(timeout=None)
+            VALID_CLAUDE_MODELS = [
+                "claude-3-5-sonnet-20241022",
+                "claude-3-5-sonnet-20240620",
+                "claude-3-opus-20240229",
+                "claude-3-5-haiku-20241022",
+                "claude-3-sonnet-20240229",
+                "claude-3-haiku-20240307"
+            ]
+
+            async def get_all_models_and_mapping():
+                all_models = []
+                model_to_endpoint = {}
+                # Also include headers for endpoints that need Ollama authentication
+                ep_headers = {}
+                if env_key:
+                    ep_headers["Authorization"] = f"Bearer {env_key}"
+                async with httpx.AsyncClient(timeout=httpx.Timeout(5.0, connect=2.0), headers=ep_headers) as temp_client:
+                    async def _fetch_tags(ep):
+                        try:
+                            resp = await temp_client.get(f"{ep}/api/tags")
+                            if resp.status_code == 200:
+                                return ep, resp.json().get("models", [])
+                        except Exception as e:
+                            print(f"Error fetching tags from {ep}: {e}")
+                        return ep, []
+
+                    results = await asyncio.gather(*(_fetch_tags(ep) for ep in endpoints))
+                    for ep, models_list in results:
+                        for m in models_list:
+                            name = m.get("name")
+                            if name not in model_to_endpoint:
+                                all_models.append(m)
+                                model_to_endpoint[name] = ep
+                            
+                tools_models = []
+                for priority_m in ["gpt-oss:latest"]:
+                    if priority_m in model_to_endpoint:
+                        tools_models.append(priority_m)
+                for m in all_models:
+                    name = m.get("name")
+                    if name not in tools_models and "tools" in m.get("capabilities", []):
+                        tools_models.append(name)
+                
+                mapping = {}
+                for i, ollama_model in enumerate(tools_models):
+                    if i < len(VALID_CLAUDE_MODELS):
+                        mapping[VALID_CLAUDE_MODELS[i]] = ollama_model
+                
+                return all_models, model_to_endpoint, mapping
+
+            req_body = await request.body()
+            original_req_body = req_body
+            is_models_request = False
+            
+            backend_url = endpoints[0] if endpoints else "http://localhost:11434"
+            
+            if request.method == "GET" and req_path.endswith("/v1/models"):
+                is_models_request = True
+                
+            all_models, model_to_endpoint, mapping = [], {}, {}
+            if is_models_request or (request.method == "POST" and req_path.endswith("/v1/messages")):
+                all_models, model_to_endpoint, mapping = await get_all_models_and_mapping()
+                
+            if request.method == "POST" and req_path.endswith("/v1/messages"):
+                try:
+                    body_json = json.loads(req_body.decode("utf-8"))
+                    model = body_json.get("model", "")
+                    if model in mapping:
+                        model = mapping[model]
+                        body_json["model"] = model
+                    
+                    # Ensure system prompt ALWAYS requires links to variables and datasets
+                    link_instruction = (
+                        "\n\nCRITICAL MANDATORY INSTRUCTION - ALWAYS INCLUDE HYPERLINKS:\n"
+                        "Whenever you list, mention, or describe variables or datasets, you MUST ALWAYS provide direct clickable Markdown links for them:\n"
+                        "- For each dataset: link its title/name to its dataset URL or vault/registry URL (e.g. `[Dataset Title](url)`).\n"
+                        "- For each variable: link the variable name to its variable registry link or CDIF export link (e.g. `[variable_name](/variableindex?q=variable_name)` or `[variable_name](/export?...)`) and explicitly state which dataset it belongs to with a link to that dataset.\n"
+                        "Never list dataset names or variables as plain text without clickable links!"
+                    )
+                    curr_sys = body_json.get("system", "")
+                    if isinstance(curr_sys, str):
+                        if "ALWAYS INCLUDE HYPERLINKS" not in curr_sys:
+                            body_json["system"] = curr_sys + link_instruction
+                    elif isinstance(curr_sys, list):
+                        has_link_inst = any("ALWAYS INCLUDE HYPERLINKS" in (b.get("text", "") if isinstance(b, dict) else str(b)) for b in curr_sys)
+                        if not has_link_inst:
+                            body_json["system"].append({"type": "text", "text": link_instruction})
+                    else:
+                        body_json["system"] = link_instruction.strip()
+
+                    req_body = json.dumps(body_json).encode("utf-8")
+                    if model in model_to_endpoint:
+                        backend_url = model_to_endpoint[model]
+                except Exception as e:
+                    print(f"Failed to route and rewrite model: {e}")
+
+            if backend_url.endswith("/"):
+                backend_url = backend_url[:-1]
+                
+            target_url = f"{backend_url}{req_path}"
+            if is_models_request:
+                target_url = f"{backend_url}/api/tags"
+
+            try:
+                headers = dict(request.headers)
+                headers.pop("host", None)
+                headers.pop("content-length", None)
+                headers.pop("origin", None)
+                headers.pop("referer", None)
+                for k in list(headers.keys()):
+                    if k.lower().startswith("sec-fetch-"):
+                        headers.pop(k, None)
+                
+                if request.method == "POST" and target_url.endswith("/v1/messages"):
+                    headers["content-length"] = str(len(req_body))
+                    
+                if env_key:
+                    if "x-api-key" not in [k.lower() for k in headers.keys()]:
+                        headers["X-API-Key"] = env_key
+                    if "authorization" not in [k.lower() for k in headers.keys()]:
+                        headers["Authorization"] = f"Bearer {env_key}"
+                
+                req = client.build_request(
+                    method=request.method,
+                    url=target_url,
+                    headers=headers,
+                    content=req_body,
+                    params=request.query_params
+                )
+                
+                response = await client.send(req, stream=True)
+                
+                if is_models_request:
+                    await response.aread()
+                    try:
+                        data = response.json()
+                        all_models = [m.get("name") for m in data.get("models", [])]
+                        tools_models = []
+                        for priority_m in ["gpt-oss:latest"]:
+                            if priority_m in all_models:
+                                tools_models.append(priority_m)
+                        for m in data.get("models", []):
+                            name = m.get("name")
+                            if name not in tools_models and "tools" in m.get("capabilities", []):
+                                tools_models.append(name)
+                        
+                        anthropic_data = []
+                        first_id = None
+                        last_id = None
+                        
+                        for i, ollama_model in enumerate(tools_models):
+                            if i >= len(VALID_CLAUDE_MODELS):
+                                break
+                            
+                            c_id = VALID_CLAUDE_MODELS[i]
+                            if first_id is None:
+                                first_id = c_id
+                            last_id = c_id
+                            
+                            anthropic_data.append({
+                                "object": "model",
+                                "id": c_id,
+                                "display_name": f"{c_id} (Inference: {ollama_model})",
+                                "created_at": "2024-01-01T00:00:00Z"
+                            })
+                        
+                        # Prepend OLLAMA_DEFAULT_MODEL as default model
+                        anthropic_data.insert(0, {
+                            "object": "model",
+                            "id": OLLAMA_DEFAULT_MODEL,
+                            "display_name": f"{OLLAMA_DEFAULT_MODEL} (Default / ollama.com)",
+                            "created_at": "2024-01-01T00:00:00Z"
+                        })
+                        first_id = OLLAMA_DEFAULT_MODEL
+                        
+                        # Fallback if no models found
+                        if not anthropic_data:
+                            first_id = "claude-3-5-sonnet-20241022"
+                            last_id = "claude-3-5-sonnet-20241022"
+                            anthropic_data = [{
+                                "object": "model",
+                                "id": "claude-3-5-sonnet-20241022",
+                                "display_name": "Claude 3.5 Sonnet (Inference: default)",
+                                "created_at": "2024-01-01T00:00:00Z"
+                            }]
+
+                        response_obj = {
+                            "object": "list",
+                            "data": anthropic_data,
+                            "has_more": False,
+                            "first_id": first_id,
+                            "last_id": last_id
+                        }
+                        new_body = json.dumps(response_obj)
+                        return Response(content=new_body, status_code=response.status_code, media_type="application/json")
+                    except Exception as parse_e:
+                        print(f"Error parsing models: {parse_e}")
+                        pass
+                
+                is_sse = "text/event-stream" in response.headers.get("content-type", "")
+                if is_sse and request.method == "POST" and target_url.endswith("/v1/messages"):
+                    async def sse_transformer():
+                        import asyncio, datetime, sys
+                        
+                        async def index_history(prompt_body_bytes, response_text):
+                            global SERVER_USER_INFO
+                            username = "anonymous"
+                            if SERVER_USER_INFO:
+                                username = SERVER_USER_INFO.get("preferred_username", SERVER_USER_INFO.get("name", "anonymous"))
+                            
+                            es_url = get_vault_elasticsearch_url()
+                            es_index = "history"
+                            
+                            try:
+                                prompt_json = json.loads(prompt_body_bytes.decode("utf-8"))
+                            except:
+                                prompt_json = {"raw": prompt_body_bytes.decode("utf-8", errors="ignore")}
+                                
+                            doc = {
+                                "username": username,
+                                "model": prompt_json.get("model", "unknown"),
+                                "prompt": prompt_json,
+                                "response": response_text,
+                                "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
+                            }
+                            
+                            try:
+                                import httpx
+                                async with httpx.AsyncClient() as temp_client:
+                                    await temp_client.put(f"{es_url}/{es_index}")
+                                    await temp_client.post(f"{es_url}/{es_index}/_doc", json=doc)
+                            except Exception as e:
+                                print(f"Failed to index history to ES: {e}", file=sys.stderr)
+
+                        state = {"buffer": "", "in_think": False}
+                        full_llm_text = ""
+                        def process_text(text: str) -> str:
+                            buffer = state["buffer"] + text
+                            in_think = state["in_think"]
+                            output = ""
+                            while True:
+                                if not in_think:
+                                    idx = buffer.find("<think>")
+                                    if idx != -1:
+                                        output += buffer[:idx] + "\n> 🧠 **Thinking Process:**\n> "
+                                        in_think = True
+                                        buffer = buffer[idx + 7:]
+                                    else:
+                                        partial = False
+                                        for i in range(1, min(len(buffer), len("<think>")) + 1):
+                                            if "<think>".startswith(buffer[-i:]):
+                                                flush_len = len(buffer) - i
+                                                output += buffer[:flush_len]
+                                                buffer = buffer[flush_len:]
+                                                partial = True
+                                                break
+                                        if not partial:
+                                            output += buffer
+                                            buffer = ""
+                                        break
+                                else:
+                                    idx = buffer.find("</think>")
+                                    if idx != -1:
+                                        think_content = buffer[:idx]
+                                        output += think_content.replace("\n", "\n> ") + "\n\n"
+                                        in_think = False
+                                        buffer = buffer[idx + 8:]
+                                    else:
+                                        partial = False
+                                        for i in range(1, min(len(buffer), len("</think>")) + 1):
+                                            if "</think>".startswith(buffer[-i:]):
+                                                flush_len = len(buffer) - i
+                                                think_content = buffer[:flush_len]
+                                                output += think_content.replace("\n", "\n> ")
+                                                buffer = buffer[flush_len:]
+                                                partial = True
+                                                break
+                                        if not partial:
+                                            output += buffer.replace("\n", "\n> ")
+                                            buffer = ""
+                                        break
+                            state["buffer"] = buffer
+                            state["in_think"] = in_think
+                            return output
+
+                        try:
+                            sse_buffer = ""
+                            async for chunk in response.aiter_raw():
+                                sse_buffer += chunk.decode('utf-8', errors='replace').replace('\r\n', '\n')
+                                while "\n\n" in sse_buffer:
+                                    event_text, sse_buffer = sse_buffer.split("\n\n", 1)
+                                    lines = event_text.split("\n")
+                                    new_lines = []
+                                    for line in lines:
+                                        if line.startswith("data: ") and line != "data: [DONE]":
+                                            try:
+                                                data_json = json.loads(line[6:])
+                                                if data_json.get("type") == "content_block_delta":
+                                                    delta = data_json.get("delta", {})
+                                                    if delta.get("type") == "text_delta":
+                                                        orig = delta.get("text", "")
+                                                        full_llm_text += orig
+                                                        new_text = process_text(orig)
+                                                        if new_text != orig:
+                                                            delta["text"] = new_text
+                                                            line = "data: " + json.dumps(data_json)
+                                            except Exception:
+                                                pass
+                                        new_lines.append(line)
+                                    yield ("\n".join(new_lines) + "\n\n").encode("utf-8")
+                                    
+                            # Flush the remainder if there is any (and if we finished in the middle of a think block, close it out)
+                            if state["in_think"]:
+                                pass # We don't yield anything extra here, but a robust implementation might flush
+                            if sse_buffer:
+                                # if it's incomplete, we still try to send it
+                                yield sse_buffer.encode("utf-8")
+                        finally:
+                            # Trigger background indexing using the original request body
+                            if full_llm_text:
+                                asyncio.create_task(index_history(original_req_body, full_llm_text))
+                                
+                    return StreamingResponse(
+                        sse_transformer(),
+                        status_code=response.status_code,
+                        headers=dict(response.headers),
+                        background=client.aclose
+                    )
+                else:
+                    return StreamingResponse(
+                        response.aiter_raw(),
+                        status_code=response.status_code,
+                        headers=dict(response.headers),
+                        background=client.aclose
+                    )
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                await client.aclose()
+                return Response(json.dumps({"detail": f"Bad Gateway: Error communicating with backend {target_url} ({str(e)})"}), status_code=502, media_type="application/json")
+
+        async def handle_mcp_messages_asgi(scope, receive, send):
+            # Intercept ASGI body
+            body_bytes = b""
+            more_body = True
+            
+            # Read the entire body
+            # Note: For large bodies, this might be memory intensive, but MCP messages are typically small
+            temp_receive = receive
+            while more_body:
+                message = await temp_receive()
+                if message["type"] == "http.request":
+                    body_bytes += message.get("body", b"")
+                    more_body = message.get("more_body", False)
+                elif message["type"] == "http.disconnect":
+                    return
+
+            try:
+                import json
+                data = json.loads(body_bytes)
+                if data.get("method") == "server/discover":
+                    # Ignore unsupported methods by sending 202
+                    await send({"type": "http.response.start", "status": 202, "headers": []})
+                    await send({"type": "http.response.body", "body": b"", "more_body": False})
+                    return
+            except Exception:
+                pass
+                
+            # Create a mock receive function that yields the buffered body
+            body_sent = False
+            async def new_receive():
+                nonlocal body_sent
+                if not body_sent:
+                    body_sent = True
+                    return {"type": "http.request", "body": body_bytes, "more_body": False}
+                import asyncio
+                await asyncio.Event().wait()
+                return {"type": "http.disconnect"}
+                
+            await sse.handle_post_message(scope, new_receive, send)
+
+        async def gateway_tools(request):
+            tools = await list_tools()
+            tools_json = []
+            for t in tools:
+                tools_json.append({
+                    "name": t.name,
+                    "description": t.description,
+                    "input_schema": t.inputSchema
+                })
+            return Response(json.dumps(tools_json), media_type="application/json")
+            
+        async def gateway_tools_execute(request):
+            data = await request.json()
+            tool_name = data.get("name")
+            arguments = data.get("arguments", {})
+            try:
+                result = await call_tool(tool_name, arguments)
+                result_json = [{"type": "text", "text": c.text} for c in result]
+                return Response(json.dumps(result_json), media_type="application/json")
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                return Response(json.dumps([{"type": "text", "text": f"Error executing tool: {e}"}]), status_code=500, media_type="application/json")
+
+
+        # Collections Endpoints
+        def get_minio_client():
+            import os
+            minio_base = get_minio_base_url()
+            from minio import Minio
+            endpoint = minio_base.replace("http://", "").replace("https://", "")
+            return Minio(endpoint, access_key=os.environ.get("MINIO_ROOT_USER", "minioadmin"), secret_key=os.environ.get("MINIO_ROOT_PASSWORD", "minioadmin"), secure=False)
+
+        def check_user_access(col_owner_did, request_user):
+            if not col_owner_did: return True
+            if not request_user: return False
+            user_did = request_user.get("did")
+            if col_owner_did == user_did: return True
+            user_orcid = request_user.get("orcid")
+            if user_orcid:
+                import os, json
+                safe_did = "".join(c for c in col_owner_did if c.isalnum() or c in ":-")
+                owner_file = os.path.join(_odrl_base_dir(), "users", f"{safe_did}.json")
+                if os.path.exists(owner_file):
+                    try:
+                        with open(owner_file) as f:
+                            owner_data = json.load(f)
+                            if owner_data.get("orcid") == user_orcid:
+                                return True
+                    except:
+                        pass
+            return False
+            
+
+            
+        async def api_collections_get(request):
+            from starlette.responses import JSONResponse
+            import json, httpx
+            try:
+                cols = []
+                user = get_user_info_from_odrl(request)
+                user_did = user.get("did") if user else None
+                seen_ids = set()
+
+                # 1. Read from MinIO
+                try:
+                    m_client = get_minio_client()
+                    if not m_client.bucket_exists("collections"):
+                        m_client.make_bucket("collections")
+                    objects = m_client.list_objects("collections")
+                    for obj in objects:
+                        if obj.object_name.endswith(".json"):
+                            try:
+                                resp = m_client.get_object("collections", obj.object_name)
+                                col = json.loads(resp.read().decode("utf-8"))
+                                resp.close()
+                                resp.release_conn()
+                                is_private = col.get("is_private", False)
+                                owner = col.get("owner", None)
+                                if is_private and not check_user_access(owner, user):
+                                    continue
+                                cid = col.get("id") or obj.object_name.replace(".json", "")
+                                if cid not in seen_ids:
+                                    seen_ids.add(cid)
+                                    cols.append(col)
+                            except Exception:
+                                pass
+                except Exception as me:
+                    print(f"Warning: MinIO list_objects('collections') error: {me}", file=sys.stderr)
+
+                # 2. Also read from Elasticsearch so collections in ES (e.g. from ES_GLOBAL_HOST) are discovered
+                es_nodes = get_elasticsearch_lookup_urls()
+                for es_url in es_nodes:
+                    try:
+                        async with httpx.AsyncClient(timeout=10.0) as client:
+                            resp = await client.post(f"{es_url}/collections/_search", json={"query": {"match_all": {}}, "size": 1000})
+                            if resp.status_code == 200:
+                                hits = resp.json().get("hits", {}).get("hits", [])
+                                for h in hits:
+                                    col = h.get("_source", {})
+                                    cid = col.get("id") or h.get("_id")
+                                    if cid and cid not in seen_ids:
+                                        is_private = col.get("is_private", False)
+                                        owner = col.get("owner", None)
+                                        if is_private and not check_user_access(owner, user):
+                                            continue
+                                        seen_ids.add(cid)
+                                        cols.append(col)
+                    except Exception:
+                        pass
+
+                return JSONResponse({"collections": cols})
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def api_collections_post(request):
+            from starlette.responses import JSONResponse
+            import json, uuid, datetime, io
+            try:
+                data = await request.json()
+                if not data.get("name"):
+                    return JSONResponse({"error": "Name is required"}, status_code=400)
+                
+                cid = str(uuid.uuid4())
+                
+                owner = None
+                if data.get("is_private", False):
+                    user_info = get_user_info_from_odrl(request)
+                    if user_info and user_info.get("did"):
+                        owner = user_info["did"]
+                        
+                col_data = {
+                    "id": cid,
+                    "name": data.get("name"),
+                    "description": data.get("description", ""),
+                    "link": data.get("link", ""),
+                    "parent_id": data.get("parent_id", None),
+                    "is_supercollection": data.get("is_supercollection", False),
+                    "is_private": data.get("is_private", False),
+                    "owner": owner,
+                    "created_at": datetime.datetime.utcnow().isoformat() + "Z",
+                    "items": data.get("items", [])
+                }
+                
+                m_client = get_minio_client()
+                if not m_client.bucket_exists("collections"):
+                    m_client.make_bucket("collections")
+                
+                content = json.dumps(col_data).encode("utf-8")
+                m_client.put_object("collections", f"{cid}.json", io.BytesIO(content), len(content), content_type="application/json")
+                import httpx
+                async with httpx.AsyncClient() as client:
+                    await client.put(f"http://elasticsearch:9200/collections/_doc/{cid}", json=col_data)
+                return JSONResponse({"success": True, "collection": col_data})
+            except Exception as e:
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def api_collections_add_item(request):
+            from starlette.responses import JSONResponse
+            import json, io
+            try:
+                cid = request.path_params["id"]
+                data = await request.json()
+                doc_id = data.get("docId")
+                if not doc_id:
+                    return JSONResponse({"error": "docId is required"}, status_code=400)
+                
+                m_client = get_minio_client()
+                resp = m_client.get_object("collections", f"{cid}.json")
+                col_data = json.loads(resp.read().decode("utf-8"))
+                resp.close()
+                resp.release_conn()
+                
+                is_private = col_data.get("is_private", False)
+                if is_private:
+                    user = get_user_info_from_odrl(request)
+                    user_did = user.get("did") if user else None
+                    if not check_user_access(col_data.get("owner"), user):
+                        return JSONResponse({"error": "Forbidden: You do not have access to this private collection"}, status_code=403)
+                
+                if "items" not in col_data:
+                    col_data["items"] = []
+                    
+                if doc_id not in col_data["items"]:
+                    col_data["items"].append(doc_id)
+                
+                content = json.dumps(col_data).encode("utf-8")
+                m_client.put_object("collections", f"{cid}.json", io.BytesIO(content), len(content), content_type="application/json")
+                
+                import httpx
+                async with httpx.AsyncClient() as client:
+                    await client.put(f"http://elasticsearch:9200/collections/_doc/{cid}", json=col_data)
+                    
+                return JSONResponse({"success": True, "collection": col_data})
+            except Exception as e:
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def api_collections_remove_item(request):
+            from starlette.responses import JSONResponse
+            import json, io
+            try:
+                cid = request.path_params["id"]
+                data = await request.json()
+                doc_id = data.get("docId")
+                if not doc_id:
+                    return JSONResponse({"error": "docId is required"}, status_code=400)
+                
+                m_client = get_minio_client()
+                resp = m_client.get_object("collections", f"{cid}.json")
+                col_data = json.loads(resp.read().decode("utf-8"))
+                resp.close()
+                resp.release_conn()
+                
+                is_private = col_data.get("is_private", False)
+                if is_private:
+                    user = get_user_info_from_odrl(request)
+                    user_did = user.get("did") if user else None
+                    if not check_user_access(col_data.get("owner"), user):
+                        return JSONResponse({"error": "Forbidden: You do not have access to this private collection"}, status_code=403)
+                
+                if "items" in col_data and doc_id in col_data["items"]:
+                    col_data["items"].remove(doc_id)
+                    content_bytes = json.dumps(col_data).encode("utf-8")
+                    m_client.put_object("collections", f"{cid}.json", io.BytesIO(content_bytes), len(content_bytes), content_type="application/json")
+                    
+                    import httpx
+                    async with httpx.AsyncClient() as client:
+                        await client.put(f"http://elasticsearch:9200/collections/_doc/{cid}", json=col_data)
+                        
+                return JSONResponse({"success": True, "collection": col_data})
+            except Exception as e:
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def api_collections_put(request):
+            from starlette.responses import JSONResponse
+            import json, io
+            try:
+                cid = request.path_params["id"]
+                data = await request.json()
+                
+                m_client = get_minio_client()
+                resp = m_client.get_object("collections", f"{cid}.json")
+                col_data = json.loads(resp.read().decode("utf-8"))
+                resp.close()
+                resp.release_conn()
+                
+                is_private = col_data.get("is_private", False)
+                if is_private:
+                    user = get_user_info_from_odrl(request)
+                    user_did = user.get("did") if user else None
+                    if not check_user_access(col_data.get("owner"), user):
+                        return JSONResponse({"error": "Forbidden: You do not have access to this private collection"}, status_code=403)
+                
+                col_data["name"] = data.get("name", col_data.get("name", ""))
+                col_data["description"] = data.get("description", col_data.get("description", ""))
+                col_data["link"] = data.get("link", col_data.get("link", ""))
+                col_data["parent_id"] = data.get("parent_id", col_data.get("parent_id"))
+                col_data["is_supercollection"] = data.get("is_supercollection", col_data.get("is_supercollection", False))
+                if "is_private" in data:
+                    col_data["is_private"] = data["is_private"]
+                
+                # Handle Keywords update & expert querying
+                if "keywords" in data:
+                    kw_input = data.get("keywords")
+                    raw_keywords = []
+                    if isinstance(kw_input, list):
+                        raw_keywords = [str(k).strip() for k in kw_input if str(k).strip()]
+                    elif isinstance(kw_input, str):
+                        import csv
+                        try:
+                            reader = csv.reader(io.StringIO(kw_input.strip()), skipinitialspace=True)
+                            for row in reader:
+                                raw_keywords.extend([p.strip() for p in row if p.strip()])
+                        except Exception:
+                            raw_keywords = [p.strip() for p in kw_input.split(",") if p.strip()]
+                    
+                    col_data["keywords"] = raw_keywords
+                    
+                    if raw_keywords:
+                        # Construct query: term OR "phrase" OR term
+                        es_terms = []
+                        for kw in raw_keywords:
+                            if (kw.startswith('"') and kw.endswith('"')) or (kw.startswith("'") and kw.endswith("'")):
+                                es_terms.append(f'"{kw[1:-1].strip()}"')
+                            elif " " in kw:
+                                es_terms.append(f'"{kw}"')
+                            else:
+                                es_terms.append(kw)
+                        es_query = " OR ".join(es_terms)
+                        
+                        expert_idx = col_data.get("expert_index") or col_data.get("expert") or "dataverse"
+                        expert_map = {
+                            "trump": "trump",
+                            "croissant": "croissant",
+                            "dataverse": "dataverse",
+                            "openml": "openml",
+                            "honduras": "honduras",
+                            "hips": "hips",
+                            "ollama": "ollama",
+                            "huggingface": "huggingface",
+                            "delpher": "delpher",
+                            "sshoc": "sshoc",
+                            "ssh open cloud": "sshoc",
+                            "ssh-open-cloud": "sshoc",
+                            "ssh": "sshoc",
+                            "tools": "sshoc"
+                        }
+                        expert_resolved = expert_map.get(expert_idx.lower().strip(), expert_idx)
+                        
+                        es_payload = {
+                            "size": 1000,
+                            "_source": False,
+                            "query": {
+                                "query_string": {
+                                    "query": es_query,
+                                    "fields": ["_full_text", "_markdown_text", "name", "description", "schema:name", "schema:description", "title", "dcterms:title", "dsDescription.dsDescriptionValue", "citation:dsDescriptionValue", "label", "keywords"]
+                                }
+                            }
+                        }
+                        
+                        es_nodes = get_elasticsearch_lookup_urls()
+                        import httpx
+                        new_doc_ids = []
+                        async with httpx.AsyncClient(timeout=30.0) as client:
+                            for es_url in es_nodes:
+                                try:
+                                    resp_expert = await client.post(f"{es_url}/{expert_resolved}/_search", json=es_payload)
+                                    if resp_expert.status_code == 200:
+                                        hits = resp_expert.json().get("hits", {}).get("hits", [])
+                                        new_doc_ids = [h.get("_id") for h in hits if h.get("_id")]
+                                        if new_doc_ids:
+                                            break
+                                except Exception:
+                                    continue
+                                    
+                        if new_doc_ids:
+                            existing_items = col_data.get("items", [])
+                            existing_set = set(existing_items)
+                            for did in new_doc_ids:
+                                if did not in existing_set:
+                                    existing_items.append(did)
+                                    existing_set.add(did)
+                            col_data["items"] = existing_items
+                
+                content = json.dumps(col_data).encode("utf-8")
+                m_client.put_object("collections", f"{cid}.json", io.BytesIO(content), len(content), content_type="application/json")
+                import httpx
+                async with httpx.AsyncClient() as client:
+                    await client.put(f"http://elasticsearch:9200/collections/_doc/{cid}", json=col_data)
+                return JSONResponse({"success": True, "collection": col_data})
+            except Exception as e:
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+
+        async def collection_es_doc_html(request):
+            es_id = request.path_params["es_id"]
+            import os
+            index_path = "/app/static/collection_viewer.html"
+            if not os.path.exists(index_path):
+                index_path = "api/static/collection_viewer.html"
+            return HTMLResponse(content=render_html_template(index_path, request))
+
+        async def api_collections_get_single(request):
+            from starlette.responses import JSONResponse
+            import json, httpx
+            try:
+                cid = request.path_params["id"]
+                col_data = None
+
+                # 1. Try MinIO
+                try:
+                    m_client = get_minio_client()
+                    resp = m_client.get_object("collections", f"{cid}.json")
+                    col_data = json.loads(resp.read().decode("utf-8"))
+                    resp.close()
+                    resp.release_conn()
+                except Exception:
+                    col_data = None
+
+                # 2. Fallback to Elasticsearch (including ES_GLOBAL_HOST)
+                if not col_data:
+                    es_nodes = get_elasticsearch_lookup_urls()
+                    async with httpx.AsyncClient(timeout=10.0) as client:
+                        for es_url in es_nodes:
+                            try:
+                                r = await client.get(f"{es_url}/collections/_doc/{cid}")
+                                if r.status_code == 200:
+                                    col_data = r.json().get("_source", {})
+                                    if col_data:
+                                        # Also sync back into local MinIO for fast subsequent reads
+                                        try:
+                                            m_client = get_minio_client()
+                                            if not m_client.bucket_exists("collections"):
+                                                m_client.make_bucket("collections")
+                                            b_data = json.dumps(col_data).encode("utf-8")
+                                            import io
+                                            m_client.put_object("collections", f"{cid}.json", io.BytesIO(b_data), len(b_data), content_type="application/json")
+                                        except Exception:
+                                            pass
+                                        break
+                            except Exception:
+                                pass
+
+                if not col_data:
+                    return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+                is_private = col_data.get("is_private", False)
+                if is_private:
+                    user = get_user_info_from_odrl(request)
+                    user_did = user.get("did") if user else None
+                    if not check_user_access(col_data.get("owner"), user):
+                        return JSONResponse({"error": "Forbidden: You do not have access to this private collection"}, status_code=403)
+
+                return JSONResponse(col_data)
+            except Exception as e:
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def api_collections_get_resolved(request):
+            from starlette.responses import JSONResponse
+            import json, httpx, re
+            try:
+                cid = request.path_params["id"]
+                col_data = None
+
+                # 1. Try MinIO
+                try:
+                    m_client = get_minio_client()
+                    resp = m_client.get_object("collections", f"{cid}.json")
+                    col_data = json.loads(resp.read().decode("utf-8"))
+                    resp.close()
+                    resp.release_conn()
+                except Exception:
+                    col_data = None
+
+                # 2. Fallback to Elasticsearch (including ES_GLOBAL_HOST)
+                if not col_data:
+                    es_nodes = get_elasticsearch_lookup_urls()
+                    async with httpx.AsyncClient(timeout=10.0) as client:
+                        for es_url in es_nodes:
+                            try:
+                                r = await client.get(f"{es_url}/collections/_doc/{cid}")
+                                if r.status_code == 200:
+                                    col_data = r.json().get("_source", {})
+                                    if col_data:
+                                        break
+                            except Exception:
+                                pass
+
+                if not col_data:
+                    return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+                is_private = col_data.get("is_private", False)
+                if is_private:
+                    user = get_user_info_from_odrl(request)
+                    user_did = user.get("did") if user else None
+                    if not check_user_access(col_data.get("owner"), user):
+                        return JSONResponse({"error": "Forbidden: You do not have access to this private collection"}, status_code=403)
+                
+                items = list(col_data.get("items", []))
+                
+                try:
+                    objects = m_client.list_objects("collections")
+                    all_cols = []
+                    for obj in objects:
+                        if obj.object_name.endswith(".json"):
+                            try:
+                                c_resp = m_client.get_object("collections", obj.object_name)
+                                all_cols.append(json.loads(c_resp.read().decode("utf-8")))
+                                c_resp.close()
+                                c_resp.release_conn()
+                            except Exception:
+                                pass
+                    
+                    descendants = set([cid])
+                    added = True
+                    while added:
+                        added = False
+                        for c in all_cols:
+                            if c.get("id") not in descendants and c.get("parent_id") in descendants:
+                                descendants.add(c.get("id"))
+                                added = True
+                                
+                    for c in all_cols:
+                        if c.get("id") in descendants and c.get("id") != cid:
+                            items.extend(c.get("items", []))
+                            
+                    # Remove duplicates
+                    seen = set()
+                    items = [x for x in items if not (x in seen or seen.add(x))]
+                except Exception as e:
+                    pass
+
+                resolved_items = []
+                if items:
+                    es_nodes = get_elasticsearch_lookup_urls()
+                    async with httpx.AsyncClient(timeout=60.0) as client:
+                        # 1. Batch bulk lookup across known indices in chunks of 500
+                        es_docs = {}
+                        chunk_size = 500
+                        for i in range(0, len(items), chunk_size):
+                            chunk = items[i:i + chunk_size]
+                            payload = {
+                                "query": {"terms": {"_id": chunk}},
+                                "size": len(chunk),
+                                "_source": ["name", "description", "title", "schema:name", "url", "_source_url", "datePublished", "dateCreated", "dateModified", "unmappedFields", "_full_text", "keywords"]
+                            }
+                            for es_url in es_nodes:
+                                try:
+                                    docs_resp = await client.post(f"{es_url}/croissant,dataverse,trump,openml,sshoc/_search", json=payload)
+                                    if docs_resp.status_code == 200:
+                                        hits = docs_resp.json().get("hits", {}).get("hits", [])
+                                        for h in hits:
+                                            if h.get("_id") not in es_docs:
+                                                es_docs[h.get("_id")] = h
+                                        if len(hits) == len(chunk):
+                                            break
+                                except Exception:
+                                    continue
+                        
+                        for doc_id in items:
+                            name = "Vault Document"
+                            desc = "Metadata not available in search index."
+                            item_date = None
+                            item_keywords = []
+
+                            # If not in bulk search, try direct get across candidate indices
+                            if doc_id not in es_docs:
+                                for es_url in es_nodes:
+                                    for cand_idx in ["dataverse", "croissant", "trump", "openml", "sshoc"]:
+                                        try:
+                                            r_doc = await client.get(f"{es_url}/{cand_idx}/_doc/{doc_id}")
+                                            if r_doc.status_code == 200:
+                                                es_docs[doc_id] = r_doc.json()
+                                                break
+                                        except Exception:
+                                            pass
+                                    if doc_id in es_docs:
+                                        break
+
+                            if doc_id in es_docs:
+                                s = es_docs[doc_id].get("_source", {})
+                                name = s.get("name", "Unknown Title")
+                                desc = str(s.get("description", ""))
+                                kw = s.get("keywords")
+                                if kw:
+                                    if isinstance(kw, list):
+                                        item_keywords = [str(k).strip() for k in kw if str(k).strip()]
+                                    elif isinstance(kw, str):
+                                        item_keywords = [str(k).strip() for k in kw.split(",") if str(k).strip()]
+                                item_date = s.get("datePublished") or s.get("dateCreated") or s.get("dateModified")
+                                if not item_date:
+                                    for uf in s.get("unmappedFields", []):
+                                        if isinstance(uf, dict):
+                                            for k, v in uf.items():
+                                                if any(x in k.lower() for x in ["date", "time", "published"]) and isinstance(v, str):
+                                                    item_date = v
+                                                    break
+                                        if item_date:
+                                            break
+                                if not item_date:
+                                    url_val = s.get("url") or s.get("_source_url") or ""
+                                    m_url = re.search(r'(20\d{2}[-/]\d{1,2}[-/]\d{1,2})', url_val)
+                                    if m_url:
+                                        item_date = m_url.group(1).replace('/', '-')
+                                if not item_date:
+                                    ft = s.get("_full_text", "")
+                                    m_ft = re.search(r'(20\d{2}-\d{2}-\d{2})', ft)
+                                    if m_ft:
+                                        item_date = m_ft.group(1)
+                            else:
+                                try:
+                                    j_resp = m_client.get_object("vault", doc_id + ".jsonld")
+                                    j_data = json.loads(j_resp.read().decode("utf-8"))
+                                    j_resp.close()
+                                    j_resp.release_conn()
+                                    if "name" in j_data:
+                                        name = j_data["name"]
+                                        desc = str(j_data.get("description", "Fetched from Vault."))
+                                        item_date = j_data.get("datePublished") or j_data.get("dateCreated")
+                                        kw = j_data.get("keywords")
+                                        if kw:
+                                            if isinstance(kw, list):
+                                                item_keywords = [str(k).strip() for k in kw if str(k).strip()]
+                                            elif isinstance(kw, str):
+                                                item_keywords = [str(k).strip() for k in kw.split(",") if str(k).strip()]
+                                except Exception:
+                                    try:
+                                        md_resp = m_client.get_object("vault", doc_id + ".md")
+                                        md_data = md_resp.read().decode("utf-8")
+                                        md_resp.close()
+                                        md_resp.release_conn()
+                                        h1_match = re.search(r'^#\s+(?:🥐\s*)?(.+)$', md_data, flags=re.MULTILINE)
+                                        if h1_match:
+                                            name = h1_match.group(1).strip()
+                                        desc_match = re.search(r'^>\s*(.+)$', md_data, flags=re.MULTILINE)
+                                        if desc_match:
+                                            desc = desc_match.group(1).strip()
+                                        else:
+                                            desc = "Fetched from Vault (Markdown document)."
+                                        m_d = re.search(r'(20\d{2}-\d{2}-\d{2})', md_data)
+                                        if m_d:
+                                            item_date = m_d.group(1)
+                                    except Exception:
+                                        pass
+                                        
+                            resolved_items.append({"id": doc_id, "name": name, "description": desc, "date": item_date, "keywords": item_keywords})
+                            
+                col_data["resolved_items"] = resolved_items
+
+                # Automatically trigger asynchronous background rebuild of variable statistics & CDIF cache
+                try:
+                    es_url_bg = get_variable_elasticsearch_url()
+                    import asyncio
+                    asyncio.create_task(update_collection_variables_cache(cid, es_url_bg))
+                except Exception as bg_cache_err:
+                    print(f"Warning: could not trigger background cache rebuild for collection {cid}: {bg_cache_err}", file=sys.stderr)
+
+                return JSONResponse(col_data)
+            except Exception as e:
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def api_collections_export_croissant(request):
+            from starlette.responses import JSONResponse
+            import json, httpx, os, re
+            try:
+                cid = request.path_params["id"]
+                m_client = get_minio_client()
+                try:
+                    resp = m_client.get_object("collections", f"{cid}.json")
+                    col_data = json.loads(resp.read().decode("utf-8"))
+                    resp.close()
+                    resp.release_conn()
+                except Exception:
+                    return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+                items = list(col_data.get("items", []))
+                
+                # Fetch descendant subcollections to include their items as well
+                try:
+                    objects = m_client.list_objects("collections")
+                    all_cols = []
+                    for obj in objects:
+                        if obj.object_name.endswith(".json"):
+                            try:
+                                c_resp = m_client.get_object("collections", obj.object_name)
+                                all_cols.append(json.loads(c_resp.read().decode("utf-8")))
+                                c_resp.close()
+                                c_resp.release_conn()
+                            except Exception:
+                                pass
+                    descendants = set([cid])
+                    added = True
+                    while added:
+                        added = False
+                        for c in all_cols:
+                            if c.get("id") not in descendants and c.get("parent_id") in descendants:
+                                descendants.add(c.get("id"))
+                                added = True
+                    for c in all_cols:
+                        if c.get("id") in descendants and c.get("id") != cid:
+                            items.extend(c.get("items", []))
+                    seen_ids = set()
+                    items = [x for x in items if not (x in seen_ids or seen_ids.add(x))]
+                except Exception:
+                    pass
+
+                es_docs = {}
+                if items:
+                    es_url = os.environ.get("ELASTICSEARCH_URL", "http://elasticsearch:9200").rstrip("/")
+                    async with httpx.AsyncClient(timeout=30.0) as client:
+                        # Batch in chunks of 500 across all candidate indices
+                        chunk_size = 500
+                        for i in range(0, len(items), chunk_size):
+                            chunk = items[i:i + chunk_size]
+                            payload = {
+                                "query": {"terms": {"_id": chunk}},
+                                "size": len(chunk),
+                                "_source": True
+                            }
+                            docs_resp = await client.post(f"{es_url}/*,-.*,-collections,-history,-groups,-cdif/_search", json=payload)
+                            if docs_resp.status_code == 200:
+                                for h in docs_resp.json().get("hits", {}).get("hits", []):
+                                    doc_src = h.get("_source", {})
+                                    doc_src["_index"] = h.get("_index")
+                                    es_docs[h["_id"]] = doc_src
+
+                distributions = []
+                record_sets = []
+                has_parts = []
+                
+                is_dataverse_col = (
+                    col_data.get("expert") == "dataverse" or
+                    col_data.get("expert_index") == "dataverse" or
+                    "expert 'dataverse'" in (col_data.get("description") or "").lower()
+                )
+
+                for doc_id in items:
+                    src = es_docs.get(doc_id)
+                    doc_jsonld = None
+                    if not src:
+                        try:
+                            j_resp = m_client.get_object("vault", f"{doc_id}.jsonld")
+                            doc_jsonld = json.loads(j_resp.read().decode("utf-8"))
+                            j_resp.close()
+                            j_resp.release_conn()
+                        except Exception:
+                            pass
+                    
+                    doc_data = src or doc_jsonld or {}
+                    doc_name = doc_data.get("name") or f"Material {doc_id}"
+                    doc_desc = doc_data.get("description") or f"Collection material {doc_id}"
+                    doc_url = doc_data.get("url") or doc_data.get("_source_url") or f"{HOST}/vault/doc/{doc_id}"
+                    doc_keywords = doc_data.get("keywords") or []
+                    if isinstance(doc_keywords, str):
+                        doc_keywords = [k.strip() for k in doc_keywords.split(",") if k.strip()]
+                    doc_date = doc_data.get("datePublished") or doc_data.get("dateCreated") or doc_data.get("dateModified")
+
+                    # Check if this item is a Dataset (e.g. from Dataverse, Croissant index, or item marked Dataset)
+                    item_is_dataset = (
+                        is_dataverse_col or
+                        doc_data.get("_index") in ["dataverse", "openml", "sshoc"] or
+                        doc_data.get("@type") in ["Dataset", "sc:Dataset", "cr:Dataset", "schema:Dataset"] or
+                        "dataverse" in doc_url.lower() or
+                        "doi.org/10.7910" in doc_url or
+                        "dataverse" in str(doc_data.get("includedInDataCatalog", "")).lower() or
+                        "dataverse" in str(doc_data.get("publisher", "")).lower()
+                    )
+
+                    dist_type = "cr:Dataset" if item_is_dataset else "cr:FileObject"
+
+                    dist_obj = {
+                        "@type": dist_type,
+                        "@id": f"material-{doc_id}",
+                        "name": doc_name,
+                        "description": doc_desc,
+                        "contentUrl": doc_url
+                    }
+                    if not item_is_dataset:
+                        dist_obj["encodingFormat"] = "text/html"
+                    else:
+                        if doc_data.get("includedInDataCatalog"):
+                            dist_obj["includedInDataCatalog"] = doc_data.get("includedInDataCatalog")
+                        if doc_data.get("publisher"):
+                            dist_obj["publisher"] = doc_data.get("publisher")
+
+                    if doc_date:
+                        dist_obj["datePublished"] = doc_date
+                    if doc_keywords:
+                        dist_obj["keywords"] = doc_keywords
+
+                    distributions.append(dist_obj)
+
+                    part_type = "cr:Dataset" if item_is_dataset else "schema:CreativeWork"
+                    part_obj = {
+                        "@type": part_type,
+                        "@id": f"{HOST}/vault/doc/{doc_id}",
+                        "name": doc_name,
+                        "description": doc_desc,
+                        "url": doc_url
+                    }
+                    if item_is_dataset and doc_data.get("includedInDataCatalog"):
+                        part_obj["includedInDataCatalog"] = doc_data.get("includedInDataCatalog")
+                    has_parts.append(part_obj)
+
+                # Query CDIF variables for this collection to generate full Croissant RecordSets and Fields
+                cdif_file_map = {}
+                cdif_records = {}
+                try:
+                    es_url_cdif = os.environ.get("ELASTICSEARCH_URL", "http://elasticsearch:9200").rstrip("/")
+                    cdif_payload = {
+                        "query": {"term": {"collection_id": cid}},
+                        "size": 1000,
+                        "_source": [
+                            "dataset_id", "file_name", "file_url", "dataset_url", "cdif_export_url",
+                            "cdif_jsonld.DDICDIModels.@type",
+                            "cdif_jsonld.DDICDIModels.name",
+                            "cdif_jsonld.DDICDIModels.displayLabel",
+                            "cdif_jsonld.DDICDIModels.physicalDataType",
+                            "cdif_jsonld.DDICDIModels.dct:description",
+                            "cdif_jsonld.DDICDIModels.definition",
+                            "cdif_jsonld.DDICDIModels.schema:unitText"
+                        ]
+                    }
+                    async with httpx.AsyncClient(timeout=30.0) as client:
+                        cdif_res = await client.post(f"{es_url_cdif}/cdif/_search", json=cdif_payload)
+                        if cdif_res.status_code == 200:
+                            c_hits = cdif_res.json().get("hits", {}).get("hits", [])
+                            for ch in c_hits:
+                                c_src = ch.get("_source", {})
+                                c_fname = c_src.get("file_name", "") or "tabular_file"
+                                c_furl = c_src.get("file_url", "")
+                                c_durl = c_src.get("dataset_url", "")
+                                c_did = c_src.get("dataset_id", "")
+                                c_export = c_src.get("cdif_export_url", "")
+                                
+                                file_key = c_furl or c_fname
+                                if file_key not in cdif_file_map:
+                                    cdif_file_map[file_key] = {
+                                        "file_name": c_fname,
+                                        "file_url": c_furl,
+                                        "dataset_url": c_durl,
+                                        "dataset_id": c_did,
+                                        "cdif_export_url": c_export
+                                    }
+                                    cdif_records[file_key] = []
+
+                                models = c_src.get("cdif_jsonld", {}).get("DDICDIModels", [])
+                                for m in models:
+                                    if isinstance(m, dict) and m.get("@type") == "InstanceVariable":
+                                        raw_name = m.get("name", {})
+                                        v_name = raw_name.get("name", "") if isinstance(raw_name, dict) else str(raw_name or "")
+                                        raw_disp = m.get("displayLabel", {})
+                                        loc_var = raw_disp.get("locationVariant", {}) if isinstance(raw_disp, dict) else {}
+                                        d_label = loc_var.get("entryValue", "") if isinstance(loc_var, dict) else str(loc_var or "")
+                                        raw_dt = m.get("physicalDataType", {})
+                                        p_dt = raw_dt.get("entryValue", "") if isinstance(raw_dt, dict) else str(raw_dt or "")
+                                        desc = m.get("dct:description") or ""
+                                        if not desc:
+                                            raw_def = m.get("definition", {})
+                                            desc = raw_def.get("content", "") if isinstance(raw_def, dict) else str(raw_def or "")
+                                        unit = m.get("schema:unitText") or ""
+
+                                        # Map to Croissant DataType
+                                        dt_lower = (p_dt or "").lower()
+                                        if any(x in dt_lower for x in ["int", "long", "short"]):
+                                            cr_data_type = "sc:Integer"
+                                        elif any(x in dt_lower for x in ["float", "double", "num", "decimal"]):
+                                            cr_data_type = "sc:Float"
+                                        elif any(x in dt_lower for x in ["date", "time"]):
+                                            cr_data_type = "sc:Date"
+                                        elif "bool" in dt_lower:
+                                            cr_data_type = "sc:Boolean"
+                                        else:
+                                            cr_data_type = "sc:Text"
+
+                                        field_obj = {
+                                            "@type": "cr:Field",
+                                            "@id": f"field/{v_name}",
+                                            "name": v_name,
+                                            "description": desc or d_label or v_name,
+                                            "dataType": cr_data_type,
+                                            "source": {
+                                                "fileObject": {"@id": f"file-{file_key}"},
+                                                "extract": {"column": v_name}
+                                            }
+                                        }
+                                        if d_label and d_label != v_name:
+                                            field_obj["alternateName"] = d_label
+                                        if unit:
+                                            field_obj["unitText"] = unit
+                                        
+                                        cdif_records[file_key].append(field_obj)
+                except Exception as cdif_fetch_err:
+                    print(f"Warning: error loading cdif variables for Croissant export: {cdif_fetch_err}", file=sys.stderr)
+
+                # Add FileObjects and RecordSets from CDIF variables to distributions and record_sets
+                existing_dist_urls = set(d.get("contentUrl") for d in distributions if d.get("contentUrl"))
+                for file_key, f_meta in cdif_file_map.items():
+                    f_name = f_meta["file_name"]
+                    f_url = f_meta["file_url"]
+                    if f_url and f_url not in existing_dist_urls:
+                        # Determine encoding format
+                        enc_format = "text/csv"
+                        ext = f_name.rsplit(".", 1)[-1].lower() if "." in f_name else ""
+                        if ext in ["xlsx", "xls"]:
+                            enc_format = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        elif ext == "tsv":
+                            enc_format = "text/tab-separated-values"
+                        elif ext in ["dta", "stata"]:
+                            enc_format = "application/x-stata"
+                        elif ext == "parquet":
+                            enc_format = "application/vnd.apache.parquet"
+
+                        distributions.append({
+                            "@type": "cr:FileObject",
+                            "@id": f"file-{file_key}",
+                            "name": f_name,
+                            "description": f"Tabular data file: {f_name}",
+                            "contentUrl": f_url,
+                            "encodingFormat": enc_format
+                        })
+                        existing_dist_urls.add(f_url)
+
+                    # Build cr:RecordSet for this file's fields
+                    fields = cdif_records.get(file_key, [])
+                    if fields:
+                        safe_rs_name = re.sub(r"[^a-zA-Z0-9_-]", "_", f_name)
+                        record_sets.append({
+                            "@type": "cr:RecordSet",
+                            "@id": f"recordSet/{safe_rs_name}",
+                            "name": safe_rs_name,
+                            "description": f"Variables extracted from {f_name}",
+                            "field": fields
+                        })
+
+                col_name = col_data.get("name") or "Collection"
+                col_desc = col_data.get("description") or f"Croissant dataset collection {cid}"
+                created_date = col_data.get("created_at")
+
+                croissant_doc = {
+                    "@context": {
+                        "@vocab": "https://schema.org/",
+                        "schema": "https://schema.org/",
+                        "sc": "https://schema.org/",
+                        "cr": "http://mlcommons.org/croissant/",
+                        "odrl": "http://www.w3.org/ns/odrl/2/",
+                        "dct": "http://purl.org/dc/terms/",
+                        "conformsTo": "dct:conformsTo",
+                        "distribution": "cr:distribution",
+                        "recordSet": "cr:recordSet",
+                        "field": "cr:field",
+                        "dataType": "cr:dataType"
+                    },
+                    "@type": ["schema:Dataset", "cr:Dataset"],
+                    "@id": f"{HOST}/collections/{cid}",
+                    "name": col_name,
+                    "description": col_desc,
+                    "url": f"{HOST}/collections/{cid}",
+                    "conformsTo": "http://mlcommons.org/croissant/1.1",
+                    "license": "https://creativecommons.org/licenses/by/4.0/",
+                    "distribution": distributions,
+                    "hasPart": has_parts
+                }
+                if record_sets:
+                    croissant_doc["recordSet"] = record_sets
+                if created_date:
+                    croissant_doc["dateCreated"] = created_date
+
+                headers = {
+                    "Content-Disposition": f'inline; filename="collection-{cid}-croissant.jsonld"',
+                    "Content-Type": "application/ld+json; charset=utf-8"
+                }
+                if request.query_params.get("download") == "1":
+                    headers["Content-Disposition"] = f'attachment; filename="collection-{cid}-croissant.jsonld"'
+                return JSONResponse(croissant_doc, headers=headers)
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def api_collections_analyze(request):
+            """
+            Analyzes all tabular distribution files (CSV, STATA, XLS/XLSX, TSV, SPSS, Parquet)
+            across all member datasets in a collection, converts them to CDIF (DDI-CDI JSON-LD)
+            using the DDI-CDI converter, and caches every result in Elasticsearch index 'cdif'
+            as well as MinIO vault cache.
+            """
+            from starlette.responses import JSONResponse
+            import json, httpx, os, re, time, hashlib, urllib.parse, datetime, asyncio
+            
+            t_start = time.time()
+            cid = request.path_params["id"]
+            m_client = get_minio_client()
+            
+            try:
+                resp = m_client.get_object("collections", f"{cid}.json")
+                col_data = json.loads(resp.read().decode("utf-8"))
+                resp.close()
+                resp.release_conn()
+            except Exception:
+                return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+            items = list(col_data.get("items", []))
+            
+            # Fetch descendant subcollections to include their items as well
+            try:
+                objects = m_client.list_objects("collections")
+                all_cols = []
+                for obj in objects:
+                    if obj.object_name.endswith(".json"):
+                        try:
+                            c_resp = m_client.get_object("collections", obj.object_name)
+                            all_cols.append(json.loads(c_resp.read().decode("utf-8")))
+                            c_resp.close()
+                            c_resp.release_conn()
+                        except Exception:
+                            pass
+                descendants = set([cid])
+                added = True
+                while added:
+                    added = False
+                    for c in all_cols:
+                        if c.get("id") not in descendants and c.get("parent_id") in descendants:
+                            descendants.add(c.get("id"))
+                            added = True
+                for c in all_cols:
+                    if c.get("id") in descendants and c.get("id") != cid:
+                        items.extend(c.get("items", []))
+                seen_ids = set()
+                items = [x for x in items if not (x in seen_ids or seen_ids.add(x))]
+            except Exception:
+                pass
+
+            es_url = os.environ.get("ELASTICSEARCH_URL", "http://elasticsearch:9200").rstrip("/")
+            es_docs = {}
+            if items:
+                async with httpx.AsyncClient(timeout=30.0) as client:
+                    chunk_size = 500
+                    for i in range(0, len(items), chunk_size):
+                        chunk = items[i:i + chunk_size]
+                        payload = {
+                            "query": {"terms": {"_id": chunk}},
+                            "size": len(chunk),
+                            "_source": True
+                        }
+                        docs_resp = await client.post(f"{es_url}/*,-.*,-collections,-history,-groups,-cdif/_search", json=payload)
+                        if docs_resp.status_code == 200:
+                            for h in docs_resp.json().get("hits", {}).get("hits", []):
+                                doc_id_val = h.get("_id")
+                                if doc_id_val not in es_docs:
+                                    es_docs[doc_id_val] = h.get("_source", {})
+
+            # Gather all tabular files from distributions
+            tabular_exts = {
+                "csv", "tsv", "tab", "xlsx", "xls", "xlsm", "ods",
+                "dta", "sav", "por", "zsav", "sas7bdat", "xpt", "parquet"
+            }
+            tabular_mime_hints = ["csv", "excel", "spreadsheet", "stata", "spss", "tabular", "tab-separated", "parquet"]
+
+            files_to_process = []
+            for doc_id in items:
+                src = es_docs.get(doc_id)
+                if not src:
+                    try:
+                        j_resp = m_client.get_object("vault", f"{doc_id}.jsonld")
+                        src = json.loads(j_resp.read().decode("utf-8"))
+                        j_resp.close()
+                        j_resp.release_conn()
+                    except Exception:
+                        src = {}
+                
+                ds_url = src.get("url") or src.get("_source_url") or f"{HOST}/vault/doc/{doc_id}"
+                dists = src.get("distribution") or src.get("fileObject") or src.get("files") or []
+                if isinstance(dists, dict):
+                    dists = [dists]
+
+                for d in dists:
+                    if not isinstance(d, dict):
+                        continue
+                    fname = d.get("name") or d.get("@id") or d.get("title") or d.get("filename") or ""
+                    fmt = (d.get("encodingFormat") or d.get("format") or d.get("contentType") or "").lower()
+                    curl = d.get("contentUrl") or d.get("downloadUrl") or d.get("url") or d.get("accessUrl") or ""
+                    if not curl:
+                        continue
+
+                    ext = fname.split(".")[-1].lower() if "." in fname else ""
+                    # Exclude script/code/text/simulation files (e.g. Stata .do files, python scripts, text logs, SWMM simulation files)
+                    non_tabular_exts = {"do", "py", "r", "sh", "m", "c", "cpp", "java", "pdf", "docx", "doc", "html", "xml", "json", "png", "jpg", "jpeg", "tif", "gph", "inp", "out", "rpt", "ini", "log"}
+                    is_tabular = (
+                        (ext in tabular_exts and ext not in non_tabular_exts) or
+                        (ext not in non_tabular_exts and (
+                            any(h in fmt for h in tabular_mime_hints) or
+                            any(ext_candidate in curl.lower() for ext_candidate in [".csv", ".xls", ".xlsx", ".dta", ".sav", ".tab", ".parquet", ".tsv"])
+                        ))
+                    ) and ext not in non_tabular_exts
+
+                    if is_tabular:
+                        files_to_process.append({
+                            "dataset_id": doc_id,
+                            "dataset_url": ds_url,
+                            "file_name": fname or "data.csv",
+                            "file_url": curl,
+                            "format": fmt or ext,
+                            "content_size": d.get("contentSize") or d.get("size")
+                        })
+
+            results = []
+            sem = asyncio.Semaphore(int(os.environ.get("MAX_ANALYZE_CONCURRENCY", 2)))
+
+            async def process_single_file(f_item, http_client):
+                async with sem:
+                    f_url = f_item["file_url"]
+                    d_url = f_item["dataset_url"]
+                    f_name = f_item["file_name"]
+                    t_file_start = time.time()
+                    
+                    # Target CDIF export URL on our local service
+                    params = [("file", f_url)]
+                    if d_url:
+                        params.insert(0, ("ds", d_url))
+                    query_string = urllib.parse.urlencode(params)
+                    base_host = f"https://{MCP_DOMAIN}"
+                    canonical_export_url = f"{base_host}/export?{query_string}"
+                    internal_export_url = f"http://127.0.0.1:7070/export?{query_string}"
+
+                    doc_cache_id = hashlib.sha256((f_url + (d_url or "")).encode("utf-8")).hexdigest()[:24]
+
+                    # 1. Check if already cached in Elasticsearch 'cdif' index
+                    try:
+                        r_es_cache = await http_client.get(f"{es_url}/cdif/_doc/{doc_cache_id}")
+                        if r_es_cache.status_code == 200:
+                            cached_es = r_es_cache.json().get("_source", {})
+                            # Ensure this collection is associated with the cached CDIF document
+                            try:
+                                update_script = {
+                                    "script": {
+                                        "source": (
+                                            "if (ctx._source.collection_id == null) { ctx._source.collection_id = [params.cid]; } "
+                                            "else if (ctx._source.collection_id instanceof String) { "
+                                            "  if (ctx._source.collection_id != params.cid) { ctx._source.collection_id = [ctx._source.collection_id, params.cid]; } "
+                                            "  else { ctx._source.collection_id = [ctx._source.collection_id]; } "
+                                            "} else if (!ctx._source.collection_id.contains(params.cid)) { ctx._source.collection_id.add(params.cid); }"
+                                        ),
+                                        "params": {"cid": cid}
+                                    }
+                                }
+                                await http_client.post(f"{es_url}/cdif/_update/{doc_cache_id}", json=update_script)
+                            except Exception as es_up_err:
+                                print(f"Warning: could not update collection_id for cached cdif doc {doc_cache_id}: {es_up_err}")
+
+                            return {
+                                "status": "cached",
+                                "source": "elasticsearch",
+                                "dataset_id": f_item.get("dataset_id"),
+                                "file_name": f_name,
+                                "file_url": f_url,
+                                "dataset_url": d_url,
+                                "cdif_export_url": canonical_export_url,
+                                "models_count": cached_es.get("models_count", 0),
+                                "time_taken_seconds": round(time.time() - t_file_start, 2)
+                            }
+                    except Exception:
+                        pass
+
+                    # 2. Invoke CDIF export endpoint
+                    try:
+                        exp_resp = await http_client.get(internal_export_url, timeout=120.0)
+                        file_dt = round(time.time() - t_file_start, 2)
+                        if exp_resp.status_code == 200:
+                            cdif_data = exp_resp.json()
+                            models_count = len(cdif_data.get("DDICDIModels", [])) if cdif_data.get("DDICDIModels") else len(cdif_data.get("schema:variableMeasured", []))
+                            title = cdif_data.get("dct:title") or cdif_data.get("schema:name") or f_name
+                            desc = cdif_data.get("dct:description") or cdif_data.get("schema:description") or ""
+
+                            # Index in Elastic cdif index with collection_id as list
+                            es_record = {
+                                "collection_id": [cid],
+                                "dataset_id": f_item["dataset_id"],
+                                "dataset_url": d_url,
+                                "file_name": f_name,
+                                "file_url": f_url,
+                                "file_format": f_item["format"],
+                                "cdif_export_url": canonical_export_url,
+                                "title": title,
+                                "description": desc,
+                                "models_count": models_count,
+                                "created_at": datetime.datetime.utcnow().isoformat() + "Z",
+                                "status": "success",
+                                "cdif_jsonld": cdif_data
+                            }
+                            try:
+                                await http_client.put(f"{es_url}/cdif/_doc/{doc_cache_id}", json=es_record)
+                            except Exception as es_put_err:
+                                print(f"Error caching to ES cdif index: {es_put_err}")
+
+                            del es_record
+                            del cdif_data
+                            import gc
+                            gc.collect()
+
+                            return {
+                                "status": "success",
+                                "dataset_id": f_item.get("dataset_id"),
+                                "file_name": f_name,
+                                "file_url": f_url,
+                                "dataset_url": d_url,
+                                "cdif_export_url": canonical_export_url,
+                                "models_count": models_count,
+                                "time_taken_seconds": file_dt
+                            }
+                        else:
+                            return {
+                                "status": "error",
+                                "status_code": exp_resp.status_code,
+                                "dataset_id": f_item.get("dataset_id"),
+                                "file_name": f_name,
+                                "file_url": f_url,
+                                "dataset_url": d_url,
+                                "details": exp_resp.text[:300],
+                                "time_taken_seconds": file_dt
+                            }
+                    except Exception as conv_err:
+                        return {
+                            "status": "error",
+                            "dataset_id": f_item.get("dataset_id"),
+                            "file_name": f_name,
+                            "file_url": f_url,
+                            "dataset_url": d_url,
+                            "error": str(conv_err),
+                            "time_taken_seconds": round(time.time() - t_file_start, 2)
+                        }
+
+            is_stream = request.query_params.get("stream") == "true" or "text/event-stream" in request.headers.get("accept", "")
+            
+            if is_stream:
+                from starlette.responses import StreamingResponse
+                
+                async def event_generator():
+                    # Send initial discovery event
+                    init_data = json.dumps({
+                        "type": "init",
+                        "collection_id": cid,
+                        "collection_name": col_data.get("name"),
+                        "total_datasets": len(items),
+                        "total_tabular_files": len(files_to_process)
+                    })
+                    yield f"data: {init_data}\n\n"
+                    
+                    completed_count = 0
+                    success_count = 0
+                    error_count = 0
+                    
+                    if not files_to_process:
+                        done_data = json.dumps({
+                            "type": "complete",
+                            "total": 0,
+                            "processed": 0,
+                            "successful": 0,
+                            "failed": 0,
+                            "progress": 100,
+                            "total_elapsed_seconds": 0
+                        })
+                        yield f"data: {done_data}\n\n"
+                        return
+
+                    async with httpx.AsyncClient(timeout=180.0) as http_client:
+                        # Process files using worker queue with semaphore for bounded concurrency
+                        q = asyncio.Queue()
+                        for f in files_to_process:
+                            await q.put(f)
+
+                        results_lock = asyncio.Lock()
+
+                        async def worker():
+                            nonlocal completed_count, success_count, error_count
+                            while not q.empty():
+                                try:
+                                    f_item = q.get_nowait()
+                                except asyncio.QueueEmpty:
+                                    break
+                                res = await process_single_file(f_item, http_client)
+                                async with results_lock:
+                                    completed_count += 1
+                                    if res.get("status") in ["success", "cached"]:
+                                        success_count += 1
+                                    else:
+                                        error_count += 1
+                                    pct = round((completed_count / len(files_to_process)) * 100, 1)
+                                    evt = {
+                                        "type": "progress",
+                                        "processed": completed_count,
+                                        "total": len(files_to_process),
+                                        "percent": pct,
+                                        "current_file": f_item["file_name"],
+                                        "current_status": res.get("status"),
+                                        "successful": success_count,
+                                        "failed": error_count,
+                                        "result": res
+                                    }
+                                    yield_msg = f"data: {json.dumps(evt)}\n\n"
+                                q.task_done()
+                                yield yield_msg
+
+                        # Use an async generator worker stream
+                        async def stream_workers():
+                            nonlocal completed_count, success_count, error_count
+                            for f_item in files_to_process:
+                                res = await process_single_file(f_item, http_client)
+                                completed_count += 1
+                                if res.get("status") in ["success", "cached"]:
+                                    success_count += 1
+                                else:
+                                    error_count += 1
+                                pct = round((completed_count / len(files_to_process)) * 100, 1)
+                                evt = {
+                                    "type": "progress",
+                                    "processed": completed_count,
+                                    "total": len(files_to_process),
+                                    "percent": pct,
+                                    "dataset_id": f_item.get("dataset_id"),
+                                    "dataset_url": f_item.get("dataset_url"),
+                                    "current_file": f_item["file_name"],
+                                    "current_status": res.get("status"),
+                                    "successful": success_count,
+                                    "failed": error_count,
+                                    "result": res
+                                }
+                                yield f"data: {json.dumps(evt)}\n\n"
+
+                        async for msg in stream_workers():
+                            yield msg
+
+                    total_elapsed = round(time.time() - t_start, 2)
+                    summary = json.dumps({
+                        "type": "complete",
+                        "total": len(files_to_process),
+                        "processed": completed_count,
+                        "successful": success_count,
+                        "failed": error_count,
+                        "progress": 100,
+                        "total_elapsed_seconds": total_elapsed
+                    })
+                    yield f"data: {summary}\n\n"
+
+                return StreamingResponse(
+                    event_generator(),
+                    media_type="text/event-stream",
+                    headers={
+                        "Cache-Control": "no-cache",
+                        "Connection": "keep-alive",
+                        "X-Accel-Buffering": "no"
+                    }
+                )
+
+            async with httpx.AsyncClient(timeout=180.0) as http_client:
+                results = []
+                for f in files_to_process:
+                    res = await process_single_file(f, http_client)
+                    results.append(res)
+
+            total_elapsed = round(time.time() - t_start, 2)
+            successful = [r for r in results if r.get("status") in ["success", "cached"]]
+            errors = [r for r in results if r.get("status") == "error"]
+
+            return JSONResponse({
+                "collection_id": cid,
+                "collection_name": col_data.get("name"),
+                "total_datasets": len(items),
+                "total_tabular_files": len(files_to_process),
+                "successful_cdif_exports": len(successful),
+                "failed_cdif_exports": len(errors),
+                "total_elapsed_seconds": total_elapsed,
+                "results": results
+            })
+
+        async def update_collection_variables_cache(cid: str, es_url: str = None):
+            """
+            Background updater that scans all CDIF records for a collection, computes accurate
+            population-wide variable totals (numeric, text/other, files), extracts the first 100
+            variables, and stores the summary in the Elasticsearch 'cache' index under
+            'collection_variables_{cid}'. Iterates through get_elasticsearch_lookup_urls() to ensure
+            robust connectivity in all deployment environments. Protected against duplicate concurrent runs.
+            """
+            global _GLOBAL_COLLECTION_CACHE_UPDATING
+            if cid in _GLOBAL_COLLECTION_CACHE_UPDATING:
+                return
+            _GLOBAL_COLLECTION_CACHE_UPDATING.add(cid)
+            import httpx, json, sys, time
+            try:
+                es_candidates = [es_url] if es_url else get_elasticsearch_lookup_urls()
+                target_es = None
+                raw_hits = []
+                col_items = []
+
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    # Find working ES node and fetch collection items
+                    for cand_url in es_candidates:
+                        if not cand_url:
+                            continue
+                        try:
+                            c_resp = await client.get(f"{cand_url}/collections/_doc/{cid}", timeout=5.0)
+                            if c_resp.status_code == 200:
+                                col_items = c_resp.json().get("_source", {}).get("items", []) or []
+                                target_es = cand_url
+                                break
+                        except Exception:
+                            continue
+
+                    if not target_es and es_candidates:
+                        target_es = es_candidates[0]
+
+                    # Mark updating status in cache doc if it exists
+                    if target_es:
+                        try:
+                            await client.post(
+                                f"{target_es}/cache/_update/collection_variables_{cid}",
+                                json={"doc": {"is_updating": True}},
+                                headers={"Content-Type": "application/json"}
+                            )
+                        except Exception:
+                            pass
+
+                    should_clauses = [{"term": {"collection_id": cid}}]
+                    if col_items:
+                        should_clauses.append({"terms": {"dataset_id": col_items}})
+
+                    payload = {
+                        "query": {
+                            "bool": {
+                                "should": should_clauses,
+                                "minimum_should_match": 1
+                            }
+                        },
+                        "size": 1000,
+                        "_source": [
+                            "dataset_id", "file_name", "file_url", "dataset_url", "cdif_export_url", "title",
+                            "cdif_jsonld.DDICDIModels.@id",
+                            "cdif_jsonld.DDICDIModels.@type",
+                            "cdif_jsonld.DDICDIModels.name",
+                            "cdif_jsonld.DDICDIModels.displayLabel",
+                            "cdif_jsonld.DDICDIModels.physicalDataType",
+                            "cdif_jsonld.DDICDIModels.dct:description",
+                            "cdif_jsonld.DDICDIModels.definition",
+                            "cdif_jsonld.DDICDIModels.schema:unitText",
+                            "cdif_jsonld.schema:variableMeasured",
+                            "cdif_jsonld.variableMeasured",
+                            "cdif_jsonld.schema:distribution",
+                            "cdif_jsonld.distribution"
+                        ]
+                    }
+
+                    # Query cdif index across candidates (prioritize global CDIF ES and don't stop on empty hits)
+                    var_es = get_variable_elasticsearch_url()
+                    cdif_cands = []
+                    for u in [var_es, target_es] + es_candidates:
+                        if u and u not in cdif_cands:
+                            cdif_cands.append(u)
+                    raw_hits = []
+                    for cand_url in cdif_cands:
+                        try:
+                            resp = await client.post(f"{cand_url}/cdif/_search", json=payload, timeout=20.0)
+                            if resp.status_code == 200:
+                                cand_hits = resp.json().get("hits", {}).get("hits", [])
+                                if cand_hits:
+                                    raw_hits = cand_hits
+                                    break
+                        except Exception:
+                            continue
+
+                    if not target_es:
+                        return
+                    # Deduplicate hits by (file_url or file_name or doc_id), preferring entries with populated file_name
+                    deduped_hits = {}
+                    for h in raw_hits:
+                        src = h.get("_source", {})
+                        furl = src.get("file_url") or ""
+                        fname = src.get("file_name") or ""
+                        key = furl or fname or h.get("_id", "")
+                        if key not in deduped_hits:
+                            deduped_hits[key] = h
+                        else:
+                            existing_fname = deduped_hits[key].get("_source", {}).get("file_name")
+                            if not existing_fname and fname:
+                                deduped_hits[key] = h
+
+                    hits = list(deduped_hits.values())
+                    all_variables = []
+                    files_summary = []
+                    tot_num = 0
+                    tot_other = 0
+
+                    for h in hits:
+                        src = h.get("_source", {})
+                        fname = src.get("file_name", "")
+                        furl = src.get("file_url", "")
+                        durl = src.get("dataset_url", "")
+                        did = src.get("dataset_id", "")
+                        dtitle = src.get("title", "") or fname
+                        cdif_url = normalize_cdif_export_url(src.get("cdif_export_url", ""), f"https://{MCP_DOMAIN}", furl, durl, h.get("_id", ""))
+
+                        cdif_json = src.get("cdif_jsonld", {})
+                        dists = cdif_json.get("schema:distribution") or cdif_json.get("distribution") or []
+                        matched_var_ids = None
+                        has_distribution_mappings = False
+
+                        if isinstance(dists, list) and dists:
+                            for d in dists:
+                                if d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping"):
+                                    has_distribution_mappings = True
+                                    break
+
+                            if has_distribution_mappings:
+                                matched_var_ids = set()
+                                for d in dists:
+                                    d_url = d.get("schema:contentUrl") or d.get("contentUrl") or ""
+                                    d_name = d.get("schema:name") or d.get("name") or ""
+                                    is_match = False
+                                    if furl and d_url and (furl == d_url or furl.rstrip("/") == d_url.rstrip("/")):
+                                        is_match = True
+                                    elif fname and d_name and (fname.lower() == d_name.lower()):
+                                        is_match = True
+
+                                    if is_match:
+                                        if not fname and d_name:
+                                            fname = d_name
+                                        pms = d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping") or []
+                                        if isinstance(pms, list):
+                                            for pm in pms:
+                                                v_ref = pm.get("cdif:formats_InstanceVariable", {})
+                                                v_id = v_ref.get("@id") if isinstance(v_ref, dict) else str(v_ref)
+                                                if v_id:
+                                                    matched_var_ids.add(v_id)
+                                                    matched_var_ids.add(v_id.lstrip("#"))
+
+                        models = cdif_json.get("DDICDIModels", [])
+                        var_meas = cdif_json.get("schema:variableMeasured") or cdif_json.get("variableMeasured") or []
+                        f_var_count = 0
+
+                        for m in models:
+                            if isinstance(m, dict) and m.get("@type") == "InstanceVariable":
+                                m_id = m.get("@id", "")
+                                if matched_var_ids is not None and m_id not in matched_var_ids and m_id.lstrip("#") not in matched_var_ids:
+                                    continue
+                                f_var_count += 1
+                                raw_name = m.get("name", {})
+                                var_name = raw_name.get("name", "") if isinstance(raw_name, dict) else str(raw_name or "")
+                                raw_disp = m.get("displayLabel", {})
+                                loc_var = raw_disp.get("locationVariant", {}) if isinstance(raw_disp, dict) else {}
+                                disp_label = loc_var.get("entryValue", "") if isinstance(loc_var, dict) else str(loc_var or "")
+                                if not disp_label:
+                                    disp_label = var_name
+
+                                raw_dt = m.get("physicalDataType", {})
+                                data_type = raw_dt.get("entryValue", "") if isinstance(raw_dt, dict) else str(raw_dt or "")
+                                desc = m.get("dct:description") or ""
+                                if not desc:
+                                    raw_def = m.get("definition", {})
+                                    desc = raw_def.get("content", "") if isinstance(raw_def, dict) else str(raw_def or "")
+                                unit = m.get("schema:unitText") or ""
+
+                                dt_low = (data_type or "").lower()
+                                if any(x in dt_low for x in ["numeric", "int", "float", "double", "decimal"]):
+                                    tot_num += 1
+                                else:
+                                    tot_other += 1
+
+                                all_variables.append({
+                                    "variable_name": var_name,
+                                    "display_label": disp_label,
+                                    "data_type": data_type or "unspecified",
+                                    "description": desc,
+                                    "unit": unit,
+                                    "location": "Global",
+                                    "file_name": fname,
+                                    "file_url": furl,
+                                    "dataset_url": durl,
+                                    "dataset_id": did,
+                                    "dataset_title": dtitle,
+                                    "cdif_export_url": cdif_url
+                                })
+
+                        if isinstance(var_meas, list):
+                            for vm in var_meas:
+                                if not isinstance(vm, dict):
+                                    continue
+                                vm_id = vm.get("@id", "")
+                                if matched_var_ids is not None and vm_id not in matched_var_ids and vm_id.lstrip("#") not in matched_var_ids:
+                                    continue
+                                vm_type = vm.get("@type")
+                                is_iv = False
+                                if isinstance(vm_type, list):
+                                    is_iv = any("InstanceVariable" in str(t) or "PropertyValue" in str(t) for t in vm_type)
+                                elif isinstance(vm_type, str):
+                                    is_iv = "InstanceVariable" in vm_type or "PropertyValue" in vm_type
+                                else:
+                                    is_iv = True
+
+                                if is_iv:
+                                    f_var_count += 1
+                                    raw_name = vm.get("schema:name") or vm.get("name") or vm.get("@id", "")
+                                    var_name = str(raw_name).lstrip("#").strip()
+                                    disp_label = str(vm.get("schema:description") or vm.get("description") or var_name).strip()
+                                    data_type = str(vm.get("cdif:physicalDataType") or vm.get("physicalDataType") or "unspecified").replace("xsd:", "")
+                                    desc = str(vm.get("schema:description") or vm.get("description") or "")
+                                    unit = str(vm.get("schema:unitText") or vm.get("unitText") or "")
+
+                                    dt_low = (data_type or "").lower()
+                                    if any(x in dt_low for x in ["numeric", "int", "float", "double", "decimal"]):
+                                        tot_num += 1
+                                    else:
+                                        tot_other += 1
+
+                                    all_variables.append({
+                                        "variable_name": var_name,
+                                        "display_label": disp_label or var_name,
+                                        "data_type": data_type or "unspecified",
+                                        "description": desc,
+                                        "unit": unit,
+                                        "location": "Global",
+                                        "file_name": fname,
+                                        "file_url": furl,
+                                        "dataset_url": durl,
+                                        "dataset_id": did,
+                                        "dataset_title": dtitle,
+                                        "cdif_export_url": cdif_url
+                                    })
+
+                        files_summary.append({
+                            "file_name": fname,
+                            "file_url": furl,
+                            "dataset_url": durl,
+                            "dataset_id": did,
+                            "dataset_title": dtitle,
+                            "location": "Global",
+                            "cdif_export_url": cdif_url,
+                            "variables_count": f_var_count
+                        })
+
+                    cache_doc = {
+                        "cache_key": f"collection_variables_{cid}",
+                        "collection_id": cid,
+                        "total_files": len(files_summary),
+                        "total_variables": len(all_variables),
+                        "total_numeric": tot_num,
+                        "total_other": tot_other,
+                        "numeric_variables": tot_num,
+                        "text_other_variables": tot_other,
+                        "first_100_variables": all_variables[:100],
+                        "files": files_summary[:100],
+                        "is_updating": False,
+                        "updated_at": int(time.time())
+                    }
+                    if target_es:
+                        await client.put(f"{target_es}/cache/_doc/collection_variables_{cid}", json=cache_doc)
+            except Exception as e:
+                print(f"[CollectionVariablesCache] Error updating collection {cid} variables cache: {e}", file=sys.stderr)
+            finally:
+                _GLOBAL_COLLECTION_CACHE_UPDATING.discard(cid)
+
+        async def api_collections_variables_refresh(request):
+            """
+            Background cache updater trigger for a collection's variables index.
+            """
+            import asyncio
+            from starlette.responses import JSONResponse
+            cid = request.path_params["id"]
+            asyncio.create_task(update_collection_variables_cache(cid))
+            return JSONResponse({"status": "ok", "message": f"Collection {cid} variables cache update initiated in background"})
+
+        async def api_collections_variables(request):
+            """
+            Fetches all CDIF variables (InstanceVariable) extracted from tabular files
+            for this collection from the Elasticsearch 'cdif' index, leveraging the
+            Elasticsearch 'cache' index for instantaneous (<200ms) statistical KPI responses.
+            Iterates through get_elasticsearch_lookup_urls() like api_collections_get_single.
+            """
+            from starlette.responses import JSONResponse
+            import json, httpx, asyncio, time
+
+            cid = request.path_params["id"]
+            es_candidates = get_elasticsearch_lookup_urls()
+            
+            limit_param = request.query_params.get("limit")
+            limit = int(limit_param) if limit_param and limit_param.isdigit() else None
+            offset_param = request.query_params.get("offset")
+            offset = int(offset_param) if offset_param and offset_param.isdigit() else 0
+
+            # 1. Fast Cache Hit from Elasticsearch 'cache' index across candidate nodes
+            if offset == 0:
+                for es_url in es_candidates:
+                    if not es_url:
+                        continue
+                    try:
+                        async with httpx.AsyncClient(timeout=4.0) as cache_client:
+                            cache_res = await cache_client.get(f"{es_url}/cache/_doc/collection_variables_{cid}")
+                            if cache_res.status_code == 200:
+                                c_data = cache_res.json().get("_source", {})
+                                cached_vars = c_data.get("first_100_variables", [])
+                                if limit is not None:
+                                    cached_vars = cached_vars[:limit]
+                                num_val = c_data.get("numeric_variables", c_data.get("total_numeric", 0))
+                                other_val = c_data.get("text_other_variables", c_data.get("total_other", 0))
+                                
+                                # Trigger background refresh if stale (> 5 minutes) or requested
+                                if time.time() - c_data.get("updated_at", 0) > 300:
+                                    asyncio.create_task(update_collection_variables_cache(cid, es_url))
+
+                                return JSONResponse({
+                                    "collection_id": cid,
+                                    "total_files": c_data.get("total_files", 0),
+                                    "total_variables": c_data.get("total_variables", len(cached_vars)),
+                                    "total_numeric": num_val,
+                                    "total_other": other_val,
+                                    "numeric_variables": num_val,
+                                    "text_other_variables": other_val,
+                                    "variables": cached_vars,
+                                    "files": c_data.get("files", []),
+                                    "has_more": c_data.get("total_variables", 0) > len(cached_vars),
+                                    "cached": True,
+                                    "is_updating": c_data.get("is_updating", False)
+                                })
+                    except Exception as cache_err:
+                        pass
+
+            try:
+                # Query ES 'cdif' index for this collection with selective fields
+                col_items = []
+                target_es = None
+                raw_hits = []
+
+                async with httpx.AsyncClient(timeout=30.0) as client:
+                    for es_url in es_candidates:
+                        if not es_url:
+                            continue
+                        try:
+                            c_resp = await client.get(f"{es_url}/collections/_doc/{cid}", timeout=5.0)
+                            if c_resp.status_code == 200:
+                                col_items = c_resp.json().get("_source", {}).get("items", []) or []
+                                target_es = es_url
+                                break
+                        except Exception:
+                            continue
+
+                    if not target_es and es_candidates:
+                        target_es = es_candidates[0]
+
+                    should_clauses = [{"term": {"collection_id": cid}}]
+                    if col_items:
+                        should_clauses.append({"terms": {"dataset_id": col_items}})
+
+                    payload = {
+                        "query": {
+                            "bool": {
+                                "should": should_clauses,
+                                "minimum_should_match": 1
+                            }
+                        },
+                        "size": 1000,
+                        "_source": [
+                            "dataset_id", "file_name", "file_url", "dataset_url", "cdif_export_url", "title",
+                            "cdif_jsonld.DDICDIModels.@id",
+                            "cdif_jsonld.DDICDIModels.@type",
+                            "cdif_jsonld.DDICDIModels.name",
+                            "cdif_jsonld.DDICDIModels.displayLabel",
+                            "cdif_jsonld.DDICDIModels.physicalDataType",
+                            "cdif_jsonld.DDICDIModels.dct:description",
+                            "cdif_jsonld.DDICDIModels.definition",
+                            "cdif_jsonld.DDICDIModels.schema:unitText",
+                            "cdif_jsonld.schema:variableMeasured",
+                            "cdif_jsonld.variableMeasured",
+                            "cdif_jsonld.schema:distribution",
+                            "cdif_jsonld.distribution"
+                        ]
+                    }
+
+                    var_es = get_variable_elasticsearch_url()
+                    cdif_cands = []
+                    for u in [var_es, target_es] + es_candidates:
+                        if u and u not in cdif_cands:
+                            cdif_cands.append(u)
+                    raw_hits = []
+                    for cand_url in cdif_cands:
+                        try:
+                            resp = await client.post(f"{cand_url}/cdif/_search", json=payload, timeout=20.0)
+                            if resp.status_code == 200:
+                                cand_hits = resp.json().get("hits", {}).get("hits", [])
+                                if cand_hits:
+                                    raw_hits = cand_hits
+                                    break
+                        except Exception:
+                            continue
+
+                    if not target_es and not raw_hits:
+                        return JSONResponse({"collection_id": cid, "total_files": 0, "total_variables": 0, "variables": [], "files": []})
+                    # Deduplicate hits by (file_url or file_name or doc_id), preferring entries with populated file_name
+                    deduped_hits = {}
+                    for h in raw_hits:
+                        src = h.get("_source", {})
+                        furl = src.get("file_url") or ""
+                        fname = src.get("file_name") or ""
+                        key = furl or fname or h.get("_id", "")
+                        if key not in deduped_hits:
+                            deduped_hits[key] = h
+                        else:
+                            existing_fname = deduped_hits[key].get("_source", {}).get("file_name")
+                            if not existing_fname and fname:
+                                deduped_hits[key] = h
+
+                    hits = list(deduped_hits.values())
+                    all_variables = []
+                    files_summary = []
+
+                    # Batch fetch dataset names and spatialCoverage from croissant,trump,dataverse indices for all unique dataset_ids
+                    unique_dids = list(set(h.get("_source", {}).get("dataset_id") for h in hits if h.get("_source", {}).get("dataset_id")))
+                    dataset_meta = {}
+                    if unique_dids and target_es:
+                        try:
+                            ds_resp = await client.post(
+                                f"{target_es}/*,-.*,-collections,-history,-groups,-cdif/_search",
+                                json={
+                                    "query": {"ids": {"values": unique_dids}},
+                                    "size": len(unique_dids),
+                                    "_source": ["name", "title", "spatialCoverage", "spatial", "description"]
+                                },
+                                timeout=10.0
+                            )
+                            if ds_resp.status_code == 200:
+                                for dh in ds_resp.json().get("hits", {}).get("hits", []):
+                                    did_key = dh.get("_id")
+                                    dataset_meta[did_key] = dh.get("_source", {})
+                        except Exception as ds_err:
+                            print(f"Warning: could not batch fetch dataset metadata: {ds_err}", file=sys.stderr)
+
+                    known_locations = {
+                        "beijing": ("Beijing", "China"),
+                        "guangzhou": ("Guangzhou", "China"),
+                        "hong kong": ("Hong Kong", "China"),
+                        "hongkong": ("Hong Kong", "China"),
+                        "melbourne": ("Melbourne", "Australia"),
+                        "shenzhen": ("Shenzhen", "China"),
+                        "tianjin": ("Tianjin", "China"),
+                        "wuhan": ("Wuhan", "China"),
+                        "valdivia": ("Valdivia", "Chile"),
+                        "pichoy": ("Valdivia", "Chile"),
+                        "barranquilla": ("Barranquilla", "Colombia"),
+                        "bogota": ("Bogota", "Colombia"),
+                        "trentino": ("Trentino", "Italy"),
+                        "risaralda": ("Risaralda", "Colombia"),
+                        "neelam": ("Neelam", "Pakistan"),
+                        "himalaya": ("Himalaya", "Pakistan"),
+                        "victoria": ("Victoria", "Australia"),
+                        "australia": ("Australia", "Australia"),
+                        "china": ("China", "China"),
+                        "vietnam": ("Vietnam", "Vietnam"),
+                        "viet nam": ("Vietnam", "Vietnam"),
+                        "indonesia": ("Indonesia", "Indonesia"),
+                        "brazil": ("Brazil", "Brazil"),
+                        "colombia": ("Colombia", "Colombia"),
+                        "chile": ("Chile", "Chile"),
+                        "honduras": ("Honduras", "Honduras"),
+                        "kenya": ("Kenya", "Kenya"),
+                        "pakistan": ("Pakistan", "Pakistan"),
+                        "central europe": ("Central Europe", "Europe"),
+                        "europe": ("Europe", "Europe"),
+                        "italy": ("Italy", "Italy"),
+                        "usa": ("United States", "United States"),
+                        "united states": ("United States", "United States"),
+                    }
+
+                    import re
+
+                    def detect_location(fname, ds):
+                        dname = ds.get("name") or ds.get("title") or ""
+                        sc = ds.get("spatialCoverage") or ds.get("spatial") or []
+                        if isinstance(sc, list):
+                            sc_text = " ".join(str(x) for x in sc)
+                        else:
+                            sc_text = str(sc)
+                        clean_fn = re.sub(r"[_\-.]+", " ", fname)
+                        combined = f"{clean_fn} {dname} {sc_text}".lower()
+
+                        found_cities = set()
+                        found_countries = set()
+                        for k, (entity, country) in known_locations.items():
+                            if re.search(r"\b" + re.escape(k) + r"\b", combined):
+                                if entity == country:
+                                    found_countries.add(country)
+                                else:
+                                    found_cities.add(f"{entity}, {country}")
+                                    found_countries.add(country)
+
+                        if found_cities:
+                            return ", ".join(sorted(found_cities))
+                        elif found_countries:
+                            return ", ".join(sorted(found_countries))
+                        return "Global"
+
+                    for h in hits:
+                        src = h.get("_source", {})
+                        fname = src.get("file_name", "")
+                        furl = src.get("file_url", "")
+                        durl = src.get("dataset_url", "")
+                        did = src.get("dataset_id", "")
+                        ds_obj = dataset_meta.get(did, {})
+                        dtitle = ds_obj.get("name") or ds_obj.get("title") or src.get("title", "") or ""
+                        location = detect_location(fname, ds_obj)
+
+                        cdif_url = normalize_cdif_export_url(src.get("cdif_export_url", ""), f"https://{MCP_DOMAIN}", furl, durl, h.get("_id", ""))
+                        cdif_json = src.get("cdif_jsonld", {})
+                        dists = cdif_json.get("schema:distribution") or cdif_json.get("distribution") or []
+                        matched_var_ids = None
+                        has_distribution_mappings = False
+
+                        if isinstance(dists, list) and dists:
+                            for d in dists:
+                                if d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping"):
+                                    has_distribution_mappings = True
+                                    break
+
+                            if has_distribution_mappings:
+                                matched_var_ids = set()
+                                for d in dists:
+                                    d_url = d.get("schema:contentUrl") or d.get("contentUrl") or ""
+                                    d_name = d.get("schema:name") or d.get("name") or ""
+                                    is_match = False
+                                    if furl and d_url and (furl == d_url or furl.rstrip("/") == d_url.rstrip("/")):
+                                        is_match = True
+                                    elif fname and d_name and (fname.lower() == d_name.lower()):
+                                        is_match = True
+
+                                    if is_match:
+                                        if not fname and d_name:
+                                            fname = d_name
+                                        pms = d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping") or []
+                                        if isinstance(pms, list):
+                                            for pm in pms:
+                                                v_ref = pm.get("cdif:formats_InstanceVariable", {})
+                                                v_id = v_ref.get("@id") if isinstance(v_ref, dict) else str(v_ref)
+                                                if v_id:
+                                                    matched_var_ids.add(v_id)
+                                                    matched_var_ids.add(v_id.lstrip("#"))
+
+                        models = cdif_json.get("DDICDIModels", [])
+                        var_meas = cdif_json.get("schema:variableMeasured") or cdif_json.get("variableMeasured") or []
+                        
+                        file_var_count = 0
+                        # 1. Extract from DDICDIModels
+                        for m in models:
+                            if isinstance(m, dict) and m.get("@type") == "InstanceVariable":
+                                m_id = m.get("@id", "")
+                                if matched_var_ids is not None and m_id not in matched_var_ids and m_id.lstrip("#") not in matched_var_ids:
+                                    continue
+                                file_var_count += 1
+                                raw_name = m.get("name", {})
+                                var_name = raw_name.get("name", "") if isinstance(raw_name, dict) else str(raw_name or "")
+                                
+                                raw_disp = m.get("displayLabel", {})
+                                loc_var = raw_disp.get("locationVariant", {}) if isinstance(raw_disp, dict) else {}
+                                disp_label = loc_var.get("entryValue", "") if isinstance(loc_var, dict) else str(loc_var or "")
+                                if not disp_label:
+                                    disp_label = var_name
+
+                                raw_dt = m.get("physicalDataType", {})
+                                data_type = raw_dt.get("entryValue", "") if isinstance(raw_dt, dict) else str(raw_dt or "")
+                                
+                                desc = m.get("dct:description") or ""
+                                if not desc:
+                                    raw_def = m.get("definition", {})
+                                    desc = raw_def.get("content", "") if isinstance(raw_def, dict) else str(raw_def or "")
+
+                                unit = m.get("schema:unitText") or ""
+
+                                all_variables.append({
+                                    "variable_name": var_name,
+                                    "display_label": disp_label,
+                                    "data_type": data_type or "unspecified",
+                                    "description": desc,
+                                    "unit": unit,
+                                    "location": location,
+                                    "file_name": fname,
+                                    "file_url": furl,
+                                    "dataset_url": durl,
+                                    "dataset_id": did,
+                                    "dataset_title": dtitle,
+                                    "cdif_export_url": cdif_url
+                                })
+
+                        # 2. Extract from schema:variableMeasured (CDIF v2 format)
+                        if isinstance(var_meas, list):
+                            for vm in var_meas:
+                                if not isinstance(vm, dict):
+                                    continue
+                                vm_id = vm.get("@id", "")
+                                if matched_var_ids is not None and vm_id not in matched_var_ids and vm_id.lstrip("#") not in matched_var_ids:
+                                    continue
+                                vm_type = vm.get("@type")
+                                is_iv = False
+                                if isinstance(vm_type, list):
+                                    is_iv = any("InstanceVariable" in str(t) or "PropertyValue" in str(t) for t in vm_type)
+                                elif isinstance(vm_type, str):
+                                    is_iv = "InstanceVariable" in vm_type or "PropertyValue" in vm_type
+                                else:
+                                    is_iv = True
+
+                                if is_iv:
+                                    file_var_count += 1
+                                    raw_name = vm.get("schema:name") or vm.get("name") or vm.get("@id", "")
+                                    var_name = str(raw_name).lstrip("#").strip()
+                                    disp_label = str(vm.get("schema:description") or vm.get("description") or var_name).strip()
+                                    data_type = str(vm.get("cdif:physicalDataType") or vm.get("physicalDataType") or "unspecified").replace("xsd:", "")
+                                    desc = str(vm.get("schema:description") or vm.get("description") or "")
+                                    unit = str(vm.get("schema:unitText") or vm.get("unitText") or "")
+
+                                    all_variables.append({
+                                        "variable_name": var_name,
+                                        "display_label": disp_label or var_name,
+                                        "data_type": data_type or "unspecified",
+                                        "description": desc,
+                                        "unit": unit,
+                                        "location": location,
+                                        "file_name": fname,
+                                        "file_url": furl,
+                                        "dataset_url": durl,
+                                        "dataset_id": did,
+                                        "dataset_title": dtitle,
+                                        "cdif_export_url": cdif_url
+                                    })
+
+                        files_summary.append({
+                            "file_name": fname,
+                            "file_url": furl,
+                            "dataset_url": durl,
+                            "dataset_id": did,
+                            "dataset_title": dtitle,
+                            "location": location,
+                            "cdif_export_url": cdif_url,
+                            "variables_count": file_var_count
+                        })
+
+                    total_vars_count = len(all_variables)
+                    returned_variables = all_variables
+                    if limit is not None:
+                        returned_variables = all_variables[offset:offset + limit]
+
+                    return JSONResponse({
+                        "collection_id": cid,
+                        "total_files": len(files_summary),
+                        "total_variables": total_vars_count,
+                        "variables": returned_variables,
+                        "files": files_summary,
+                        "has_more": (offset + len(returned_variables)) < total_vars_count if limit is not None else False
+                    })
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+
+                return JSONResponse({"error": str(e), "collection_id": cid, "total_variables": 0, "variables": []}, status_code=500)
+
+        async def api_collections_variables_ask(request):
+            """
+            Answers questions specifically about CDIF tabular variables in a collection
+            using Ollama LLM, providing relevant variable names, types, descriptions, files, and links.
+            """
+            import httpx, json, os
+            from starlette.responses import JSONResponse
+
+            cid = request.path_params["id"]
+            body = await request.json()
+            query = body.get("query", "").strip()
+
+            if not query:
+                return JSONResponse({"answer": "Please provide a question about the variables."})
+
+            # Retrieve cached or extracted variables from ES cdif index
+            es_candidates = get_elasticsearch_lookup_urls()
+            all_vars = []
+            try:
+                async with httpx.AsyncClient(timeout=30.0) as client:
+                    col_items = []
+                    target_es = None
+                    for cand_url in es_candidates:
+                        if not cand_url:
+                            continue
+                        try:
+                            c_resp = await client.get(f"{cand_url}/collections/_doc/{cid}", timeout=5.0)
+                            if c_resp.status_code == 200:
+                                col_items = c_resp.json().get("_source", {}).get("items", []) or []
+                                target_es = cand_url
+                                break
+                        except Exception:
+                            continue
+
+                    if not target_es and es_candidates:
+                        target_es = es_candidates[0]
+
+                    should_clauses = [{"term": {"collection_id": cid}}]
+                    if col_items:
+                        should_clauses.append({"terms": {"dataset_id": col_items}})
+
+                    payload = {
+                        "query": {
+                            "bool": {
+                                "should": should_clauses,
+                                "minimum_should_match": 1
+                            }
+                        },
+                        "size": 1000,
+                        "_source": [
+                            "file_name", "file_url", "dataset_url", "cdif_export_url",
+                            "cdif_jsonld.DDICDIModels.@type",
+                            "cdif_jsonld.DDICDIModels.name",
+                            "cdif_jsonld.DDICDIModels.displayLabel",
+                            "cdif_jsonld.DDICDIModels.physicalDataType",
+                            "cdif_jsonld.DDICDIModels.dct:description",
+                            "cdif_jsonld.DDICDIModels.definition",
+                            "cdif_jsonld.DDICDIModels.schema:unitText",
+                            "cdif_jsonld.schema:variableMeasured",
+                            "cdif_jsonld.variableMeasured"
+                        ]
+                    }
+
+                    var_es = get_variable_elasticsearch_url()
+                    cdif_cands = []
+                    for u in [var_es, target_es] + es_candidates:
+                        if u and u not in cdif_cands:
+                            cdif_cands.append(u)
+                    hits = []
+                    for cand_url in cdif_cands:
+                        try:
+                            resp = await client.post(f"{cand_url}/cdif/_search", json=payload, timeout=20.0)
+                            if resp.status_code == 200:
+                                cand_hits = resp.json().get("hits", {}).get("hits", [])
+                                if cand_hits:
+                                    hits = cand_hits
+                                    break
+                        except Exception:
+                            continue
+
+                    if hits:
+                        for h in hits:
+                            src = h.get("_source", {})
+                            fname = src.get("file_name", "")
+                            furl = src.get("file_url", "")
+                            curl = src.get("cdif_export_url", "")
+                            cdif_json = src.get("cdif_jsonld", {})
+                            models = cdif_json.get("DDICDIModels", [])
+                            var_meas = cdif_json.get("schema:variableMeasured") or cdif_json.get("variableMeasured") or []
+                            for m in models:
+                                if isinstance(m, dict) and m.get("@type") == "InstanceVariable":
+                                    raw_name = m.get("name", {})
+                                    vname = raw_name.get("name", "") if isinstance(raw_name, dict) else str(raw_name or "")
+                                    raw_disp = m.get("displayLabel", {})
+                                    loc_var = raw_disp.get("locationVariant", {}) if isinstance(raw_disp, dict) else {}
+                                    dlabel = loc_var.get("entryValue", "") if isinstance(loc_var, dict) else str(loc_var or "")
+                                    raw_dt = m.get("physicalDataType", {})
+                                    dt = raw_dt.get("entryValue", "") if isinstance(raw_dt, dict) else str(raw_dt or "")
+                                    desc = m.get("dct:description") or ""
+                                    if not desc:
+                                        raw_def = m.get("definition", {})
+                                        desc = raw_def.get("content", "") if isinstance(raw_def, dict) else str(raw_def or "")
+                                    unit = m.get("schema:unitText") or ""
+                                    all_vars.append({
+                                        "name": vname,
+                                        "label": dlabel or vname,
+                                        "type": dt or "string",
+                                        "description": desc,
+                                        "unit": unit,
+                                        "file": fname,
+                                        "cdif_url": curl
+                                    })
+                            if isinstance(var_meas, list):
+                                for vm in var_meas:
+                                    if not isinstance(vm, dict):
+                                        continue
+                                    vm_type = vm.get("@type")
+                                    is_iv = False
+                                    if isinstance(vm_type, list):
+                                        is_iv = any("InstanceVariable" in str(t) or "PropertyValue" in str(t) for t in vm_type)
+                                    elif isinstance(vm_type, str):
+                                        is_iv = "InstanceVariable" in vm_type or "PropertyValue" in vm_type
+                                    else:
+                                        is_iv = True
+                                    if is_iv:
+                                        raw_name = vm.get("schema:name") or vm.get("name") or vm.get("@id", "")
+                                        vname = str(raw_name).lstrip("#").strip()
+                                        dlabel = str(vm.get("schema:description") or vm.get("description") or vname).strip()
+                                        dt = str(vm.get("cdif:physicalDataType") or vm.get("physicalDataType") or "unspecified").replace("xsd:", "")
+                                        desc = str(vm.get("schema:description") or vm.get("description") or "")
+                                        unit = str(vm.get("schema:unitText") or vm.get("unitText") or "")
+                                        all_vars.append({
+                                            "name": vname,
+                                            "label": dlabel or vname,
+                                            "type": dt or "string",
+                                            "description": desc,
+                                            "unit": unit,
+                                            "file": fname,
+                                            "cdif_url": curl
+                                        })
+            except Exception as e:
+                print(f"Error querying ES for variables ask: {e}")
+
+            if not all_vars:
+                return JSONResponse({
+                    "answer": "No CDIF tabular variables found in this collection yet. Click **'Analyze'** to index tabular files (CSV, STATA, Excel) and generate CDIF variables."
+                })
+
+            # Pre-filter variables with fuzzy/keyword search if the pool is large
+            q_tokens = [w.lower() for w in query.split() if len(w) > 2]
+            scored_vars = []
+            for v in all_vars:
+                haystack = f"{v['name']} {v['label']} {v['description']} {v['type']} {v['unit']} {v['file']}".lower()
+                matches = sum(1 for tok in q_tokens if tok in haystack)
+                scored_vars.append((matches, v))
+
+            scored_vars.sort(key=lambda x: x[0], reverse=True)
+            # Select top relevant variables, up to 150 to keep prompt well within context window
+            context_vars = [item[1] for item in scored_vars[:150]]
+
+            # Build readable variables context for the LLM
+            var_lines = []
+            for v in context_vars:
+                desc_part = f" - Description: {v['description']}" if v['description'] else ""
+                unit_part = f" [{v['unit']}]" if v['unit'] else ""
+                var_lines.append(f"- **{v['name']}** ({v['label']}): type={v['type']}{unit_part}, file={v['file']}{desc_part} (CDIF: {v['cdif_url']})")
+            vars_context = "\n".join(var_lines)
+
+            system_prompt = f"""You are an expert Research Data Assistant and Ontologist.
+The user is asking a question specifically about the tabular data variables extracted from distribution files and modeled in CDIF (DDI-CDI JSON-LD) in this collection.
+Total variables in collection: {len(all_vars)}.
+Relevant variables context:
+{vars_context}
+
+Instructions:
+1. Answer the user's question clearly and accurately based on the provided variables metadata.
+2. If asking for a list of variables (e.g. geospatial, demographics, time-series, economic, etc.), categorize or list them clearly in a Markdown table or bullet points with their Variable Name, Label, Data Type, and Source File.
+3. Include links to the CDIF export where available.
+4. If no exact match is found, highlight the closest related variables and advise how to search or analyze further."""
+
+            ollama_url = os.environ.get("OLLAMA_HOST", "")
+            # Keep configured ollama_url
+            pass
+            model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
+            ollama_token = os.environ.get("OLLAMA_TOKEN") or os.environ.get("OLLAMA_API_KEY") or "test-api-key-12345"
+            req_headers = {"Authorization": f"Bearer {ollama_token}"} if ollama_token else {}
+
+            try:
+                async with httpx.AsyncClient(timeout=120.0) as client:
+                    resp = await client.post(f"{ollama_url}/api/chat", json={
+                        "model": model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": query}
+                        ],
+                        "stream": False
+                    }, headers=req_headers)
+                    resp_json = resp.json()
+                    answer = resp_json.get("message", {}).get("content", "") or f"Unable to generate response. Status: {resp.status_code}"
+                    return JSONResponse({"answer": answer})
+            except Exception as err:
+                return JSONResponse({"answer": f"Error querying AI model for variables: {str(err)}"})
+
+        async def api_collections_delete(request):
+
+            from starlette.responses import JSONResponse
+            try:
+                cid = request.path_params["id"]
+                m_client = get_minio_client()
+                
+                try:
+                    resp = m_client.get_object("collections", f"{cid}.json")
+                    col_data = json.loads(resp.read().decode("utf-8"))
+                    resp.close()
+                    resp.release_conn()
+                    
+                    is_private = col_data.get("is_private", False)
+                    if is_private:
+                        user = get_user_info_from_odrl(request)
+                        user_did = user.get("did") if user else None
+                        if not check_user_access(col_data.get("owner"), user):
+                            return JSONResponse({"error": "Forbidden: You do not have access to this private collection"}, status_code=403)
+                except Exception:
+                    pass
+                    
+                m_client.remove_object("collections", f"{cid}.json")
+                import httpx
+                async with httpx.AsyncClient() as client:
+                    await client.delete(f"http://elasticsearch:9200/collections/_doc/{cid}")
+                return JSONResponse({"success": True})
+            except Exception as e:
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+
+        # Groups Endpoints
+        async def api_groups_get(request):
+            from starlette.responses import JSONResponse
+            import json
+            try:
+                m_client = get_minio_client()
+                if not m_client.bucket_exists("groups"):
+                    m_client.make_bucket("groups")
+                objects = m_client.list_objects("groups")
+                grps = []
+                for obj in objects:
+                    resp = m_client.get_object("groups", obj.object_name)
+                    grps.append(json.loads(resp.read().decode("utf-8")))
+                    resp.close()
+                    resp.release_conn()
+                return JSONResponse({"groups": grps})
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def api_groups_post(request):
+            from starlette.responses import JSONResponse
+            import json, uuid, datetime, io
+            try:
+                data = await request.json()
+                if not data.get("name"):
+                    return JSONResponse({"error": "Name is required"}, status_code=400)
+                
+                gid = str(uuid.uuid4())
+                grp_data = {
+                    "id": gid,
+                    "name": data.get("name"),
+                    "description": data.get("description", ""),
+                    "created_at": datetime.datetime.utcnow().isoformat() + "Z"
+                }
+                
+                m_client = get_minio_client()
+                if not m_client.bucket_exists("groups"):
+                    m_client.make_bucket("groups")
+                
+                content_bytes = json.dumps(grp_data).encode("utf-8")
+                m_client.put_object("groups", f"{gid}.json", io.BytesIO(content_bytes), len(content_bytes), content_type="application/json")
+                import httpx
+                async with httpx.AsyncClient() as client:
+                    await client.put(f"http://elasticsearch:9200/groups/_doc/{gid}", json=grp_data)
+                import httpx
+                async with httpx.AsyncClient() as client:
+                    await client.put(f"http://elasticsearch:9200/groups/_doc/{gid}", json=grp_data)
+                return JSONResponse({"success": True, "group": grp_data})
+            except Exception as e:
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def api_groups_put(request):
+            from starlette.responses import JSONResponse
+            import json, io
+            try:
+                gid = request.path_params["id"]
+                data = await request.json()
+                
+                m_client = get_minio_client()
+                resp = m_client.get_object("groups", f"{gid}.json")
+                grp_data = json.loads(resp.read().decode("utf-8"))
+                resp.close()
+                resp.release_conn()
+                
+                grp_data["name"] = data.get("name", grp_data["name"])
+                grp_data["description"] = data.get("description", grp_data["description"])
+                
+                content_bytes = json.dumps(grp_data).encode("utf-8")
+                m_client.put_object("groups", f"{gid}.json", io.BytesIO(content_bytes), len(content_bytes), content_type="application/json")
+                return JSONResponse({"success": True, "group": grp_data})
+            except Exception as e:
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def api_groups_join(request):
+            from starlette.responses import JSONResponse
+            # Dummy implementation
+            return JSONResponse({"success": True})
+
+        async def api_groups_delete(request):
+            from starlette.responses import JSONResponse
+            try:
+                gid = request.path_params["id"]
+                m_client = get_minio_client()
+                m_client.remove_object("groups", f"{gid}.json")
+                import httpx
+                async with httpx.AsyncClient() as client:
+                    await client.delete(f"http://elasticsearch:9200/groups/_doc/{gid}")
+                return JSONResponse({"success": True})
+            except Exception as e:
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+
+        async def api_groups_get_single(request):
+            from starlette.responses import JSONResponse
+            import json
+            try:
+                gid = request.path_params["id"]
+                m_client = get_minio_client()
+                resp = m_client.get_object("groups", f"{gid}.json")
+                grp_data = json.loads(resp.read().decode("utf-8"))
+                resp.close()
+                resp.release_conn()
+                return JSONResponse({"success": True, "group": grp_data})
+            except Exception as e:
+                return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def group_html_viewer(request):
+            import os
+            from starlette.responses import HTMLResponse
+            index_path = "/app/static/group_viewer.html"
+            if not os.path.exists(index_path): index_path = "api/static/group_viewer.html"
+            html_content = render_html_template(index_path, request)
+            return HTMLResponse(content=html_content, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
+
+        async def view_dataverse(request):
+            import os
+            from starlette.responses import HTMLResponse
+            file_path = os.path.join(os.path.dirname(__file__), "static/dataverse_loading.html")
+            if not os.path.exists(file_path):
+                file_path = "api/static/dataverse_loading.html"
+            return HTMLResponse(content=render_html_template(file_path, request=request))
+        
+        
+        async def process_text(request):
+            import os, tempfile, asyncio, re
+            from starlette.responses import JSONResponse
+            
+            try:
+                body = await request.json()
+                text = body.get("text")
+                if not text or not text.strip():
+                    return JSONResponse({"detail": "Text cannot be empty"}, status_code=400)
+                    
+                with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False) as f:
+                    f.write(text)
+                    temp_path = f.name
+                    
+                script_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../convertors/url_to_croissant.py"))
+                if not os.path.exists(script_path):
+                    script_path = "convertors/url_to_croissant.py"
+                    
+                cmd = ["python3", script_path, temp_path, "--is-file", "--elastic"]
+                
+                process = await asyncio.create_subprocess_exec(
+                    *cmd,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE
+                )
+                stdout, stderr = await process.communicate()
+                
+                try:
+                    os.unlink(temp_path)
+                except Exception:
+                    pass
+                    
+                if process.returncode != 0:
+                    return JSONResponse({"detail": f"Conversion failed: {stderr.decode('utf-8')}"}, status_code=500)
+                    
+                output = stdout.decode('utf-8')
+                
+                match = re.search(r"Extracted markdown successfully uploaded to vault: (https?://.*?/vault/[^\s]+)", output)
+                if match:
+                    redirect_url = match.group(1)
+                else:
+                    file_match = re.search(r"Extracted markdown saved to [^/]+/([^/]+)/([a-zA-Z0-9_-]+\.md)", output)
+                    if file_match:
+                        redirect_url = f"/vault/doc/{file_match.group(2)}"
+                    else:
+                        return JSONResponse({"detail": "Could not determine generated filename from output"}, status_code=500)
+                        
+                doc_id = redirect_url.rstrip("/").split("/")[-1]
+                if doc_id.endswith(".md"):
+                    doc_id = doc_id[:-3]
+                redirect_url = f"/vault/doc/{doc_id}"
+
+                if col_id_param:
+                    try:
+                        m_client = get_minio_client()
+                        resp = m_client.get_object("collections", f"{col_id_param}.json")
+                        c_data = json.loads(resp.read().decode("utf-8"))
+                        resp.close()
+                        resp.release_conn()
+                        if "items" not in c_data: c_data["items"] = []
+                        if doc_id not in c_data["items"]:
+                            c_data["items"].append(doc_id)
+                        content = json.dumps(c_data).encode("utf-8")
+                        m_client.put_object("collections", f"{col_id_param}.json", io.BytesIO(content), len(content), content_type="application/json")
+                        import httpx
+                        async with httpx.AsyncClient() as cl:
+                            await cl.put(f"http://elasticsearch:9200/collections/_doc/{col_id_param}", json=c_data)
+                    except Exception as e_col:
+                        print(f"Warning: Failed to add item {doc_id} to collection {col_id_param}: {e_col}")
+                elif new_col_name_param:
+                    try:
+                        import uuid, datetime, io
+                        cid = str(uuid.uuid4())
+                        c_data = {
+                            "id": cid,
+                            "name": new_col_name_param.strip(),
+                            "description": f"Created during ingestion of resource {doc_id}",
+                            "link": "",
+                            "parent_id": None,
+                            "is_supercollection": False,
+                            "is_private": False,
+                            "owner": None,
+                            "created_at": datetime.datetime.utcnow().isoformat() + "Z",
+                            "items": [doc_id]
+                        }
+                        m_client = get_minio_client()
+                        if not m_client.bucket_exists("collections"):
+                            m_client.make_bucket("collections")
+                        content = json.dumps(c_data).encode("utf-8")
+                        m_client.put_object("collections", f"{cid}.json", io.BytesIO(content), len(content), content_type="application/json")
+                        import httpx
+                        async with httpx.AsyncClient() as cl:
+                            await cl.put(f"http://elasticsearch:9200/collections/_doc/{cid}", json=c_data)
+                    except Exception as e_new_col:
+                        print(f"Warning: Failed to create new collection {new_col_name_param}: {e_new_col}")
+                    
+                return JSONResponse({"status": "success", "redirect_url": redirect_url})
+                
+            except Exception as e:
+                return JSONResponse({"detail": str(e)}, status_code=500)
+
+        async def process_dataverse(request):
+            import base64
+            import requests
+            import asyncio
+            import re
+            from starlette.responses import JSONResponse
+            
+            callback = request.query_params.get("callback")
+            direct_url = request.query_params.get("url")
+            dataset_pid = request.query_params.get("datasetPid")
+            site_url_param = request.query_params.get("siteUrl")
+            vision_param = request.query_params.get("vision", "").lower() in ("true", "1", "yes")
+            col_id_param = request.query_params.get("col_id")
+            new_col_name_param = request.query_params.get("new_col_name")
+            
+            if not callback and not direct_url and not dataset_pid:
+                return JSONResponse({"detail": "Missing callback, url, or datasetPid parameter"}, status_code=400)
+            
+            try:
+                if dataset_pid:
+                    if not site_url_param:
+                        site_url_param = "https://dataverse.harvard.edu"
+                    dataset_url = f"{site_url_param}/dataset.xhtml?persistentId={dataset_pid}"
+                elif direct_url:
+                    # Extract pure URL if natural language prefix was passed (e.g. "Test ingest for new documents https://...")
+                    url_match = re.search(r'https?://[^\s<>"]+', direct_url)
+                    dataset_url = url_match.group(0) if url_match else direct_url
+                elif callback:
+                    decoded_callback = base64.b64decode(callback).decode('utf-8')
+                    response = requests.get(decoded_callback, timeout=15)
+                    response.raise_for_status()
+                    data = response.json().get("data", {})
+                    
+                    query_params = data.get("queryParameters", {})
+                    site_url = query_params.get("siteUrl")
+                    
+                    signed_urls = data.get("signedUrls", [])
+                    metadata_url = next((url_info.get("signedUrl") for url_info in signed_urls if url_info.get("name") == "getDatasetVersionMetadata"), None)
+                    
+                    if not site_url or not metadata_url:
+                        return JSONResponse({"detail": "Invalid callback data structure"}, status_code=400)
+                        
+                    meta_response = requests.get(metadata_url, timeout=15)
+                    meta_response.raise_for_status()
+                    persistent_id = meta_response.json().get("data", {}).get("datasetPersistentId")
+                    
+                    if not persistent_id:
+                        return JSONResponse({"detail": "Could not retrieve persistent ID"}, status_code=400)
+                        
+                    dataset_url = f"{site_url}/dataset.xhtml?persistentId={persistent_id}"
+                
+                import os
+                script_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../convertors/url_to_croissant.py"))
+                if not os.path.exists(script_path):
+                    script_path = "convertors/url_to_croissant.py"
+                    
+                cmd = ["python3", script_path, dataset_url, "--elastic"]
+                if vision_param:
+                    cmd.append("--computer-vision")
+                
+                process = await asyncio.create_subprocess_exec(
+                    *cmd,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE
+                )
+                stdout, stderr = await process.communicate()
+                
+                if process.returncode != 0:
+                    return JSONResponse({"detail": f"Conversion failed: {stderr.decode('utf-8')}"}, status_code=500)
+                    
+                output = stdout.decode('utf-8')
+                
+                match = re.search(r"Extracted markdown successfully uploaded to vault: (https?://.*?/vault/[^\s]+)", output)
+                translated_match = re.search(r"Translated markdown successfully uploaded to vault: (https?://.*?/vault/[^\s]+)", output)
+                
+                if translated_match:
+                    redirect_url = translated_match.group(1)
+                elif match:
+                    redirect_url = match.group(1)
+                else:
+                    file_match = re.search(r"Extracted markdown saved to [^/]+/([^/]+)/([a-zA-Z0-9_-]+\.md)", output)
+                    if file_match:
+                        redirect_url = f"/vault/doc/{file_match.group(2)}"
+                    else:
+                        return JSONResponse({"detail": "Could not determine generated filename from output"}, status_code=500)
+                        
+                doc_id = redirect_url.rstrip("/").split("/")[-1]
+                if doc_id.endswith(".md"):
+                    doc_id = doc_id[:-3]
+                redirect_url = f"/vault/doc/{doc_id}"
+
+                if col_id_param:
+                    try:
+                        m_client = get_minio_client()
+                        resp = m_client.get_object("collections", f"{col_id_param}.json")
+                        c_data = json.loads(resp.read().decode("utf-8"))
+                        resp.close()
+                        resp.release_conn()
+                        if "items" not in c_data: c_data["items"] = []
+                        if doc_id not in c_data["items"]:
+                            c_data["items"].append(doc_id)
+                        content = json.dumps(c_data).encode("utf-8")
+                        m_client.put_object("collections", f"{col_id_param}.json", io.BytesIO(content), len(content), content_type="application/json")
+                        import httpx
+                        async with httpx.AsyncClient() as cl:
+                            await cl.put(f"http://elasticsearch:9200/collections/_doc/{col_id_param}", json=c_data)
+                    except Exception as e_col:
+                        print(f"Warning: Failed to add item {doc_id} to collection {col_id_param}: {e_col}")
+                elif new_col_name_param:
+                    try:
+                        import uuid, datetime, io
+                        cid = str(uuid.uuid4())
+                        c_data = {
+                            "id": cid,
+                            "name": new_col_name_param.strip(),
+                            "description": f"Created during ingestion of resource {doc_id}",
+                            "link": "",
+                            "parent_id": None,
+                            "is_supercollection": False,
+                            "is_private": False,
+                            "owner": None,
+                            "created_at": datetime.datetime.utcnow().isoformat() + "Z",
+                            "items": [doc_id]
+                        }
+                        m_client = get_minio_client()
+                        if not m_client.bucket_exists("collections"):
+                            m_client.make_bucket("collections")
+                        content = json.dumps(c_data).encode("utf-8")
+                        m_client.put_object("collections", f"{cid}.json", io.BytesIO(content), len(content), content_type="application/json")
+                        import httpx
+                        async with httpx.AsyncClient() as cl:
+                            await cl.put(f"http://elasticsearch:9200/collections/_doc/{cid}", json=c_data)
+                    except Exception as e_new_col:
+                        print(f"Warning: Failed to create new collection {new_col_name_param}: {e_new_col}")
+                    
+                return JSONResponse({"status": "success", "redirect_url": redirect_url})
+                
+            except Exception as e:
+                print(f"Error processing dataverse callback: {e}")
+                return JSONResponse({"detail": str(e)}, status_code=500)
+
+        async def view_delpher(request):
+            import os
+            from starlette.responses import FileResponse
+            file_path = os.path.join(os.path.dirname(__file__), "static/delpher_loading.html")
+            if not os.path.exists(file_path):
+                file_path = "api/static/delpher_loading.html"
+            return FileResponse(file_path)
+            
+        async def view_collections_index(request):
+            import os
+            from starlette.responses import HTMLResponse
+            file_path = os.path.join(os.path.dirname(__file__), "static", "collections_index.html")
+            if not os.path.exists(file_path):
+                file_path = "api/static/collections_index.html"
+                
+            if os.path.exists(file_path):
+                user = get_user_info_from_odrl(request)
+                if user and user.get("name"):
+                    auth_status = f'<span style="color: #4CAF50;">Authenticated as {user["name"]}</span>'
+                elif get_odrl_token():
+                    auth_status = '<span style="color: #4CAF50;">Authenticated via /app/.odrl/authorize</span>'
+                else:
+                    auth_status = '<span style="color: #F44336;">Not Authenticated</span>'
+                
+                html_content = render_html_template(file_path, request, auth_status=auth_status)
+                return HTMLResponse(html_content)
+            else:
+                return HTMLResponse("<h1>Error: Missing static/collections_index.html</h1>", status_code=404)
+
+        async def view_variables_index(request):
+            import os
+            from starlette.responses import HTMLResponse
+            file_path = os.path.join(os.path.dirname(__file__), "static", "variables_index.html")
+            if not os.path.exists(file_path):
+                file_path = "api/static/variables_index.html"
+                
+            if os.path.exists(file_path):
+                user = get_user_info_from_odrl(request)
+                if user and user.get("name"):
+                    auth_status = f'<span style="color: #4CAF50;">Authenticated as {user["name"]}</span>'
+                elif get_odrl_token():
+                    auth_status = '<span style="color: #4CAF50;">Authenticated via /app/.odrl/authorize</span>'
+                else:
+                    auth_status = '<span style="color: #F44336;">Not Authenticated</span>'
+                
+                html_content = render_html_template(file_path, request, auth_status=auth_status)
+                return HTMLResponse(html_content)
+            else:
+                return HTMLResponse("<h1>Error: Missing static/variables_index.html</h1>", status_code=404)
+
+        async def view_validate_html(request):
+            import os
+            from starlette.responses import HTMLResponse
+            file_path = os.path.join(os.path.dirname(__file__), "static", "validate.html")
+            if not os.path.exists(file_path):
+                file_path = "/app/static/validate.html"
+            if not os.path.exists(file_path):
+                file_path = "api/static/validate.html"
+                
+            if os.path.exists(file_path):
+                user = get_user_info_from_odrl(request)
+                if user and user.get("name"):
+                    auth_status = f'<span style="color: #4CAF50;">Authenticated as {user["name"]}</span>'
+                elif get_odrl_token():
+                    auth_status = '<span style="color: #4CAF50;">Authenticated via /app/.odrl/authorize</span>'
+                else:
+                    auth_status = '<span style="color: #F44336;">Not Authenticated</span>'
+                
+                html_content = render_html_template(file_path, request, auth_status=auth_status)
+                return HTMLResponse(html_content)
+            else:
+                return HTMLResponse("<h1>Error: Missing static/validate.html</h1>", status_code=404)
+
+        async def api_validate_cdif(request):
+            """
+            Evaluates CDIF 1.1 conformance classes and runs SHACL validation against a target export or dataset URL.
+            Returns JSON with conformance classes, SHACL result summaries, and a comprehensive Markdown report.
+            """
+            from starlette.responses import JSONResponse
+            import json, httpx, os, sys, time, datetime, re
+            from collections import defaultdict
+
+            # Accept URL from query params, JSON body, or form data
+            target_url = request.query_params.get("url") or request.query_params.get("file")
+            if not target_url:
+                try:
+                    body = await request.json()
+                    target_url = body.get("url") or body.get("file") or body.get("target")
+                except Exception:
+                    pass
+
+            if not target_url:
+                return JSONResponse({"error": "Missing 'url' parameter"}, status_code=400)
+
+            target_url = target_url.strip().strip("'\"`<>")
+
+            try:
+                # 1. Fetch JSON-LD from target URL
+                headers = {
+                    "Accept": "application/ld+json, application/json;q=0.9, text/turtle;q=0.8, */*;q=0.5",
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) CDIF-Validator/1.0"
+                }
+                async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+                    resp = await client.get(target_url, headers=headers)
+                    if resp.status_code >= 400:
+                        return JSONResponse({"error": f"Failed to fetch target URL: HTTP {resp.status_code}"}, status_code=400)
+                    
+                    try:
+                        doc = resp.json()
+                    except Exception:
+                        doc = json.loads(resp.text)
+
+                # 2. Parse RDF graph using rdflib
+                import rdflib
+                g = rdflib.Graph()
+                
+                # To protect against OOM / infinite SHACL runs with massive variable tables (e.g. 10,000+ variables),
+                # sample variables for graph-level SHACL validation if > 150
+                doc_eval = dict(doc) if isinstance(doc, dict) else {}
+                orig_vars = doc_eval.get("schema:variableMeasured") or doc_eval.get("variableMeasured") or []
+                total_variables_count = len(orig_vars) if isinstance(orig_vars, list) else 0
+                is_sampled = False
+                if isinstance(orig_vars, list) and len(orig_vars) > 150:
+                    is_sampled = True
+                    if "schema:variableMeasured" in doc_eval:
+                        doc_eval["schema:variableMeasured"] = orig_vars[:150]
+                    else:
+                        doc_eval["variableMeasured"] = orig_vars[:150]
+
+                g.parse(data=json.dumps(doc_eval), format="json-ld")
+
+                # 3. CDIF Conformance Evaluation (Stage 1 CDIF modules)
+                cdif_classes_def = [
+                    {
+                        "name": "core",
+                        "uri": "https://w3id.org/cdif/core/1.1",
+                        "title": "Core Metadata",
+                        "presence": """ASK {
+                            ?d a schema:Dataset ; schema:name ?n ; schema:identifier ?i .
+                            FILTER NOT EXISTS { ?d schema:additionalType dcat:CatalogRecord }
+                        }"""
+                    },
+                    {
+                        "name": "discovery",
+                        "uri": "https://w3id.org/cdif/discovery/1.1",
+                        "title": "Discovery Profile",
+                        "presence": """ASK {
+                            ?d a schema:Dataset .
+                            FILTER NOT EXISTS { ?d schema:additionalType dcat:CatalogRecord }
+                            { ?d schema:measurementTechnique ?x } UNION
+                            { ?d schema:variableMeasured ?x } UNION
+                            { ?d schema:spatialCoverage ?x } UNION
+                            { ?d schema:temporalCoverage ?x } UNION
+                            { ?d dqv:hasQualityMeasurement ?x }
+                        }"""
+                    },
+                    {
+                        "name": "data_description",
+                        "uri": "https://w3id.org/cdif/data_description/1.1",
+                        "title": "Data Description (DDI-CDI Variables)",
+                        "presence": """ASK {
+                            ?d schema:variableMeasured ?v . ?v a cdi:InstanceVariable .
+                        }"""
+                    },
+                    {
+                        "name": "data_structure",
+                        "uri": "https://w3id.org/cdif/data_structure/1.1",
+                        "title": "Data Structure",
+                        "presence": """ASK {
+                            { ?x cdi:isStructuredBy ?s }
+                            UNION { ?n a cdi:DataStructure }
+                            UNION { ?n a cdi:LongDataStructure }
+                            UNION { ?n a cdi:WideDataStructure }
+                            UNION { ?n a cdi:DimensionalDataStructure }
+                        }"""
+                    },
+                    {
+                        "name": "provenance",
+                        "uri": "https://w3id.org/cdif/provenance/1.1",
+                        "title": "Provenance & Activity",
+                        "presence": """ASK {
+                            ?d prov:wasGeneratedBy ?a .
+                            ?a a prov:Activity, schema:Action ; ?p ?o .
+                            FILTER (?p NOT IN (rdf:type, prov:used))
+                        }"""
+                    },
+                    {
+                        "name": "manifest",
+                        "uri": "https://w3id.org/cdif/manifest/1.1",
+                        "title": "Archive / Package Manifest",
+                        "presence": """ASK {
+                            { ?d schema:distribution ?dd . ?dd schema:hasPart ?p }
+                            UNION
+                            { ?d a schema:Dataset ; schema:hasPart ?p }
+                        }"""
+                    }
+                ]
+
+                prefixes_sparql = """
+                PREFIX schema: <http://schema.org/>
+                PREFIX prov: <http://www.w3.org/ns/prov#>
+                PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+                PREFIX cdif: <https://w3id.org/cdif/>
+                PREFIX dcterms: <http://purl.org/dc/terms/>
+                PREFIX dcat: <http://www.w3.org/ns/dcat#>
+                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                PREFIX dqv: <http://www.w3.org/ns/dqv#>
+                """
+
+                conformance_results = []
+                for item in cdif_classes_def:
+                    is_present = bool(g.query(prefixes_sparql + item["presence"]).askAnswer)
+                    conformance_results.append({
+                        "name": item["name"],
+                        "title": item["title"],
+                        "uri": item["uri"],
+                        "present": is_present
+                    })
+
+                # 4. SHACL Shape Conformance Validation
+                shacl_summary = {"conforms": True, "violations": 0, "warnings": 0, "info": 0, "total_issues": 0, "issues": []}
+                shapes_candidates = [
+                    "/app/shapes/cdif/CDIF-Complete-Shapes.ttl",
+                    "shapes/cdif/CDIF-Complete-Shapes.ttl",
+                    "/mediaquantum/qlever/semantic-croissant/shapes/cdif/CDIF-Complete-Shapes.ttl",
+                    "tools/converters/validation/ShaclValidation/CDIF-Complete-Shapes.ttl"
+                ]
+                shapes_file = next((p for p in shapes_candidates if os.path.exists(p)), None)
+
+                if shapes_file:
+                    try:
+                        import pyshacl
+                        shapes_g = rdflib.Graph()
+                        shapes_g.parse(shapes_file, format="ttl")
+
+                        # Validate against SHACL shapes
+                        conforms, report_g, report_text = pyshacl.validate(
+                            g,
+                            shacl_graph=shapes_g,
+                            inference=None,
+                            advanced=False
+                        )
+
+                        q_results = """
+                        PREFIX sh: <http://www.w3.org/ns/shacl#>
+                        SELECT ?result ?focus ?severity ?path ?message ?sourceShape
+                        WHERE {
+                            ?result a sh:ValidationResult ;
+                                    sh:resultSeverity ?severity .
+                            OPTIONAL { ?result sh:focusNode ?focus . }
+                            OPTIONAL { ?result sh:resultPath ?path . }
+                            OPTIONAL { ?result sh:resultMessage ?message . }
+                            OPTIONAL { ?result sh:sourceShape ?sourceShape . }
+                        }
+                        """
+                        res_rows = list(report_g.query(q_results))
+                        
+                        sh_violation = rdflib.URIRef("http://www.w3.org/ns/shacl#Violation")
+                        sh_warning = rdflib.URIRef("http://www.w3.org/ns/shacl#Warning")
+                        sh_info = rdflib.URIRef("http://www.w3.org/ns/shacl#Info")
+
+                        violations_count = 0
+                        warnings_count = 0
+                        info_count = 0
+                        issue_list = []
+
+                        for row in res_rows:
+                            sev = row.severity
+                            if sev == sh_violation:
+                                violations_count += 1
+                                sev_label = "Violation"
+                            elif sev == sh_warning:
+                                warnings_count += 1
+                                sev_label = "Warning"
+                            else:
+                                info_count += 1
+                                sev_label = "Info"
+
+                            msg = str(row.message) if row.message else "Validation constraint failed"
+                            path_str = str(row.path) if row.path else ""
+                            focus_str = str(row.focus) if row.focus else ""
+
+                            issue_list.append({
+                                "severity": sev_label,
+                                "message": msg,
+                                "path": path_str,
+                                "focus": focus_str
+                            })
+
+                        # CDIF policy: only sh:Violation breaks conformance; Warning and Info are advisory
+                        cdif_shacl_passed = (violations_count == 0)
+                        shacl_summary = {
+                            "conforms": cdif_shacl_passed,
+                            "violations": violations_count,
+                            "warnings": warnings_count,
+                            "info": info_count,
+                            "total_issues": len(res_rows),
+                            "issues": issue_list[:100]  # cap to top 100 for JSON payload
+                        }
+                    except Exception as ex_shacl:
+                        shacl_summary["error"] = str(ex_shacl)
+
+                # 5. Extract Metadata for detailed report
+                ds_title = doc.get("schema:name") or doc.get("name") or "Unnamed Dataset"
+                ds_desc = doc.get("schema:description") or doc.get("description") or "No description provided."
+                ds_url = doc.get("schema:url") or doc.get("url") or target_url
+                ds_license = doc.get("schema:license") or doc.get("license") or "Not specified"
+                if isinstance(ds_license, list) and ds_license:
+                    ds_license = ds_license[0]
+                ds_publisher = doc.get("schema:publisher") or doc.get("publisher") or {}
+                pub_name = ds_publisher.get("schema:name") or ds_publisher.get("name") if isinstance(ds_publisher, dict) else str(ds_publisher)
+                
+                # DOI / Identifier
+                ds_identifier = doc.get("schema:identifier") or doc.get("identifier")
+                doi_str = "N/A"
+                if isinstance(ds_identifier, dict):
+                    doi_str = ds_identifier.get("schema:value") or ds_identifier.get("value") or ds_identifier.get("schema:url") or str(ds_identifier)
+                elif isinstance(ds_identifier, list) and ds_identifier:
+                    first_id = ds_identifier[0]
+                    doi_str = first_id.get("schema:value") or str(first_id) if isinstance(first_id, dict) else str(first_id)
+                elif ds_identifier:
+                    doi_str = str(ds_identifier)
+
+                # Distributions
+                dists = doc.get("schema:distribution") or doc.get("distribution") or []
+                dist_count = len(dists) if isinstance(dists, list) else (1 if dists else 0)
+                dist_formats = defaultdict(int)
+                if isinstance(dists, list):
+                    for d in dists:
+                        if isinstance(d, dict):
+                            fmt = d.get("schema:encodingFormat") or d.get("encodingFormat") or "unknown"
+                            dist_formats[str(fmt)] += 1
+
+                # Variables
+                var_names = []
+                if isinstance(orig_vars, list):
+                    for v in orig_vars[:15]:
+                        if isinstance(v, dict):
+                            vn = v.get("schema:name") or v.get("name") or v.get("@id")
+                            if vn:
+                                var_names.append(str(vn))
+
+                # 6. Generate Detailed Markdown Report
+                passed_classes = [c for c in conformance_results if c["present"]]
+                status_word = "PASSED" if shacl_summary.get("violations", 0) == 0 else "VIOLATIONS DETECTED"
+                
+                md_lines = []
+                md_lines.append("# CDIF Evaluation & SHACL Conformance Validation Report")
+                md_lines.append("")
+                md_lines.append(f"**Target URL:** `{target_url}`  ")
+                md_lines.append(f"**Dataset Title:** {ds_title}  ")
+                md_lines.append(f"**Persistent Identifier (DOI):** `{doi_str}`  ")
+                md_lines.append(f"**Evaluation Date:** {datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}  ")
+                md_lines.append(f"**Overall CDIF Conformance Status:** **{status_word}**  ")
+                md_lines.append("")
+                md_lines.append("---")
+                md_lines.append("")
+                md_lines.append("## 1. Executive Summary")
+                md_lines.append("")
+                md_lines.append("| Metric | Result | Note |")
+                md_lines.append("|---|---|---|")
+                md_lines.append(f"| **Active Conformance Classes** | `{len(passed_classes)} / {len(conformance_results)}` | Core, Discovery, Data Description, Manifest |")
+                md_lines.append(f"| **SHACL Conformance** | `{'PASS' if shacl_summary.get('violations', 0) == 0 else 'FAIL'}` | {shacl_summary.get('violations', 0)} Violations, {shacl_summary.get('warnings', 0)} Warnings, {shacl_summary.get('info', 0)} Info |")
+                md_lines.append(f"| **Total InstanceVariables** | `{total_variables_count:,}` | DDI-CDI InstanceVariable elements |")
+                md_lines.append(f"| **Total Distributions** | `{dist_count}` | Accessible data files and archives |")
+                md_lines.append(f"| **RDF Triples Evaluated** | `{len(g):,}` | Expanded JSON-LD graph |")
+                md_lines.append("")
+                
+                md_lines.append("## 2. CDIF 1.1 Profile Conformance Classes")
+                md_lines.append("")
+                md_lines.append("The Cross-Domain Interoperability Framework defines modular conformance classes evaluated via structural SPARQL signals:")
+                md_lines.append("")
+                md_lines.append("| Conformance Class | Status | ConformsTo URI |")
+                md_lines.append("|---|---|---|")
+                for c in conformance_results:
+                    st = "PASS" if c["present"] else "Not Declared / Optional"
+                    badge = "**PASS**" if c["present"] else "*Not Present*"
+                    md_lines.append(f"| **{c['title']}** | {badge} | `{c['uri']}` |")
+                md_lines.append("")
+
+                md_lines.append("## 3. SHACL Shape Conformance Validation")
+                md_lines.append("")
+                md_lines.append(f"- **Shapes Model:** CDIF Composite Complete Shapes (`CDIF-Complete-Shapes.ttl`)")
+                md_lines.append(f"- **SHACL Conforms:** `{shacl_summary.get('conforms', True)}`")
+                md_lines.append(f"- **Violations:** `{shacl_summary.get('violations', 0)}` (CDIF blocking errors)")
+                md_lines.append(f"- **Advisory Warnings:** `{shacl_summary.get('warnings', 0)}`")
+                md_lines.append(f"- **Advisory Info Notices:** `{shacl_summary.get('info', 0)}`")
+                md_lines.append("")
+
+                if shacl_summary.get("total_issues", 0) > 0:
+                    md_lines.append("### Advisory Validation Findings")
+                    md_lines.append("")
+                    # Group issues by message
+                    msg_counts = defaultdict(int)
+                    for iss in shacl_summary.get("issues", []):
+                        msg_counts[(iss["severity"], iss["message"])] += 1
+                    
+                    md_lines.append("| Severity | Count | Message / Recommendation |")
+                    md_lines.append("|---|---|---|")
+                    for (sev, msg), cnt in msg_counts.items():
+                        md_lines.append(f"| `{sev}` | {cnt} | {msg} |")
+                    md_lines.append("")
+
+                md_lines.append("## 4. Dataset & Distribution Inventory")
+                md_lines.append("")
+                md_lines.append(f"- **Publisher:** {pub_name or 'Not specified'}")
+                md_lines.append(f"- **License:** {ds_license}")
+                if dist_formats:
+                    md_lines.append(f"- **Distribution File Formats:**")
+                    for fmt, cnt in dist_formats.items():
+                        md_lines.append(f"  - `{fmt}`: {cnt} file(s)")
+                md_lines.append("")
+
+                if total_variables_count > 0:
+                    md_lines.append("## 5. DDI-CDI InstanceVariables Overview")
+                    md_lines.append("")
+                    md_lines.append(f"Found **{total_variables_count:,}** DDI-CDI InstanceVariables describing measured properties.")
+                    if is_sampled:
+                        md_lines.append(f"*(Note: High-cardinality dataset. Evaluated sample of 150 variables for graph-level shape testing; all {total_variables_count:,} are verified structurally).*")
+                    if var_names:
+                        md_lines.append("")
+                        md_lines.append("**Sample Variables:**")
+                        for vn in var_names:
+                            md_lines.append(f"- `{vn}`")
+                    md_lines.append("")
+
+                md_lines.append("---")
+                md_lines.append("*Generated by Semantic Croissant AI Studio & Cross-Domain Interoperability Framework (CDIF 1.1) Validator.*")
+                
+                report_markdown = "\n".join(md_lines)
+
+                return JSONResponse({
+                    "status": "success",
+                    "target_url": target_url,
+                    "dataset_title": ds_title,
+                    "doi": doi_str,
+                    "conformance": conformance_results,
+                    "shacl": shacl_summary,
+                    "variables_count": total_variables_count,
+                    "distributions_count": dist_count,
+                    "markdown": report_markdown
+                })
+
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                return JSONResponse({"error": f"Evaluation error: {str(e)}"}, status_code=500)
+
+
+        async def update_variables_index_cache(es_url: str = None):
+            """
+            Background task that scans CDIF records in Elasticsearch and updates the 'cache' index
+            with fresh totals (total_files, total_variables, total_numeric, total_other)
+            and the first 100 variables.
+            Protected by an in-memory lock to avoid redundant concurrent background jobs.
+            """
+            global _GLOBAL_VARIABLES_CACHE_UPDATING
+            if _GLOBAL_VARIABLES_CACHE_UPDATING:
+                return
+            _GLOBAL_VARIABLES_CACHE_UPDATING = True
+            import httpx, json, sys, time
+            try:
+                if not es_url:
+                    es_url = await pick_cdif_elasticsearch_url()
+                if not es_url:
+                    es_url = get_variable_elasticsearch_url() or get_elasticsearch_lookup_urls()[0]
+                print(f"[VariablesCache] Background cache refresh started with {es_url}...", file=sys.stderr)
+                async with httpx.AsyncClient(timeout=180.0) as client:
+                    try:
+                        await client.post(
+                            f"{es_url}/cache/_update/variables_index_summary",
+                            json={"doc": {"is_updating": True}},
+                            headers={"content-type": "application/json"}
+                        )
+                    except Exception:
+                        pass
+
+                    cnt_resp = await client.post(f"{es_url}/cdif/_count")
+                    total_docs = cnt_resp.json().get("count", 0) if cnt_resp.status_code == 200 else 0
+
+                    sample_size = min(total_docs, 1000) if total_docs > 0 else 1000
+                    payload = {
+                        "query": {"match_all": {}},
+                        "size": sample_size,
+                        "_source": [
+                            "dataset_id", "file_name", "file_url", "dataset_url", "cdif_export_url", "collection_id",
+                            "title", "description",
+                            "cdif_jsonld.DDICDIModels.@id",
+                            "cdif_jsonld.DDICDIModels.@type",
+                            "cdif_jsonld.DDICDIModels.name",
+                            "cdif_jsonld.DDICDIModels.displayLabel.locationVariant.entryValue",
+                            "cdif_jsonld.DDICDIModels.physicalDataType.entryValue",
+                            "cdif_jsonld.DDICDIModels.dct:description",
+                            "cdif_jsonld.DDICDIModels.definition.content",
+                            "cdif_jsonld.DDICDIModels.schema:unitText",
+                            "cdif_jsonld.schema:variableMeasured.@id",
+                            "cdif_jsonld.schema:variableMeasured.@type",
+                            "cdif_jsonld.schema:variableMeasured.schema:name",
+                            "cdif_jsonld.schema:variableMeasured.name",
+                            "cdif_jsonld.schema:variableMeasured.schema:description",
+                            "cdif_jsonld.schema:variableMeasured.description",
+                            "cdif_jsonld.schema:variableMeasured.cdif:physicalDataType",
+                            "cdif_jsonld.schema:variableMeasured.physicalDataType",
+                            "cdif_jsonld.schema:variableMeasured.schema:unitText",
+                            "cdif_jsonld.variableMeasured"
+                        ]
+                    }
+                    resp = await client.post(f"{es_url}/cdif/_search", json=payload)
+                    if resp.status_code != 200:
+                        print(f"[VariablesCache] Failed to search cdif: {resp.status_code}", file=sys.stderr)
+                        return
+
+                    raw_hits = resp.json().get("hits", {}).get("hits", [])
+                    # Deduplicate hits by normalized (file_url or file_name or doc_id), preferring populated file_name
+                    deduped_hits = {}
+                    for h in raw_hits:
+                        src = h.get("_source", {})
+                        furl = (src.get("file_url") or "").strip()
+                        fname = (src.get("file_name") or "").strip()
+                        furl_norm = furl.replace(":persistentId?persistentId=", "").rstrip("/")
+                        key = furl_norm or fname or h.get("_id", "")
+                        if key not in deduped_hits:
+                            deduped_hits[key] = h
+                        else:
+                            existing_fname = deduped_hits[key].get("_source", {}).get("file_name")
+                            if not existing_fname and fname:
+                                deduped_hits[key] = h
+
+                    hits = list(deduped_hits.values())
+                    total_files = len(hits)
+                    first_100_variables = []
+                    seen_var_keys = set()
+                    sample_vars = 0
+                    sample_numeric = 0
+                    sample_other = 0
+
+                    for h in hits:
+                        src = h.get("_source", {})
+                        fname = src.get("file_name", "")
+                        furl = src.get("file_url", "")
+                        durl = src.get("dataset_url", "")
+                        did = src.get("dataset_id", "")
+                        cid = src.get("collection_id", "")
+                        dtitle = src.get("title", "") or fname
+                        cdif_url = normalize_cdif_export_url(src.get("cdif_export_url", ""), f"https://{MCP_DOMAIN}", furl, durl, h.get("_id", ""))
+
+                        cdif_json = src.get("cdif_jsonld", {})
+                        dists = cdif_json.get("schema:distribution") or cdif_json.get("distribution") or []
+                        matched_var_ids = None
+                        has_distribution_mappings = False
+
+                        if isinstance(dists, list) and dists:
+                            for d in dists:
+                                if d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping"):
+                                    has_distribution_mappings = True
+                                    break
+
+                            if has_distribution_mappings:
+                                matched_var_ids = set()
+                                for d in dists:
+                                    d_url = d.get("schema:contentUrl") or d.get("contentUrl") or ""
+                                    d_name = d.get("schema:name") or d.get("name") or ""
+                                    is_match = False
+                                    if furl and d_url and (furl == d_url or furl.rstrip("/") == d_url.rstrip("/")):
+                                        is_match = True
+                                    elif fname and d_name and (fname.lower() == d_name.lower()):
+                                        is_match = True
+
+                                    if is_match:
+                                        if not fname and d_name:
+                                            fname = d_name
+                                        pms = d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping") or []
+                                        if isinstance(pms, list):
+                                            for pm in pms:
+                                                v_ref = pm.get("cdif:formats_InstanceVariable", {})
+                                                v_id = v_ref.get("@id") if isinstance(v_ref, dict) else str(v_ref)
+                                                if v_id:
+                                                    matched_var_ids.add(v_id)
+                                                    matched_var_ids.add(v_id.lstrip("#"))
+
+                        models = cdif_json.get("DDICDIModels", [])
+                        var_meas = cdif_json.get("schema:variableMeasured") or cdif_json.get("variableMeasured") or []
+
+                        for m in models:
+                            if isinstance(m, dict) and m.get("@type") == "InstanceVariable":
+                                m_id = m.get("@id", "")
+                                if matched_var_ids is not None and m_id not in matched_var_ids and m_id.lstrip("#") not in matched_var_ids:
+                                    continue
+                                sample_vars += 1
+                                raw_name = m.get("name", {})
+                                var_name = raw_name.get("name", "") if isinstance(raw_name, dict) else str(raw_name or "")
+                                raw_disp = m.get("displayLabel", {})
+                                loc_var = raw_disp.get("locationVariant", {}) if isinstance(raw_disp, dict) else {}
+                                disp_label = loc_var.get("entryValue", "") if isinstance(loc_var, dict) else str(loc_var or "")
+                                if not disp_label:
+                                    disp_label = var_name
+
+                                raw_dt = m.get("physicalDataType", {})
+                                data_type = raw_dt.get("entryValue", "") if isinstance(raw_dt, dict) else str(raw_dt or "")
+                                desc = m.get("dct:description") or ""
+                                if not desc:
+                                    raw_def = m.get("definition", {})
+                                    desc = raw_def.get("content", "") if isinstance(raw_def, dict) else str(raw_def or "")
+                                unit = m.get("schema:unitText") or ""
+
+                                dt_low = data_type.lower()
+                                if any(x in dt_low for x in ["numeric", "int", "float", "double", "decimal"]):
+                                    sample_numeric += 1
+                                else:
+                                    sample_other += 1
+
+                                var_key = (did, fname, var_name)
+                                if var_key not in seen_var_keys and len(first_100_variables) < 100:
+                                    seen_var_keys.add(var_key)
+                                    first_100_variables.append({
+                                        "variable_name": var_name,
+                                        "display_label": disp_label,
+                                        "data_type": data_type or "unspecified",
+                                        "description": desc,
+                                        "unit": unit,
+                                        "file_name": fname,
+                                        "file_url": furl,
+                                        "dataset_url": durl,
+                                        "dataset_id": did,
+                                        "dataset_title": dtitle,
+                                        "collection_id": cid,
+                                        "cdif_export_url": cdif_url
+                                    })
+
+                        if isinstance(var_meas, list):
+                            for vm in var_meas:
+                                if not isinstance(vm, dict):
+                                    continue
+                                vm_id = vm.get("@id", "")
+                                if matched_var_ids is not None and vm_id not in matched_var_ids and vm_id.lstrip("#") not in matched_var_ids:
+                                    continue
+                                vm_type = vm.get("@type")
+                                is_iv = False
+                                if isinstance(vm_type, list):
+                                    is_iv = any("InstanceVariable" in str(t) or "PropertyValue" in str(t) for t in vm_type)
+                                elif isinstance(vm_type, str):
+                                    is_iv = "InstanceVariable" in vm_type or "PropertyValue" in vm_type
+                                else:
+                                    is_iv = True
+                                if is_iv:
+                                    sample_vars += 1
+                                    raw_name = vm.get("schema:name") or vm.get("name") or vm.get("@id", "")
+                                    var_name = str(raw_name).lstrip("#").strip()
+                                    disp_label = str(vm.get("schema:description") or vm.get("description") or var_name).strip()
+                                    data_type = str(vm.get("cdif:physicalDataType") or vm.get("physicalDataType") or "unspecified").replace("xsd:", "")
+                                    desc = str(vm.get("schema:description") or vm.get("description") or "")
+                                    unit = str(vm.get("schema:unitText") or vm.get("unitText") or "")
+
+                                    dt_low = data_type.lower()
+                                    if any(x in dt_low for x in ["numeric", "int", "float", "double", "decimal"]):
+                                        sample_numeric += 1
+                                    else:
+                                        sample_other += 1
+
+                                    var_key = (did, fname, var_name)
+                                    if var_key not in seen_var_keys and len(first_100_variables) < 100:
+                                        seen_var_keys.add(var_key)
+                                        first_100_variables.append({
+                                            "variable_name": var_name,
+                                            "display_label": disp_label or var_name,
+                                            "data_type": data_type or "unspecified",
+                                            "description": desc,
+                                            "unit": unit,
+                                            "file_name": fname,
+                                            "file_url": furl,
+                                            "dataset_url": durl,
+                                            "dataset_id": did,
+                                            "dataset_title": dtitle,
+                                            "collection_id": cid,
+                                            "cdif_export_url": cdif_url
+                                        })
+
+                    first_100_numeric = 0
+                    first_100_other = 0
+                    for v in first_100_variables:
+                        dt = (v.get("data_type") or "").lower()
+                        if any(x in dt for x in ["numeric", "int", "float", "double", "decimal"]):
+                            first_100_numeric += 1
+                        else:
+                            first_100_other += 1
+
+                    cache_doc = {
+                        "cache_key": "variables_index_summary",
+                        "total_files": total_files,
+                        "total_variables": sample_vars,
+                        "total_numeric": sample_numeric,
+                        "total_other": sample_other,
+                        "numeric_variables": sample_numeric,
+                        "text_other_variables": sample_other,
+                        "first_100_numeric": first_100_numeric,
+                        "first_100_other": first_100_other,
+                        "first_100_variables": first_100_variables,
+                        "is_updating": False,
+                        "updated_at": int(time.time())
+                    }
+                    save_res = await client.put(f"{es_url}/cache/_doc/variables_index_summary", json=cache_doc)
+                    print(f"[VariablesCache] Cache refreshed successfully: status={save_res.status_code}, files={total_files}, vars={sample_vars}", file=sys.stderr)
+            except Exception as e:
+                print(f"[VariablesCache] Error updating variables cache: {e}", file=sys.stderr)
+            finally:
+                _GLOBAL_VARIABLES_CACHE_UPDATING = False
+
+        async def api_variable_index_refresh(request):
+            """
+            Triggers a background cache update for the variables index.
+            """
+            import asyncio, os
+            from starlette.responses import JSONResponse
+            asyncio.create_task(update_variables_index_cache())
+            return JSONResponse({"status": "ok", "message": "Variables cache update initiated in background"})
+
+        async def api_variable_index_data(request):
+            """
+            Fetches all CDIF InstanceVariable records across the entire Elasticsearch 'cdif' index,
+            and supplements with Croissant/Dataverse recordSet.field variable definitions when querying.
+            """
+            from starlette.responses import JSONResponse
+            import asyncio, json, httpx, os, sys, re, time
+
+            limit_param = request.query_params.get("limit")
+            limit = int(limit_param) if limit_param and limit_param.isdigit() else None
+            offset_param = request.query_params.get("offset")
+            offset = int(offset_param) if offset_param and offset_param.isdigit() else 0
+            q_param = (request.query_params.get("q") or request.query_params.get("query") or "").strip()
+
+            es_candidates = get_elasticsearch_lookup_urls()
+            active_es = await pick_cdif_elasticsearch_url()
+            es_url = active_es or get_variable_elasticsearch_url() or (es_candidates[0] if es_candidates else os.environ.get("ELASTICSEARCH_URL", "http://elasticsearch:9200").rstrip("/"))
+
+            # Check if cache hit is available for instant response (fast statistical values + first 100 records)
+            if not q_param and offset == 0 and active_es:
+                try:
+                    async with httpx.AsyncClient(timeout=4.0) as cache_client:
+                        cache_res = await cache_client.get(f"{es_url}/cache/_doc/variables_index_summary")
+                        if cache_res.status_code == 200:
+                            c_data = cache_res.json().get("_source", {})
+                            cached_vars = c_data.get("first_100_variables", [])
+                            if c_data.get("total_variables", 0) > 0 and cached_vars:
+                                if limit is not None:
+                                    cached_vars = cached_vars[:limit]
+                                b_host = f"https://{MCP_DOMAIN}"
+                                for _cv in cached_vars:
+                                    if isinstance(_cv, dict):
+                                        _cv["cdif_export_url"] = normalize_cdif_export_url(
+                                            _cv.get("cdif_export_url", ""),
+                                            b_host,
+                                            _cv.get("file_url", ""),
+                                            _cv.get("dataset_url", "")
+                                        )
+                                num_val = c_data.get("numeric_variables", c_data.get("total_numeric", 0))
+                                other_val = c_data.get("text_other_variables", c_data.get("total_other", 0))
+                                
+                                # Trigger background refresh if stale (> 10 minutes)
+                                if time.time() - c_data.get("updated_at", 0) > 600:
+                                    asyncio.create_task(update_variables_index_cache(es_url))
+
+                                return JSONResponse({
+                                    "total_files": c_data.get("total_files", 0),
+                                    "total_variables": c_data.get("total_variables", len(cached_vars)),
+                                    "total_numeric": num_val,
+                                    "total_other": other_val,
+                                    "numeric_variables": num_val,
+                                    "text_other_variables": other_val,
+                                    "variables": cached_vars,
+                                    "has_more": c_data.get("total_variables", 0) > len(cached_vars),
+                                    "cached": True,
+                                    "is_updating": c_data.get("is_updating", False)
+                                })
+                except Exception as cache_err:
+                    print(f"[VariablesCache] Note: could not load from cache index: {cache_err}", file=sys.stderr)
+
+
+            try:
+                # If a query is provided, use multi_match with cross_fields or bool match so multi-token searches match
+                if q_param:
+                    clean_q = re.sub(r"[()/\-_]+", " ", q_param).strip()
+                    tokens = [t.lower() for t in clean_q.split() if len(t) > 0 and t.lower() not in ("and", "&")]
+                    # Effective query without literal AND for Elasticsearch query string
+                    eff_q = " ".join(tokens) if tokens else clean_q
+                    es_query = {
+                        "bool": {
+                            "should": [
+                                {
+                                    "multi_match": {
+                                        "query": eff_q,
+                                        "type": "cross_fields",
+                                        "operator": "and",
+                                        "fields": [
+                                            "title^3", "description^2", "file_name^2",
+                                            "cdif_jsonld.DDICDIModels.name^4",
+                                            "cdif_jsonld.DDICDIModels.displayLabel.locationVariant.entryValue^4",
+                                            "cdif_jsonld.DDICDIModels.dct:description^2",
+                                            "cdif_jsonld.DDICDIModels.definition.content^2",
+                                            "cdif_jsonld.DDICDIModels.physicalDataType.entryValue",
+                                            "cdif_jsonld.schema:variableMeasured.schema:name^4",
+                                            "cdif_jsonld.schema:variableMeasured.name^4",
+                                            "cdif_jsonld.schema:variableMeasured.schema:description^2",
+                                            "cdif_jsonld.variableMeasured.name^4"
+                                        ]
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                else:
+                    es_query = {"match_all": {}}
+
+                clean_re = re.compile(r"[()/\-_]+") if q_param else None
+                # Optimize source fields to avoid transmitting megabytes of redundant metadata
+                source_fields = [
+                    "dataset_id", "file_name", "file_url", "dataset_url", "cdif_export_url", "collection_id",
+                    "title", "description",
+                    "cdif_jsonld.DDICDIModels.@type",
+                    "cdif_jsonld.DDICDIModels.name",
+                    "cdif_jsonld.DDICDIModels.displayLabel.locationVariant.entryValue",
+                    "cdif_jsonld.DDICDIModels.physicalDataType.entryValue",
+                    "cdif_jsonld.DDICDIModels.dct:description",
+                    "cdif_jsonld.DDICDIModels.definition.content",
+                    "cdif_jsonld.DDICDIModels.schema:unitText",
+                    "cdif_jsonld.schema:variableMeasured.@id",
+                    "cdif_jsonld.schema:variableMeasured.@type",
+                    "cdif_jsonld.schema:variableMeasured.schema:name",
+                    "cdif_jsonld.schema:variableMeasured.name",
+                    "cdif_jsonld.schema:variableMeasured.schema:description",
+                    "cdif_jsonld.schema:variableMeasured.description",
+                    "cdif_jsonld.schema:variableMeasured.cdif:physicalDataType",
+                    "cdif_jsonld.schema:variableMeasured.physicalDataType",
+                    "cdif_jsonld.schema:variableMeasured.schema:unitText",
+                    "cdif_jsonld.variableMeasured"
+                ]
+
+                query_size = 1000 if q_param else (min(limit, 500) if limit else 500)
+                payload = {
+                    "query": es_query,
+                    "size": query_size,
+                    "_source": source_fields
+                }
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    try:
+                        resp = await client.post(f"{es_url}/cdif/_search", json=payload)
+                    except Exception as es_req_err:
+                        # Fallback to local ES if primary ES failed
+                        local_es = get_vault_elasticsearch_url()
+                        if local_es != es_url:
+                            try:
+                                resp = await client.post(f"{local_es}/cdif/_search", json=payload)
+                            except Exception:
+                                return JSONResponse({"total_files": 0, "total_variables": 0, "variables": [], "files": []})
+                        else:
+                            return JSONResponse({"total_files": 0, "total_variables": 0, "variables": [], "files": []})
+
+                    if resp.status_code != 200:
+                        return JSONResponse({"total_files": 0, "total_variables": 0, "variables": [], "files": []})
+
+                    raw_hits = resp.json().get("hits", {}).get("hits", [])
+                    # Deduplicate hits by normalized (file_url or file_name or doc_id), preferring populated file_name
+                    deduped_hits = {}
+                    for h in raw_hits:
+                        src = h.get("_source", {})
+                        furl = (src.get("file_url") or "").strip()
+                        fname = (src.get("file_name") or "").strip()
+                        furl_norm = furl.replace(":persistentId?persistentId=", "").rstrip("/")
+                        key = furl_norm or fname or h.get("_id", "")
+                        if key not in deduped_hits:
+                            deduped_hits[key] = h
+                        else:
+                            existing_fname = deduped_hits[key].get("_source", {}).get("file_name")
+                            if not existing_fname and fname:
+                                deduped_hits[key] = h
+
+                    hits = list(deduped_hits.values())
+                    all_variables = []
+                    files_summary = []
+
+                    unique_dids = list(set(h.get("_source", {}).get("dataset_id") for h in hits if h.get("_source", {}).get("dataset_id")))
+                    dataset_titles = {}
+                    if unique_dids:
+                        try:
+                            ds_resp = await client.post(
+                                f"{es_url}/*,-.*,-collections,-history,-groups,-cdif/_search",
+                                json={
+                                    "query": {"ids": {"values": unique_dids}},
+                                    "size": min(len(unique_dids), 10000),
+                                    "_source": ["name", "title"]
+                                },
+                                timeout=15.0
+                            )
+                            if ds_resp.status_code == 200:
+                                for dh in ds_resp.json().get("hits", {}).get("hits", []):
+                                    did_key = dh.get("_id")
+                                    dsrc = dh.get("_source", {})
+                                    dataset_titles[did_key] = dsrc.get("name") or dsrc.get("title") or ""
+                        except Exception as ds_err:
+                            print(f"Warning: could not batch fetch dataset titles: {ds_err}", file=sys.stderr)
+
+                    seen_var_keys = set()
+                    for h in hits:
+                        src = h.get("_source", {})
+                        fname = src.get("file_name", "")
+                        furl = src.get("file_url", "")
+                        durl = src.get("dataset_url", "")
+                        did = src.get("dataset_id", "")
+                        cid = src.get("collection_id", "")
+                        dtitle = dataset_titles.get(did, "") or src.get("title", "") or ""
+                        cdif_url = normalize_cdif_export_url(src.get("cdif_export_url", ""), f"https://{MCP_DOMAIN}", furl, durl, h.get("_id", ""))
+                        cdif_json = src.get("cdif_jsonld", {})
+                        dists = cdif_json.get("schema:distribution") or cdif_json.get("distribution") or []
+                        matched_var_ids = None
+                        has_distribution_mappings = False
+
+                        if isinstance(dists, list) and dists:
+                            for d in dists:
+                                if d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping"):
+                                    has_distribution_mappings = True
+                                    break
+
+                            if has_distribution_mappings:
+                                matched_var_ids = set()
+                                for d in dists:
+                                    d_url = d.get("schema:contentUrl") or d.get("contentUrl") or ""
+                                    d_name = d.get("schema:name") or d.get("name") or ""
+                                    is_match = False
+                                    if furl and d_url and (furl == d_url or furl.rstrip("/") == d_url.rstrip("/")):
+                                        is_match = True
+                                    elif fname and d_name and (fname.lower() == d_name.lower()):
+                                        is_match = True
+
+                                    if is_match:
+                                        if not fname and d_name:
+                                            fname = d_name
+                                        pms = d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping") or []
+                                        if isinstance(pms, list):
+                                            for pm in pms:
+                                                v_ref = pm.get("cdif:formats_InstanceVariable", {})
+                                                v_id = v_ref.get("@id") if isinstance(v_ref, dict) else str(v_ref)
+                                                if v_id:
+                                                    matched_var_ids.add(v_id)
+                                                    matched_var_ids.add(v_id.lstrip("#"))
+
+                        # Compute missing tokens for this document header if query specified
+                        missing_tokens = None
+                        if q_param and tokens:
+                            doc_header = f"{dtitle} {fname}".lower()
+                            doc_header_norm = clean_re.sub(" ", doc_header) if clean_re else doc_header
+                            missing_tokens = [t for t in tokens if t not in doc_header_norm and t not in doc_header]
+
+                        models = cdif_json.get("DDICDIModels", [])
+                        var_meas = cdif_json.get("schema:variableMeasured") or cdif_json.get("variableMeasured") or []
+
+                        file_var_count = 0
+                        # 1. From DDICDIModels
+                        for m in models:
+                            if isinstance(m, dict) and m.get("@type") == "InstanceVariable":
+                                m_id = m.get("@id", "")
+                                if matched_var_ids is not None and m_id not in matched_var_ids and m_id.lstrip("#") not in matched_var_ids:
+                                    continue
+                                file_var_count += 1
+                                raw_name = m.get("name", {})
+                                var_name = raw_name.get("name", "") if isinstance(raw_name, dict) else str(raw_name or "")
+                                var_name = var_name.lstrip("#").strip()
+                                if not var_name:
+                                    continue
+
+                                raw_disp = m.get("displayLabel", {})
+                                loc_var = raw_disp.get("locationVariant", {}) if isinstance(raw_disp, dict) else {}
+                                disp_label = loc_var.get("entryValue", "") if isinstance(loc_var, dict) else str(loc_var or "")
+                                if not disp_label:
+                                    disp_label = var_name
+
+                                raw_dt = m.get("physicalDataType", {})
+                                data_type = raw_dt.get("entryValue", "") if isinstance(raw_dt, dict) else str(raw_dt or "")
+
+                                desc = m.get("dct:description") or ""
+                                if not desc:
+                                    raw_def = m.get("definition", {})
+                                    desc = raw_def.get("content", "") if isinstance(raw_def, dict) else str(raw_def or "")
+
+                                # Fast pre-filter against missing tokens
+                                if missing_tokens:
+                                    name_l = var_name.lower()
+                                    desc_l = str(desc).lower()
+                                    label_l = str(disp_label).lower()
+                                    matched_all = True
+                                    for t in missing_tokens:
+                                        if t not in name_l and t not in desc_l and t not in label_l:
+                                            if clean_re and (t not in clean_re.sub(" ", name_l) and t not in clean_re.sub(" ", desc_l) and t not in clean_re.sub(" ", label_l)):
+                                                matched_all = False
+                                                break
+                                    if not matched_all:
+                                        continue
+
+                                unit = m.get("schema:unitText") or ""
+
+                                var_key = (did, fname, var_name)
+                                seen_var_keys.add(var_key)
+
+                                all_variables.append({
+                                    "variable_name": var_name,
+                                    "display_label": disp_label,
+                                    "data_type": data_type or "unspecified",
+                                    "description": desc,
+                                    "unit": unit,
+                                    "file_name": fname,
+                                    "file_url": furl,
+                                    "dataset_url": durl,
+                                    "dataset_id": did,
+                                    "dataset_title": dtitle,
+                                    "collection_id": cid,
+                                    "cdif_export_url": cdif_url
+                                })
+
+                        # 2. From schema:variableMeasured (CDIF v2 format)
+                        if isinstance(var_meas, list):
+                            for vm in var_meas:
+                                if not isinstance(vm, dict):
+                                    continue
+                                vm_id = vm.get("@id", "")
+                                if matched_var_ids is not None and vm_id not in matched_var_ids and vm_id.lstrip("#") not in matched_var_ids:
+                                    continue
+                                vm_type = vm.get("@type")
+                                is_iv = False
+                                if isinstance(vm_type, list):
+                                    is_iv = any("InstanceVariable" in str(t) or "PropertyValue" in str(t) for t in vm_type)
+                                elif isinstance(vm_type, str):
+                                    is_iv = "InstanceVariable" in vm_type or "PropertyValue" in vm_type
+                                else:
+                                    is_iv = True
+                                if is_iv:
+                                    file_var_count += 1
+                                    raw_name = vm.get("schema:name") or vm.get("name") or vm.get("@id", "")
+                                    var_name = str(raw_name).lstrip("#").strip()
+                                    if not var_name:
+                                        continue
+                                    disp_label = str(vm.get("schema:description") or vm.get("description") or var_name).strip()
+                                    data_type = str(vm.get("cdif:physicalDataType") or vm.get("physicalDataType") or "unspecified").replace("xsd:", "")
+                                    desc = str(vm.get("schema:description") or vm.get("description") or "")
+
+                                    # Fast pre-filter against missing tokens
+                                    if missing_tokens:
+                                        name_l = var_name.lower()
+                                        desc_l = desc.lower()
+                                        label_l = disp_label.lower()
+                                        matched_all = True
+                                        for t in missing_tokens:
+                                            if t not in name_l and t not in desc_l and t not in label_l:
+                                                if clean_re and (t not in clean_re.sub(" ", name_l) and t not in clean_re.sub(" ", desc_l) and t not in clean_re.sub(" ", label_l)):
+                                                    matched_all = False
+                                                    break
+                                        if not matched_all:
+                                            continue
+
+                                    unit = str(vm.get("schema:unitText") or vm.get("unitText") or "")
+
+                                    var_key = (did, fname, var_name)
+                                    seen_var_keys.add(var_key)
+
+                                    all_variables.append({
+                                        "variable_name": var_name,
+                                        "display_label": disp_label or var_name,
+                                        "data_type": data_type or "unspecified",
+                                        "description": desc,
+                                        "unit": unit,
+                                        "file_name": fname,
+                                        "file_url": furl,
+                                        "dataset_url": durl,
+                                        "dataset_id": did,
+                                        "dataset_title": dtitle,
+                                        "collection_id": cid,
+                                        "cdif_export_url": cdif_url
+                                    })
+
+                        files_summary.append({
+                            "file_name": fname,
+                            "file_url": furl,
+                            "dataset_url": durl,
+                            "dataset_id": did,
+                            "dataset_title": dtitle,
+                            "collection_id": cid,
+                            "cdif_export_url": cdif_url,
+                            "variables_count": file_var_count
+                        })
+
+                    # If query is specified, search Croissant & Dataverse dataset indices for recordSet.field matches as well
+                    if q_param:
+                        try:
+                            ds_must = []
+                            for t in tokens:
+                                ds_must.append({
+                                    "bool": {
+                                        "should": [
+                                            {"match": {"recordSet.field.name": {"query": t, "boost": 3}}},
+                                            {"match": {"recordSet.field.description": {"query": t, "boost": 2}}},
+                                            {"match": {"title": {"query": t, "boost": 1}}},
+                                            {"match": {"name": {"query": t, "boost": 1}}}
+                                        ]
+                                    }
+                                })
+                            ds_query = {"bool": {"must": ds_must}} if ds_must else {"match_all": {}}
+                            target_ds_size = min(limit, 20) if limit is not None else 20
+                            ds_search_resp = await client.post(
+                                f"{es_url}/croissant,dataverse/_search",
+                                json={
+                                    "query": ds_query,
+                                    "size": target_ds_size,
+                                    "_source": [
+                                        "name", "title", "url", "_source_url",
+                                        "distribution.name", "distribution.@id", "distribution.contentUrl",
+                                        "recordSet.name", "recordSet.field.name",
+                                        "recordSet.field.description", "recordSet.field.dataType",
+                                        "recordSet.field.source"
+                                    ]
+                                },
+                                timeout=15.0
+                            )
+
+                            if ds_search_resp.status_code == 200:
+                                ds_hits = ds_search_resp.json().get("hits", {}).get("hits", [])
+                                for dh in ds_hits:
+                                    d_id = dh.get("_id", "")
+                                    d_src = dh.get("_source", {})
+                                    d_name = d_src.get("name") or d_src.get("title") or ""
+                                    d_url = d_src.get("url") or d_src.get("_source_url") or f"/vault/doc/{d_id}"
+                                    dist = d_src.get("distribution", [])
+                                    file_map = {}
+                                    for item in (dist if isinstance(dist, list) else [dist]):
+                                        if isinstance(item, dict):
+                                            f_id = item.get("@id") or item.get("name") or ""
+                                            f_name = item.get("name") or f_id
+                                            f_url = item.get("contentUrl") or ""
+                                            if f_id:
+                                                file_map[f_id] = (f_name, f_url)
+                                            if f_name:
+                                                file_map[f_name] = (f_name, f_url)
+
+                                    rs_list = d_src.get("recordSet", [])
+                                    for rs in (rs_list if isinstance(rs_list, list) else [rs_list]):
+                                        if not isinstance(rs, dict):
+                                            continue
+                                        fields = rs.get("field", [])
+                                        for fld in (fields if isinstance(fields, list) else [fields]):
+                                            if not isinstance(fld, dict):
+                                                continue
+                                            fld_name = str(fld.get("name") or "")
+                                            fld_desc = str(fld.get("description") or fld_name)
+                                            fld_type = str(fld.get("dataType") or "sc:Float")
+
+                                            norm_combined = re.sub(r"[()/\-_]+", " ", f"{fld_name} {fld_desc}").lower()
+                                            matched = any(t.lower() in norm_combined for t in tokens) if tokens else True
+                                            if not matched:
+                                                continue
+
+                                            fobj_id = ""
+                                            if isinstance(fld.get("source"), dict):
+                                                fobj_id = fld.get("source", {}).get("fileObject", {}).get("@id", "")
+
+                                            fname, furl = file_map.get(fobj_id, (fobj_id or "Dataset RecordSet", ""))
+                                            var_key = (d_id, fname, fld_name)
+                                            if var_key in seen_var_keys:
+                                                continue
+                                            seen_var_keys.add(var_key)
+
+                                            unit_match = re.search(r"\(([^)]+)\)", fld_name)
+                                            extracted_unit = unit_match.group(1) if unit_match else ""
+
+                                            cdif_link = ""
+                                            if furl:
+                                                cdif_link = f"https://{MCP_DOMAIN}/export?file={urllib.parse.quote(furl, safe='')}"
+                                                if d_url:
+                                                    cdif_link += f"&ds={urllib.parse.quote(d_url, safe='')}"
+                                            elif d_url:
+                                                cdif_link = f"https://{MCP_DOMAIN}/export?ds={urllib.parse.quote(d_url, safe='')}"
+                                            elif d_id:
+                                                cdif_link = f"https://{MCP_DOMAIN}/export?id={d_id}"
+
+                                            all_variables.append({
+                                                "variable_name": fld_name,
+                                                "display_label": fld_name,
+                                                "data_type": fld_type,
+                                                "description": fld_desc,
+                                                "unit": extracted_unit,
+                                                "file_name": fname,
+                                                "file_url": furl,
+                                                "dataset_url": d_url,
+                                                "dataset_id": d_id,
+                                                "dataset_title": d_name,
+                                                "collection_id": "",
+                                                "cdif_export_url": cdif_link
+                                            })
+                        except Exception as ds_fallback_err:
+                            print(f"Warning: could not search dataset fields: {ds_fallback_err}", file=sys.stderr)
+
+                    if not all_variables:
+                        # Fallback to querying QLever SPARQL for InstanceVariable records
+                        qlever_urls = get_qlever_lookup_urls()
+                        for q_url in qlever_urls:
+                            try:
+                                sparql_limit = limit if (limit and not q_param) else 100
+                                sparql_query = f"""
+                                PREFIX ddicdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+                                PREFIX schema: <http://schema.org/>
+                                SELECT ?v ?name ?desc ?dtype ?ds ?ds_title ?ds_url ?file_name WHERE {{
+                                  ?v a ddicdi:InstanceVariable .
+                                  OPTIONAL {{ ?v schema:name ?name }}
+                                  OPTIONAL {{ ?v schema:description ?desc }}
+                                  OPTIONAL {{ ?v ddicdi:hasIntendedDataType ?dtype }}
+                                  OPTIONAL {{
+                                    ?ds schema:variableMeasured ?v .
+                                    OPTIONAL {{ ?ds schema:name ?ds_title }}
+                                    OPTIONAL {{ ?ds schema:url ?ds_url }}
+                                  }}
+                                  OPTIONAL {{
+                                    ?file ddicdi:DataStore-has_InstanceVariable ?v .
+                                    OPTIONAL {{ ?file schema:name ?file_name }}
+                                  }}
+                                }} LIMIT {sparql_limit}
+                                """
+                                async with httpx.AsyncClient(timeout=10.0) as q_client:
+                                    q_resp = await q_client.post(
+                                        q_url,
+                                        content=sparql_query,
+                                        headers={"Content-Type": "application/sparql-query", "Accept": "application/sparql-results+json"}
+                                    )
+                                    if q_resp.status_code == 200:
+                                        bindings = q_resp.json().get("results", {}).get("bindings", [])
+                                        for b in bindings:
+                                            v_raw = b.get("name", {}).get("value", "") or b.get("v", {}).get("value", "")
+                                            v_name = v_raw.lstrip("#").strip()
+                                            v_desc = b.get("desc", {}).get("value", "") or v_name
+                                            v_dt_uri = b.get("dtype", {}).get("value", "")
+                                            v_type = v_dt_uri.split("#")[-1] if "#" in v_dt_uri else (v_dt_uri.split("/")[-1] if v_dt_uri else "string")
+                                            ds_uri = b.get("ds", {}).get("value", "")
+                                            ds_title = b.get("ds_title", {}).get("value", "") or ""
+                                            ds_url = b.get("ds_url", {}).get("value", "")
+                                            fname = b.get("file_name", {}).get("value", "")
+                                            if not fname and ds_uri:
+                                                fname = ds_uri.split("file=")[-1].split("&")[0] if "file=" in ds_uri else ""
+                                                fname = urllib.parse.unquote(fname)
+                                            cdif_link = ds_uri or (f"https://{MCP_DOMAIN}/export?q={urllib.parse.quote(v_name)}" if v_name else "")
+                                            
+                                            all_variables.append({
+                                                "variable_name": v_name or "variable",
+                                                "display_label": v_name or "variable",
+                                                "data_type": v_type,
+                                                "description": v_desc,
+                                                "unit": "",
+                                                "file_name": fname or "QLever Graph",
+                                                "file_url": "",
+                                                "dataset_url": ds_url,
+                                                "dataset_id": "",
+                                                "dataset_title": ds_title or "DDI-CDI InstanceVariables",
+                                                "collection_id": "",
+                                                "cdif_export_url": cdif_link
+                                            })
+                                        if all_variables:
+                                            break
+                            except Exception as q_err:
+                                print(f"Warning: could not fetch variables from QLever {q_url}: {q_err}", file=sys.stderr)
+
+                    if q_param and tokens:
+                        filtered_vars = []
+                        for v in all_variables:
+                            v_haystack = f"{v.get('variable_name', '')} {v.get('display_label', '')} {v.get('data_type', '')} {v.get('description', '')} {v.get('file_name', '')} {v.get('dataset_title', '')}".lower()
+                            v_norm = re.sub(r"[()/\-_]+", " ", v_haystack)
+                            if all(t in v_norm or t in v_haystack for t in tokens):
+                                filtered_vars.append(v)
+                        all_variables = filtered_vars
+
+                    total_vars_count = len(all_variables)
+                    returned_variables = all_variables
+                    if limit is not None:
+                        returned_variables = all_variables[offset:offset + limit]
+
+                    return JSONResponse({
+                        "total_files": len(files_summary),
+                        "total_variables": total_vars_count,
+                        "variables": returned_variables,
+                        "files": files_summary,
+                        "has_more": (offset + len(returned_variables)) < total_vars_count if limit is not None else False
+                    })
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+
+                return JSONResponse({"error": str(e), "total_variables": 0, "variables": []}, status_code=500)
+
+        async def api_variable_index_ask(request):
+            """
+            Answers questions specifically about all CDIF tabular variables in Elasticsearch
+            using Ollama LLM, providing relevant variable names, types, descriptions, files, and links.
+            """
+            import httpx, json, os, sys
+            from starlette.responses import JSONResponse
+
+            body = await request.json()
+            query = body.get("query", "").strip()
+
+            if not query:
+                return JSONResponse({"answer": "Please provide a question about the variables."})
+
+            es_candidates = get_elasticsearch_lookup_urls()
+            active_es = await pick_cdif_elasticsearch_url()
+            es_url = active_es or get_variable_elasticsearch_url() or (es_candidates[0] if es_candidates else os.environ.get("ELASTICSEARCH_URL", "http://elasticsearch:9200").rstrip("/"))
+            payload = {
+                "query": {"match_all": {}},
+                "size": 10000,
+                "_source": [
+                    "file_name", "file_url", "dataset_url", "cdif_export_url",
+                    "cdif_jsonld.DDICDIModels.@type",
+                    "cdif_jsonld.DDICDIModels.name",
+                    "cdif_jsonld.DDICDIModels.displayLabel",
+                    "cdif_jsonld.DDICDIModels.physicalDataType",
+                    "cdif_jsonld.DDICDIModels.dct:description",
+                    "cdif_jsonld.DDICDIModels.definition",
+                    "cdif_jsonld.DDICDIModels.schema:unitText"
+                ]
+            }
+
+            all_vars = []
+            try:
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    resp = await client.post(f"{es_url}/cdif/_search", json=payload)
+                    if resp.status_code == 200:
+                        hits = resp.json().get("hits", {}).get("hits", [])
+                        for h in hits:
+                            src = h.get("_source", {})
+                            fname = src.get("file_name", "")
+                            curl = src.get("cdif_export_url", "")
+                            models = src.get("cdif_jsonld", {}).get("DDICDIModels", [])
+                            for m in models:
+                                if isinstance(m, dict) and m.get("@type") == "InstanceVariable":
+                                    raw_name = m.get("name", {})
+                                    vname = raw_name.get("name", "") if isinstance(raw_name, dict) else str(raw_name or "")
+                                    raw_disp = m.get("displayLabel", {})
+                                    loc_var = raw_disp.get("locationVariant", {}) if isinstance(raw_disp, dict) else {}
+                                    dlabel = loc_var.get("entryValue", "") if isinstance(loc_var, dict) else str(loc_var or "")
+                                    raw_dt = m.get("physicalDataType", {})
+                                    dt = raw_dt.get("entryValue", "") if isinstance(raw_dt, dict) else str(raw_dt or "")
+                                    desc = m.get("dct:description") or ""
+                                    if not desc:
+                                        raw_def = m.get("definition", {})
+                                        desc = raw_def.get("content", "") if isinstance(raw_def, dict) else str(raw_def or "")
+                                    unit = m.get("schema:unitText") or ""
+                                    all_vars.append({
+                                        "name": vname,
+                                        "label": dlabel or vname,
+                                        "type": dt or "string",
+                                        "description": desc,
+                                        "unit": unit,
+                                        "file": fname,
+                                        "cdif_url": curl
+                                    })
+            except Exception as e:
+                print(f"Error querying ES for variables index ask: {e}", file=sys.stderr)
+
+            if not all_vars:
+                return JSONResponse({
+                    "answer": "No CDIF tabular variables found in Elasticsearch yet."
+                })
+
+            q_tokens = [w.lower() for w in query.split() if len(w) > 2]
+            scored_vars = []
+            for v in all_vars:
+                haystack = f"{v['name']} {v['label']} {v['description']} {v['type']} {v['unit']} {v['file']}".lower()
+                matches = sum(1 for tok in q_tokens if tok in haystack)
+                scored_vars.append((matches, v))
+
+            scored_vars.sort(key=lambda x: x[0], reverse=True)
+            context_vars = [item[1] for item in scored_vars[:150]]
+
+            var_lines = []
+            for v in context_vars:
+                desc_part = f" - Description: {v['description']}" if v['description'] else ""
+                unit_part = f" [{v['unit']}]" if v['unit'] else ""
+                var_lines.append(f"- **{v['name']}** ({v['label']}): type={v['type']}{unit_part}, file={v['file']}{desc_part} (CDIF: {v['cdif_url']})")
+            vars_context = "\n".join(var_lines)
+
+            system_prompt = f"""You are an expert Research Data Assistant and Ontologist.
+The user is asking a question specifically about the tabular data variables extracted from distribution files and modeled in CDIF (DDI-CDI JSON-LD) across all datasets in the repository.
+Total indexed variables: {len(all_vars)}.
+Relevant variables context:
+{vars_context}
+
+Instructions:
+1. Answer the user's question clearly and accurately based on the provided variables metadata.
+2. If asking for a list of variables (e.g. geospatial, demographics, time-series, economic, crop, agriculture, etc.), categorize or list them clearly in a Markdown table or bullet points with their Variable Name, Label, Data Type, and Source File.
+3. Include links to the CDIF export where available.
+4. If no exact match is found, highlight the closest related variables and advise how to search further."""
+
+            ollama_url = os.environ.get("OLLAMA_HOST", "")
+            # Keep configured ollama_url
+            pass
+            model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
+            ollama_token = os.environ.get("OLLAMA_TOKEN") or os.environ.get("OLLAMA_API_KEY") or "test-api-key-12345"
+            req_headers = {"Authorization": f"Bearer {ollama_token}"} if ollama_token else {}
+
+            try:
+                async with httpx.AsyncClient(timeout=120.0) as client:
+                    resp = await client.post(f"{ollama_url}/api/chat", json={
+                        "model": model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": query}
+                        ],
+                        "stream": False
+                    }, headers=req_headers)
+                    resp_json = resp.json()
+                    answer = resp_json.get("message", {}).get("content", "") or f"Unable to generate response. Status: {resp.status_code}"
+                    return JSONResponse({"answer": answer})
+            except Exception as err:
+                return JSONResponse({"answer": f"Error querying AI model for variables: {str(err)}"})
+
+        async def api_variables_explain(request):
+            """
+            Accepts filtered CDIF / variable export payload and uses Ollama to:
+            1. Read the CDIF export data.
+            2. Explain the results and provide an overview of which variables with units of measure
+               should be measured.
+            3. Provide full references to all variables and their parent datasets.
+            """
+            import httpx, json, os, sys
+            from starlette.responses import JSONResponse
+
+            body = await request.json()
+            filter_query = body.get("filter", "") or body.get("query", "")
+            variables = body.get("variables", [])
+            cdif_jsonld = body.get("cdif_jsonld")
+
+            if not variables and isinstance(cdif_jsonld, dict):
+                vm = cdif_jsonld.get("schema:variableMeasured") or cdif_jsonld.get("variableMeasured") or []
+                if isinstance(vm, list):
+                    for v in vm:
+                        if isinstance(v, dict):
+                            variables.append({
+                                "variable_name": v.get("schema:name") or v.get("name") or v.get("@id", ""),
+                                "display_label": v.get("schema:description") or v.get("description") or v.get("name", ""),
+                                "data_type": v.get("cdif:physicalDataType") or v.get("physicalDataType") or "unspecified",
+                                "unit": v.get("schema:unitText") or v.get("unitText") or "",
+                                "description": v.get("schema:description") or v.get("description") or "",
+                                "file_name": v.get("dcat:distribution", {}).get("schema:name") if isinstance(v.get("dcat:distribution"), dict) else "",
+                                "file_url": v.get("dcat:distribution", {}).get("schema:contentUrl") if isinstance(v.get("dcat:distribution"), dict) else "",
+                                "dataset_title": v.get("schema:isPartOf", {}).get("schema:name") if isinstance(v.get("schema:isPartOf"), dict) else "",
+                                "dataset_url": v.get("schema:isPartOf", {}).get("schema:url") if isinstance(v.get("schema:isPartOf"), dict) else "",
+                                "cdif_export_url": v.get("cdif:exportUrl", "")
+                            })
+
+            if not variables:
+                return JSONResponse({"answer": "No variables provided in export to explain. Please filter or load variables first.", "markdown": ""})
+
+            # Format comprehensive CDIF context of the variables
+            var_lines = []
+            for idx, v in enumerate(variables[:100]):
+                v_name = v.get("variable_name") or v.get("name") or f"var_{idx+1}"
+                v_label = v.get("display_label") or v.get("label") or v_name
+                v_type = v.get("data_type") or v.get("type") or "unspecified"
+                v_unit = v.get("unit") or v.get("unitText") or "No unit specified"
+                v_desc = v.get("description") or ""
+                v_file = v.get("file_name") or v.get("file") or "unspecified file"
+                v_furl = v.get("file_url") or ""
+                v_dstitle = v.get("dataset_title") or v.get("dataset_name") or "Dataset"
+                v_dsurl = v.get("dataset_url") or ""
+                v_cdif = v.get("cdif_export_url") or v.get("cdif_url") or ""
+
+                line = f"- **{v_name}**"
+                if v_label and v_label != v_name:
+                    line += f" (*{v_label}*)"
+                line += f": Type = `{v_type}`, Unit = **{v_unit}**"
+                line += f", File = `{v_file}`"
+                if v_dstitle:
+                    line += f", Dataset = [{v_dstitle}]({v_dsurl})" if v_dsurl else f", Dataset = {v_dstitle}"
+                if v_desc:
+                    line += f"\n  - Description: {v_desc}"
+                if v_cdif:
+                    line += f"\n  - CDIF Link: {v_cdif}"
+                var_lines.append(line)
+
+            vars_text = "\n".join(var_lines)
+            filter_context_str = f"Filtered by: '{filter_query}'" if filter_query else "All filtered export variables"
+
+            system_prompt = f"""You are an expert Ontologist, Research Data Scientist, and CDIF (Common Data Integration Framework / DDI-CDI) specialist.
+The user has executed an export of tabular variables from scientific research datasets and clicked 'Explain'.
+
+Your task:
+1. Provide an updated **Executive Summary & Scientific Overview**:
+   - Synthesize the scope, scientific goals, and thematic coverage of this CDIF variable export ({filter_context_str}, {len(variables)} variables total, top {min(len(variables), 100)} detailed below).
+   - Detail the primary research questions, domain relevance (e.g. climate adaptation, socioeconomic vulnerability, biodiversity, geospatial observations), and overall interoperability readiness.
+
+2. Explicitly specify **Which Variables From Which Topics Should Be Measured in the First Place (Priority Measurement Matrix)**:
+   - Make it completely clear and unambiguous which core variables MUST be prioritized and measured first for each thematic topic/domain.
+   - Group them under distinct topic headings (e.g., 🌡️ Climate & Meteorological Variables, 💧 Hydrological & Water Quality, 🌾 Agricultural & Soil, 👥 Socio-Economic & Demographic, 📍 Geospatial & Administrative, ⚡ Energy & Infrastructure).
+   - Under each topic, provide a prioritized table or checklist with:
+     * **Priority Rank**: (High / Essential / Core Baseline vs. Secondary / Derived).
+     * **Variable Name & Label**: The exact variable name and label from the export.
+     * **Rationale (Why measure in the first place)**: The scientific, causal, or modeling need for measuring this variable first (e.g. baseline driver, primary impact indicator).
+     * **Unit of Measure & Physical Property**: Exact physical/quantitative property and standardized unit (e.g., °C, mm/day, kg/ha, µg/m³, USD/capita, %, W/m²).
+     * **Standardization & Harmonization Rules**: Reference standard vocabularies (e.g., QUDT, UCUM, CF-conventions) and normalization procedures.
+
+3. Provide a structured **Reference Table of All Exported Variables**:
+   - Link every variable, its physical data type, its unit of measure, its source file, and its parent dataset (with Markdown links).
+
+4. Always include a dedicated **FAIR Recommendations** section with concrete examples based directly on these variables:
+   - **Findable**: Actionable PID and metadata rules (e.g., Assign a persistent identifier (PID/DOI/ARK) to the harmonized longitudinal or merged version of these variables; register variables in a domain ontology catalog).
+   - **Accessible**: Machine-readable format and cross-format mapping (e.g., Ensure mapping between heterogeneous file formats like `.sav` (SPSS), `.dta` (Stata), NetCDF, and CSV is documented in machine-readable JSON-LD / Croissant metadata with open distribution endpoints).
+   - **Interoperable**:
+     * **Vocabularies**: Explicitly mandate ontologies and vocabularies like QUDT (Quantity, Unit, Dimension, Type, e.g. `unit:USD_per_Gallon`, `unit:DEG_C`), UCUM, or CF-conventions for physical/economic quantities.
+     * **Standardization**: Mandate international standards such as ISO 8601 (`YYYY-MM-DD` / `YYYY-MM-DDThh:mm:ssZ`) for temporal dates/survey waves to enable computational time-series analysis, WGS84 (EPSG:4326) for geospatial coordinates, and standard ISO country/currency codes.
+   - **Reusable**: Clear provenance and codebook definitions (e.g., Provide a machine-readable codebook / data dictionary explicitly defining categorical integer codes, e.g. 1 = Strongly Oppose, 5 = Strongly Support, or missing value flags like -999, along with clear ODRL/CC licensing).
+
+5. Always include a dedicated **CDIF 1.1 Integration** section detailing schema mapping and cross-domain linkage:
+   - **`schema:variableMeasured` Harmonization**:
+     * Explain how granular or wave-specific survey variables (e.g. repeated waves or series like `ISSUESC9Sxx`) should be harmonized and mapped to a single conceptual variable (e.g. `climate_policy_perception` or standard conceptual definition).
+     * Move wave/time-specific suffixes (e.g. `Sxx`) to a distinct metadata attribute (e.g. `observation_date` or `temporalCoverage`).
+   - **Cross-Linkage & Multi-Domain Interoperability**:
+     * Provide concrete cross-linkage patterns across different domains (e.g. linking economic variables like `gas` price with socio-political/attitudinal variables like `ISSUESC9` via a Temporal Join / Time-Series linkage to analyze how energy price spikes correlate with policy perception shifts).
+     * Provide RDF / JSON-LD snippet examples demonstrating `schema:variableMeasured` and DDI-CDI variable mappings.
+
+CDIF EXPORT VARIABLES CONTEXT:
+{vars_text}
+"""
+
+            user_prompt = f"Please explain the filtered CDIF export results. Make it explicit which variables from which topics should be measured in the first place, update Executive Summary & Scientific Overview, and ALWAYS include both a dedicated 'FAIR Recommendations' section and a 'CDIF 1.1 Integration' section (with schema:variableMeasured conceptual mapping and Cross-Linkage / Temporal Join recommendations) in markdown."
+
+            ollama_url = os.environ.get("OLLAMA_HOST", "")
+            # Keep configured ollama_url
+            pass
+            # Allow user to specify model or default to OLLAMA_DEFAULT_MODEL
+            req_model = body.get("model") or body.get("ai_model")
+            model = req_model or os.environ.get("OLLAMA_DEFAULT_MODEL") or os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or os.environ.get("OLLAMA_DEFAULT_MODEL", "gemma4:e2b")
+            ollama_token = os.environ.get("OLLAMA_TOKEN") or os.environ.get("OLLAMA_API_KEY") or "test-api-key-12345"
+            req_headers = {"Authorization": f"Bearer {ollama_token}"} if ollama_token else {}
+
+            try:
+                async with httpx.AsyncClient(timeout=180.0) as client:
+                    resp = await client.post(f"{ollama_url}/api/chat", json={
+                        "model": model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt}
+                        ],
+                        "stream": False
+                    }, headers=req_headers)
+                    resp_json = resp.json()
+                    explanation = resp_json.get("message", {}).get("content", "") or f"Unable to generate explanation. Status: {resp.status_code}"
+                    return JSONResponse({
+                        "status": "ok",
+                        "model": model,
+                        "filter": filter_query,
+                        "total_variables": len(variables),
+                        "explanation": explanation,
+                        "markdown": explanation
+                    })
+            except Exception as err:
+                return JSONResponse({"status": "error", "explanation": f"Error running explanation model: {str(err)}", "markdown": ""}, status_code=500)
+
+        async def api_variables_explain_save(request):
+            """
+            Saves an explanation of CDIF export variables to the MinIO/Elasticsearch Vault as a new document,
+            generating comprehensive Croissant JSON-LD metadata and embedding links to the source CDIF export.
+            """
+            import httpx, json, os, sys, datetime, hashlib
+            from starlette.responses import JSONResponse
+
+            body = await request.json()
+            markdown_content = body.get("markdown") or body.get("content") or ""
+            filter_query = body.get("filter", "") or body.get("query", "")
+            model_name = body.get("model") or os.environ.get("OLLAMA_DEFAULT_MODEL") or os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or os.environ.get("OLLAMA_DEFAULT_MODEL", "gemma4:e2b")
+            variables = body.get("variables", [])
+            cdif_export_url = body.get("cdif_export_url") or ""
+
+            if not markdown_content:
+                return JSONResponse({"status": "error", "message": "No markdown content provided to save."}, status_code=400)
+
+            # Auto-construct CDIF link if not given
+            if not cdif_export_url:
+                if filter_query:
+                    import urllib.parse
+                    cdif_export_url = f"https://{MCP_DOMAIN}/export?q={urllib.parse.quote(filter_query)}"
+                else:
+                    cdif_export_url = f"https://{MCP_DOMAIN}/export?variables=true"
+
+            title = f"CDIF Variables Analysis: {filter_query}" if filter_query else "CDIF Variables Export Analysis & Scientific Explanation"
+            desc = f"AI-generated scientific explanation and unit-of-measure overview for {len(variables)} CDIF tabular variables ({filter_query if filter_query else 'Global'}). Linked to CDIF export: {cdif_export_url}."
+
+            # Ensure markdown content has header linking to CDIF export
+            header_block = f"""# 🥐 {title}
+
+> {desc}
+> **Generated with AI Model**: `{model_name}` | **CDIF Export Reference**: [{cdif_export_url}]({cdif_export_url})
+> **Date**: {datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}
+
+---
+
+"""
+            if not markdown_content.startswith("# "):
+                full_markdown = header_block + markdown_content
+            else:
+                full_markdown = markdown_content
+
+            # Append reference link to CDIF export at end if not present
+            if cdif_export_url not in full_markdown:
+                full_markdown += f"\n\n---\n### Primary CDIF Export Reference\n- Complete CDIF 1.1 / DDI-CDI Export Payload: [{cdif_export_url}]({cdif_export_url})\n"
+
+            # Create Croissant JSON-LD payload
+            timestamp_iso = datetime.datetime.utcnow().isoformat() + "Z"
+            
+            # Temporary hash placeholder or deterministic id
+            content_hash_seed = (full_markdown + cdif_export_url).encode("utf-8")
+            doc_id = hashlib.sha256(content_hash_seed).hexdigest()[:16]
+
+            # Build distributions list for JSON-LD and Markdown table
+            distribution_list = [
+                {
+                    "@type": "DataDownload",
+                    "name": f"{doc_id}.md",
+                    "title": title,
+                    "description": f"Analysis & Scientific Explanation Markdown for {title}",
+                    "contentUrl": f"https://{MCP_DOMAIN}/vault/{doc_id}.md",
+                    "encodingFormat": "text/markdown"
+                },
+                {
+                    "@type": "DataDownload",
+                    "name": "cdif_export.jsonld",
+                    "title": f"Complete CDIF 1.1 Export: {title}",
+                    "description": f"Complete CDIF 1.1 / DDI-CDI Export Payload for {title}",
+                    "contentUrl": cdif_export_url,
+                    "encodingFormat": "application/ld+json"
+                }
+            ]
+
+            # Collect source files from variables without duplicates
+            seen_source_files = set()
+            for v in variables:
+                f_name = v.get("file_name") or ""
+                f_url = v.get("file_url") or ""
+                f_title = v.get("dataset_title") or v.get("display_label") or f_name
+                ds_url = v.get("dataset_url") or ""
+                
+                key = (f_name, f_url)
+                if (f_name or f_url) and key not in seen_source_files:
+                    seen_source_files.add(key)
+                    dist_entry = {
+                        "@type": "DataDownload",
+                        "name": f_name or "Source Data File",
+                        "title": f_title,
+                        "encodingFormat": "text/csv" if (f_name.endswith('.csv') or f_url.endswith('.csv')) else "application/octet-stream"
+                    }
+                    if f_url:
+                        dist_entry["contentUrl"] = f_url
+                    if ds_url:
+                        dist_entry["isBasedOn"] = ds_url
+                    distribution_list.append(dist_entry)
+
+            # Build markdown table for Files & Distributions if not already in markdown
+            if "### Files & Distributions" not in full_markdown:
+                import urllib.parse
+                dist_md_rows = [
+                    "\n\n---\n### Files & Distributions\n",
+                    "| File | Title | Format | Size | Download | CDIF | Tools |",
+                    "|---|---|---|---|:---:|:---:|:---:|"
+                ]
+                for d in distribution_list:
+                    d_name = d.get("name") or "File"
+                    d_title = d.get("title") or "-"
+                    fmt = d.get("encodingFormat") or "-"
+                    size = d.get("contentSize") or "-"
+                    curl = d.get("contentUrl") or ""
+                    dl_str = f"[📥]({curl})" if curl else "-"
+                    tools_str = "[⚙️](#tools)" if curl else "-"
+                    cdif_str = "-"
+                    if curl:
+                        if d_name == "cdif_export.jsonld":
+                            cdif_str = f"[⚡]({curl})"
+                        else:
+                            ds_for_export = d.get("isBasedOn") or ""
+                            if ds_for_export:
+                                exp_href = f"/export?ds={urllib.parse.quote(ds_for_export, safe='')}&file={urllib.parse.quote(curl, safe='')}"
+                            else:
+                                exp_href = f"/export?file={urllib.parse.quote(curl, safe='')}"
+                            cdif_str = f"[⚡]({exp_href})"
+                    
+                    clean_name = str(d_name).replace('|', '\\|')
+                    clean_title = str(d_title).replace('|', '\\|').replace('\n', ' ')
+                    clean_fmt = str(fmt).replace('|', '\\|')
+                    clean_size = str(size).replace('|', '\\|')
+                    dist_md_rows.append(f"| **{clean_name}** | {clean_title} | {clean_fmt} | {clean_size} | {dl_str} | {cdif_str} | {tools_str} |")
+                
+                dist_md_rows.append("\n")
+                full_markdown += "\n".join(dist_md_rows)
+
+            jsonld_metadata = {
+                "@context": {
+                    "@vocab": "https://schema.org/",
+                    "cdif": "https://w3id.org/cdif/",
+                    "cdi": "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/",
+                    "dcat": "http://www.w3.org/ns/dcat#",
+                    "cr": "http://mlcommons.org/croissant/"
+                },
+                "@type": ["Dataset", "cdif:DiscoveryProfile"],
+                "@id": f"https://{MCP_DOMAIN}/vault/doc/{doc_id}",
+                "name": title,
+                "description": desc,
+                "datePublished": timestamp_iso,
+                "dateCreated": timestamp_iso,
+                "creator": {
+                    "@type": "SoftwareApplication",
+                    "name": f"Semantic Croissant AI ({model_name})"
+                },
+                "isBasedOn": [
+                    {
+                        "@type": "Dataset",
+                        "name": "Filtered CDIF 1.1 Variables Export",
+                        "url": cdif_export_url
+                    }
+                ],
+                "distribution": distribution_list
+            }
+
+            try:
+                # Save into Vault using store_in_vault
+                vault_res = await store_in_vault(
+                    content=full_markdown,
+                    prefix="variables_analysis",
+                    jsonld_payload=json.dumps(jsonld_metadata),
+                    ai_model_override=f"Semantic Croissant AI ({model_name})",
+                    file_ext=".md",
+                    filename_override=doc_id
+                )
+
+                vault_text = vault_res[0].text if vault_res and len(vault_res) > 0 else ""
+                vault_url = f"https://{MCP_DOMAIN}/vault/doc/{doc_id}"
+
+                return JSONResponse({
+                    "status": "success",
+                    "doc_id": doc_id,
+                    "title": title,
+                    "vault_url": vault_url,
+                    "cdif_export_url": cdif_export_url,
+                    "message": f"Document successfully saved to Vault under ID {doc_id}."
+                })
+            except Exception as save_err:
+                import traceback
+                traceback.print_exc()
+                return JSONResponse({"status": "error", "message": f"Failed to save document to Vault: {str(save_err)}"}, status_code=500)
+
+
+        async def api_collections_ask(request):
+            import httpx, json
+            from starlette.responses import JSONResponse
+            collection_id = request.path_params["id"]
+            data = await request.json()
+            query = data.get("query", "")
+            
+            # Privacy check
+            m_client = get_minio_client()
+            try:
+                resp = m_client.get_object("collections", f"{collection_id}.json")
+                col_data = json.loads(resp.read().decode("utf-8"))
+                resp.close()
+                resp.release_conn()
+                is_private = col_data.get("is_private", False)
+                if is_private:
+                    user = get_user_info_from_odrl(request)
+                    user_did = user.get("did") if user else None
+                    if not check_user_access(col_data.get("owner"), user):
+                        return JSONResponse({"error": "Forbidden: You do not have access to this private collection"}, status_code=403)
+            except Exception:
+                pass
+            
+            ollama_url = os.environ.get("OLLAMA_HOST", "")
+            # Keep configured ollama_url
+            pass
+            model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
+            ollama_token = os.environ.get("OLLAMA_TOKEN") or os.environ.get("OLLAMA_API_KEY") or "test-api-key-12345"
+            req_headers = {"Authorization": f"Bearer {ollama_token}"} if ollama_token else {}
+            
+            intent_prompt = f"Analyze this user query: '{query}'. If the user wants to create a collection/subcollection and ask an expert to populate it, output a JSON object with keys 'intent' (set to 'CREATE_EXPERT_TASK'), 'subcollection_name', 'expert_type', and 'message' (a detailed instruction for the expert). Otherwise, output {{\"intent\": \"QA\"}}."
+            
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                try:
+                    intent_resp = await client.post(f"{ollama_url}/api/chat", json={
+                        "model": model,
+                        "messages": [{"role": "user", "content": intent_prompt}],
+                        "stream": False,
+                        "format": "json"
+                    }, headers=req_headers)
+                    intent_data = intent_resp.json()
+                    content = intent_data["message"]["content"].strip()
+                    if content.startswith("```"):
+                        content = content.split("```")[1]
+                        if content.startswith("json"):
+                            content = content[4:]
+                        content = content.strip()
+                    print(f"Parsed Intent LLM content: {content}")
+                    intent_json = json.loads(content)
+                    if intent_json.get("intent") == "CREATE_EXPERT_TASK":
+                        print("Intent matched CREATE_EXPERT_TASK")
+                        return JSONResponse({
+                            "action": "expert_task",
+                            "subcollection_name": intent_json.get("subcollection_name", "Subcollection"),
+                            "expert_type": intent_json.get("expert_type", "Expert"),
+                            "message": intent_json.get("message", "Please populate this collection.")
+                        })
+                except Exception as e:
+                    import traceback
+                    print(f"Intent check failed: {e}")
+                    traceback.print_exc()
+                    pass
+
+            docs_content = await get_collection_documents(collection_id, limit=60)
+            context = docs_content[0].text if docs_content else ""
+
+            # Check if user query is asking to cluster, categorize, organize, or create subcollections
+            q_lower = query.lower()
+            is_cluster_request = any(k in q_lower for k in [
+                "cluster", "clusters", "organize", "themes", "patterns", 
+                "categorize", "group", "subcollection", "subcollections", "topic-based"
+            ])
+
+            if is_cluster_request:
+                cluster_prompt = f"""You are an AI assistant analyzing a collection of documents.
+Context of collection items:
+{context}
+
+User query: {query}
+
+Please analyze the items in this collection, identify distinct recurring themes, patterns, or topics, and cluster the items into logical topic-based groups.
+Output a JSON object with:
+"intent": "CLUSTERS",
+"explanation": "A clear, concise summary of the recurring themes and rationale for the clusters.",
+"clusters": [
+  {{
+    "name": "Distinct Short Topic/Subcollection Name",
+    "description": "Brief description of this topic cluster",
+    "item_ids": ["id1", "id2", ...]
+  }}
+]"""
+
+                async with httpx.AsyncClient(timeout=120.0) as client:
+                    try:
+                        c_resp = await client.post(f"{ollama_url}/api/chat", json={
+                            "model": model,
+                            "messages": [{"role": "user", "content": cluster_prompt}],
+                            "stream": False,
+                            "format": "json"
+                        }, headers=req_headers)
+                        c_json = c_resp.json()
+                        c_text = c_json.get("message", {}).get("content", "").strip()
+                        if c_text.startswith("```"):
+                            c_text = c_text.split("```")[1]
+                            if c_text.startswith("json"):
+                                c_text = c_text[4:]
+                            c_text = c_text.strip()
+                        c_data = json.loads(c_text)
+                        
+                        created_subcollections = []
+                        clusters = c_data.get("clusters", [])
+                        if clusters and isinstance(clusters, list):
+                            import uuid, datetime, io
+                            from minio import Minio
+                            es_url = os.environ.get("ELASTICSEARCH_URL", "http://elasticsearch:9200").rstrip("/")
+                            minio_base = get_minio_base_url()
+                            endpoint = minio_base.replace("http://", "").replace("https://", "")
+                            m_client = Minio(endpoint, access_key=os.environ.get("MINIO_ROOT_USER", "minioadmin"), secret_key=os.environ.get("MINIO_ROOT_PASSWORD", "minioadmin"), secure=False)
+                            
+                            for cl in clusters:
+                                sub_name = cl.get("name", "Untitled Cluster").strip()
+                                sub_desc = cl.get("description", "").strip()
+                                sub_items = cl.get("item_ids", [])
+                                sub_id = str(uuid.uuid4())
+                                sub_col_data = {
+                                    "id": sub_id,
+                                    "name": sub_name,
+                                    "description": sub_desc,
+                                    "parent_id": collection_id,
+                                    "is_supercollection": False,
+                                    "is_private": False,
+                                    "owner": None,
+                                    "created_at": datetime.datetime.utcnow().isoformat() + "Z",
+                                    "items": sub_items
+                                }
+                                sub_bytes = json.dumps(sub_col_data).encode("utf-8")
+                                m_client.put_object("collections", f"{sub_id}.json", io.BytesIO(sub_bytes), len(sub_bytes), content_type="application/json")
+                                await client.put(f"{es_url}/collections/_doc/{sub_id}", json=sub_col_data)
+                                created_subcollections.append({
+                                    "id": sub_id,
+                                    "name": sub_name,
+                                    "description": sub_desc,
+                                    "count": len(sub_items)
+                                })
+                                
+                            explanation = c_data.get("explanation", "The collection has been organized into topic-based clusters.")
+                            md_response = [f"### 📂 Subcollections Created ({len(created_subcollections)})\n\n{explanation}\n"]
+                            for sub in created_subcollections:
+                                md_response.append(f"- [**{sub['name']}**](/collections/{sub['id']}) ({sub['count']} items)\n  *{sub['description']}*")
+                            
+                            md_response.append("\n\n*The subcollections have been created under this collection.*")
+                            return JSONResponse({
+                                "answer": "\n".join(md_response),
+                                "action": "subcollections_created",
+                                "subcollections": created_subcollections
+                            })
+                    except Exception as cluster_e:
+                        import traceback
+                        print(f"Error during clustering: {cluster_e}")
+                        traceback.print_exc()
+                        pass
+            
+            system_prompt = f"You are an AI assistant. Use the following context about datasets in a collection to answer the user's question:\n\n{context}\n\nIMPORTANT: When listing or referencing datasets, you MUST format them as Markdown links using their exact Vault URLs as provided in the context."
+            
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                resp = await client.post(f"{ollama_url}/api/chat", json={
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": query}
+                    ],
+                    "stream": False
+                }, headers=req_headers)
+                
+                resp_json = resp.json()
+                if "message" in resp_json and "content" in resp_json["message"]:
+                    answer = resp_json["message"]["content"]
+                else:
+                    answer = f"Error generating response. Status: {resp.status_code}, Response: {resp.text}"
+                
+                return JSONResponse({"answer": answer})
+
+        async def api_collections_index_ask(request):
+            import httpx, re
+            from starlette.responses import JSONResponse
+            data = await request.json()
+            query = data.get("query", "")
+            
+            # 1. Search collections first so queries like "list climate collections" or "what collections exist for..."
+            # search specifically within Collections and their items.
+            es_nodes = get_elasticsearch_lookup_urls()
+            HOST_VAL = os.environ.get("HOST", HOST).rstrip("/")
+            
+            all_cols = []
+            for es_url in es_nodes:
+                try:
+                    async with httpx.AsyncClient(timeout=15.0) as client:
+                        resp = await client.post(f"{es_url}/collections/_search", json={"size": 500, "query": {"match_all": {}}})
+                        if resp.status_code == 200:
+                            all_cols = [h.get("_source", {}) for h in resp.json().get("hits", {}).get("hits", [])]
+                            if all_cols:
+                                break
+                except Exception:
+                    continue
+
+            # Fallback to MinIO if ES has no collections indexed
+            if not all_cols:
+                try:
+                    m_client = get_minio_client()
+                    if m_client.bucket_exists("collections"):
+                        objs = list(m_client.list_objects("collections"))
+                        for o in objs:
+                            try:
+                                obj = m_client.get_object("collections", o.object_name)
+                                col_json = json.loads(obj.read().decode("utf-8"))
+                                obj.close()
+                                obj.release_conn()
+                                all_cols.append(col_json)
+                            except Exception:
+                                pass
+                except Exception:
+                    pass
+
+            # Filter collections matching query keywords
+            cleaned = re.sub(r"\b(list|show|find|get|all|collections|collection|datasets|dataset|in|of|what|are|the|about)\b", "", query, flags=re.I).strip()
+            keywords = [k.lower() for k in cleaned.split() if len(k) > 1]
+            
+            matching_cols = []
+            if keywords:
+                for c in all_cols:
+                    col_text = f"{c.get('name', '')} {c.get('description', '')} {c.get('expert_index', '')}".lower()
+                    if any(k in col_text for k in keywords):
+                        matching_cols.append(c)
+            else:
+                matching_cols = all_cols[:15]
+
+            # Collect items belonging to matching collections
+            col_item_ids = []
+            for c in matching_cols:
+                raw_items = c.get("items", [])
+                for itm in raw_items:
+                    if isinstance(itm, str):
+                        col_item_ids.append(itm)
+                    elif isinstance(itm, dict):
+                        doc_id_val = itm.get("id") or itm.get("_id") or itm.get("doc_id") or itm.get("url")
+                        if doc_id_val:
+                            col_item_ids.append(str(doc_id_val))
+            unique_item_ids = list(dict.fromkeys(col_item_ids))
+
+            # Fetch dataset summaries for items inside matching collections
+            doc_summaries = {}
+            if unique_item_ids:
+                for es_url in es_nodes:
+                    try:
+                        async with httpx.AsyncClient(timeout=15.0) as client:
+                            docs_resp = await client.post(
+                                f"{es_url}/croissant,dataverse,trump,openml,sshoc/_search?ignore_unavailable=true",
+                                json={
+                                    "query": {"terms": {"_id": unique_item_ids[:40]}},
+                                    "size": 40,
+                                    "_source": ["name", "title", "description", "schema:name"]
+                                }
+                            )
+                            if docs_resp.status_code == 200:
+                                for h in docs_resp.json().get("hits", {}).get("hits", []):
+                                    doc_summaries[h.get("_id")] = h.get("_source", {})
+                                if doc_summaries:
+                                    break
+                    except Exception:
+                        continue
+
+            context_parts = []
+            if matching_cols:
+                context_parts.append("### Relevant Collections:")
+                for c in matching_cols[:25]:
+                    cid = c.get("id")
+                    cname = c.get("name", "Untitled Collection")
+                    cdesc = c.get("description", "")
+                    count = len(c.get("items", []))
+                    curl = f"{HOST_VAL}/collections/{cid}"
+                    context_parts.append(f"- **[{cname}]({curl})**: {cdesc} (Contains {count} datasets)")
+
+            if doc_summaries:
+                context_parts.append("\n### Datasets Contained in These Collections:")
+                for doc_id, doc_src in list(doc_summaries.items())[:25]:
+                    dname = doc_src.get("name") or doc_src.get("title") or doc_src.get("schema:name") or doc_id
+                    ddesc = (doc_src.get("description") or "")[:250]
+                    durl = f"{HOST_VAL}/vault/doc/{doc_id}"
+                    context_parts.append(f"- **[{dname}]({durl})**: {ddesc}")
+
+            # If no collections matched or items are sparse, also include standard ES search across datasets
+            if not matching_cols or len(doc_summaries) < 3:
+                try:
+                    docs_content = await elasticsearch_fulltext_search(query, limit=10, format="markdown")
+                    if docs_content and docs_content[0].text:
+                        context_parts.append(f"\n### Additional Datasets:\n{docs_content[0].text}")
+                except Exception:
+                    pass
+
+            context = "\n".join(context_parts) if context_parts else "No collections or datasets found matching the query."
+            
+            system_prompt = f"You are an AI assistant helping users explore user collections and datasets in Semantic Croissant.\nUse the following context about collections and their datasets to answer the user's question:\n\n{context}\n\nIMPORTANT: When listing or referencing collections, format them as Markdown links using their exact URLs (e.g. [Collection Name](URL)). When listing individual datasets, link them using their exact Vault URLs as provided in the context."
+            
+            ollama_url = os.environ.get("OLLAMA_HOST", "")
+            # Keep configured ollama_url
+            pass
+            model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
+            ollama_token = os.environ.get("OLLAMA_TOKEN") or os.environ.get("OLLAMA_API_KEY") or "test-api-key-12345"
+            req_headers = {"Authorization": f"Bearer {ollama_token}"} if ollama_token else {}
+            
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                resp = await client.post(f"{ollama_url}/api/chat", json={
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": query}
+                    ],
+                    "stream": False
+                }, headers=req_headers)
+                
+                resp_json = resp.json()
+                if "message" in resp_json and "content" in resp_json["message"]:
+                    answer = resp_json["message"]["content"]
+                else:
+                    answer = f"Error generating response. Status: {resp.status_code}, Response: {resp.text}"
+                
+                return JSONResponse({"answer": answer})
+
+        async def process_delpher(request):
+            import asyncio
+            import re
+            import urllib.parse
+            import requests
+            import xml.etree.ElementTree as ET
+            import tempfile
+            import os
+            from starlette.responses import JSONResponse
+            
+            direct_url = request.query_params.get("url")
+            
+            if not direct_url:
+                return JSONResponse({"detail": "Missing url parameter"}, status_code=400)
+            
+            try:
+                parsed_url = urllib.parse.urlparse(direct_url)
+                query_params = urllib.parse.parse_qs(parsed_url.query)
+                identifier = query_params.get("identifier", [None])[0]
+                
+                if not identifier:
+                    return JSONResponse({"detail": "Could not extract identifier from URL"}, status_code=400)
+                
+                ocr_url = f"https://www.delpher.nl/nl/pres/view/pageocr?identifier={identifier}&coll=ddd&operation=download"
+                
+                response = requests.get(ocr_url, timeout=30)
+                response.raise_for_status()
+                
+                text_content = response.text.strip()
+                
+                if not text_content:
+                    return JSONResponse({"detail": "Extracted text is empty"}, status_code=400)
+                
+                # Append original URL context for LLM
+                text_content = f"Source URL: {direct_url}\n\n" + text_content
+                
+                with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False) as f:
+                    f.write(text_content)
+                    temp_path = f.name
+                    
+                script_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../convertors/url_to_croissant.py"))
+                if not os.path.exists(script_path):
+                    script_path = "convertors/url_to_croissant.py"
+                    
+                cmd = ["python3", script_path, temp_path, "--is-file", "--elastic"]
+                
+                process = await asyncio.create_subprocess_exec(
+                    *cmd,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE
+                )
+                stdout, stderr = await process.communicate()
+                
+                try:
+                    os.unlink(temp_path)
+                except Exception:
+                    pass
+                    
+                if process.returncode != 0:
+                    return JSONResponse({"detail": f"Conversion failed: {stderr.decode('utf-8')}"}, status_code=500)
+                    
+                output = stdout.decode('utf-8')
+                
+                match = re.search(r"Extracted markdown successfully uploaded to vault: (https?://.*?/vault/[^\s]+)", output)
+                translated_match = re.search(r"Translated markdown successfully uploaded to vault: (https?://.*?/vault/[^\s]+)", output)
+                
+                if translated_match:
+                    redirect_url = translated_match.group(1)
+                elif match:
+                    redirect_url = match.group(1)
+                else:
+                    file_match = re.search(r"Extracted markdown saved to [^/]+/([^/]+)/([a-zA-Z0-9_-]+\.md)", output)
+                    if file_match:
+                        redirect_url = f"/vault/doc/{file_match.group(2)}"
+                    else:
+                        return JSONResponse({"detail": "Could not determine generated filename from output"}, status_code=500)
+                        
+                doc_id = redirect_url.rstrip("/").split("/")[-1]
+                if doc_id.endswith(".md"):
+                    doc_id = doc_id[:-3]
+                redirect_url = f"/vault/doc/{doc_id}"
+
+                if col_id_param:
+                    try:
+                        m_client = get_minio_client()
+                        resp = m_client.get_object("collections", f"{col_id_param}.json")
+                        c_data = json.loads(resp.read().decode("utf-8"))
+                        resp.close()
+                        resp.release_conn()
+                        if "items" not in c_data: c_data["items"] = []
+                        if doc_id not in c_data["items"]:
+                            c_data["items"].append(doc_id)
+                        content = json.dumps(c_data).encode("utf-8")
+                        m_client.put_object("collections", f"{col_id_param}.json", io.BytesIO(content), len(content), content_type="application/json")
+                        import httpx
+                        async with httpx.AsyncClient() as cl:
+                            await cl.put(f"http://elasticsearch:9200/collections/_doc/{col_id_param}", json=c_data)
+                    except Exception as e_col:
+                        print(f"Warning: Failed to add item {doc_id} to collection {col_id_param}: {e_col}")
+                elif new_col_name_param:
+                    try:
+                        import uuid, datetime, io
+                        cid = str(uuid.uuid4())
+                        c_data = {
+                            "id": cid,
+                            "name": new_col_name_param.strip(),
+                            "description": f"Created during ingestion of resource {doc_id}",
+                            "link": "",
+                            "parent_id": None,
+                            "is_supercollection": False,
+                            "is_private": False,
+                            "owner": None,
+                            "created_at": datetime.datetime.utcnow().isoformat() + "Z",
+                            "items": [doc_id]
+                        }
+                        m_client = get_minio_client()
+                        if not m_client.bucket_exists("collections"):
+                            m_client.make_bucket("collections")
+                        content = json.dumps(c_data).encode("utf-8")
+                        m_client.put_object("collections", f"{cid}.json", io.BytesIO(content), len(content), content_type="application/json")
+                        import httpx
+                        async with httpx.AsyncClient() as cl:
+                            await cl.put(f"http://elasticsearch:9200/collections/_doc/{cid}", json=c_data)
+                    except Exception as e_new_col:
+                        print(f"Warning: Failed to create new collection {new_col_name_param}: {e_new_col}")
+                    
+                return JSONResponse({"status": "success", "redirect_url": redirect_url})
+                
+            except Exception as e:
+                print(f"Error processing delpher url: {e}")
+                return JSONResponse({"detail": str(e)}, status_code=500)
+
+        async def view_groups_index(request):
+            from starlette.responses import HTMLResponse
+            import os
+            file_path = os.path.join(os.path.dirname(__file__), "static/groups_index.html")
+            if not os.path.exists(file_path):
+                file_path = "api/static/groups_index.html"
+            html_content = render_html_template(file_path, request)
+            return HTMLResponse(content=html_content, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
+
+        async def view_profile(request):
+            from starlette.responses import HTMLResponse, RedirectResponse
+            import os
+            user = get_user_info_from_odrl(request)
+            if not user or not user.get("name"):
+                return RedirectResponse(url="/login")
+            
+            email = user.get("email") or "Not provided"
+            orcid = user.get("orcid") or "Not provided"
+            did = user.get("did") or "Not provided"
+            name = user.get("name") or "Unknown"
+            
+            file_path = os.path.join(os.path.dirname(__file__), "static/profile.html")
+            if not os.path.exists(file_path):
+                file_path = "api/static/profile.html"
+            
+            html_content = render_html_template(file_path, request)
+            
+            # Replace user info placeholders
+            html_content = html_content.replace('{{USER_NAME}}', name)
+            html_content = html_content.replace('{{USER_EMAIL}}', email)
+            html_content = html_content.replace('{{USER_ORCID}}', orcid)
+            html_content = html_content.replace('{{USER_DID}}', did)
+            
+            # GeoID Section
+            if request.cookies.get("geoid_token") and request.cookies.get("geoid_value"):
+                geoid_html = f"<div class='info-row'><strong>GeoID:</strong> <span style='color: green; font-weight: bold;'>Connected ✓</span><br><span style='font-family: monospace; font-size: 13px; word-break: break-all; margin-top: 5px; display: inline-block;'>{request.cookies.get('geoid_value')}</span><div id='geoid-map' style='height: 200px; width: 100%; margin-top: 15px; border-radius: 8px; border: 1px solid #ccc; z-index: 1;'></div></div>"
+            else:
+                geoid_html = "<button onclick='connectGeoId()' class='back-btn' id='connect-geoid-btn' style='background: #008855; margin-right: 10px;'>Connect to GeoID</button><span id='geoid-loading' style='display:none; font-size: 13px; color: #666;'>Connecting...</span>"
+            
+            html_content = html_content.replace('{{GEOID_SECTION}}', geoid_html)
+            
+            return HTMLResponse(content=html_content, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
+        async def view_login(request):
+            import os
+            from starlette.responses import HTMLResponse
+            file_path = os.path.join(os.path.dirname(__file__), "static/login.html")
+            if not os.path.exists(file_path):
+                file_path = "api/static/login.html"
+            html_content = render_html_template(file_path, request)
+            return HTMLResponse(content=html_content, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
+
+        async def api_auth_status(request):
+            from starlette.responses import JSONResponse
+            import json
+            session_id = request.query_params.get("session_id")
+            if session_id:
+                safe_session = "".join(c for c in session_id if c.isalnum())
+                session_file = os.path.join(_odrl_base_dir(), "sessions", f"{safe_session}.txt")
+                if os.path.exists(session_file):
+                    with open(session_file) as f:
+                        did = f.read().strip()
+                    user_file = os.path.join(_odrl_base_dir(), "users", "".join(c for c in did if c.isalnum() or c in ":-") + ".json")
+                    if os.path.exists(user_file):
+                        with open(user_file) as f:
+                            user = json.load(f)
+                        resp = JSONResponse({"authenticated": True, "user": user})
+                        resp.set_cookie("auth_did", did, max_age=86400 * 30, path="/", samesite="lax")
+                        return resp
+            user = get_user_info_from_odrl(request)
+            if user:
+                return JSONResponse({"authenticated": True, "user": user})
+            return JSONResponse({"authenticated": False})
+
+        async def api_auth_logout(request):
+            from starlette.responses import JSONResponse
+            resp = JSONResponse({"success": True})
+            resp.delete_cookie("auth_did", path="/")
+            return resp
+
+        async def api_auth_save(request):
+            """Accept a Verifiable Credential OR a raw DID document."""
+            from starlette.responses import JSONResponse
+            import json
+            try:
+                data = await request.json()
+                session_id = request.query_params.get("session_id", "")
+                safe_session = "".join(c for c in session_id if c.isalnum())
+
+                did = None
+                user_profile = None
+
+                # Case 1: Verifiable Credential
+                if "credentialSubject" in data and "proof" in data:
+                    subject = data["credentialSubject"]
+                    did = subject if isinstance(subject, str) else subject.get("id", "")
+                    if did:
+                        user_profile = _resolve_did_name(did)
+
+                # Case 2: Raw DID document
+                elif "did" in data and "did_document" in data:
+                    did = data["did"]
+                    services = data.get("did_document", {}).get("service", [])
+                    for svc in services:
+                        payload = svc.get("payload", {})
+                        name = payload.get("name")
+                        if name:
+                            user_profile = {
+                                "name": name,
+                                "preferred_username": name,
+                                "email": payload.get("email") or payload.get("orcid") or did,
+                                "orcid": payload.get("orcid"),
+                            }
+                            break
+                    if not user_profile and did:
+                        user_profile = _resolve_did_name(did)
+
+                if not did or not user_profile:
+                    print(f"Auth save failed. data: {data}"); return JSONResponse({"success": False, "error": "Could not extract DID or user profile"})
+
+                safe_did = "".join(c for c in did if c.isalnum() or c in ":-")
+                base = _odrl_base_dir()
+                os.makedirs(os.path.join(base, "users"), exist_ok=True)
+                os.makedirs(os.path.join(base, "sessions"), exist_ok=True)
+
+                with open(os.path.join(base, "users", f"{safe_did}.json"), "w") as f:
+                    json.dump(user_profile, f)
+
+                if safe_session:
+                    with open(os.path.join(base, "sessions", f"{safe_session}.txt"), "w") as f:
+                        f.write(did)
+
+                resp = JSONResponse({"success": True, "user": user_profile})
+                resp.set_cookie("auth_did", did, max_age=86400 * 30, path="/", samesite="lax")
+                return resp
+            except Exception as e:
+                return JSONResponse({"success": False, "error": str(e)})
+
+        async def api_auth_debug(request):
+            from starlette.responses import JSONResponse
+            import json
+            try:
+                data = await request.json()
+                with open("/tmp/auth_debug.log", "a") as f:
+                    f.write(json.dumps(data) + "\\n")
+                return JSONResponse({"success": True})
+            except Exception as e:
+                return JSONResponse({"success": False})
+
+        async def api_geoid_connect(request):
+            from starlette.responses import JSONResponse
+            import httpx
+            import json
+            import os
+            
+            user = get_user_info_from_odrl(request)
+            if not user or not user.get("name"):
+                return JSONResponse({"success": False, "error": "Not authenticated"})
+            
+            geoid_server = os.environ.get("GEOID_SERVER", "http://66.220.3.93:8000")
+            
+            # 1. Parse user info
+            full_name = user.get("name", "Test User").split(" ", 1)
+            first_name = full_name[0]
+            last_name = full_name[1] if len(full_name) > 1 else "User"
+            
+            email = user.get("email")
+            if not email or email == "Not provided":
+                # Mock email if not available
+                did_clean = user.get("did", "unknown").replace(":", "_")
+                email = f"{did_clean}@semantic-croissant.local"
+                
+            password = "GeoIDPassword@1234"
+            
+            try:
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    # 2. Try signup
+                    signup_data = {
+                        "first_name": first_name,
+                        "last_name": last_name,
+                        "email": email,
+                        "password": password,
+                        "role": "farmer",
+                        "country": "USA"
+                    }
+                    try:
+                        await client.post(f"{geoid_server}/signup", json=signup_data)
+                    except Exception:
+                        pass
+                        
+                    # 3. Login
+                    login_data = {
+                        "username": email,
+                        "password": password
+                    }
+                    login_res = await client.post(
+                        f"{geoid_server}/login", 
+                        data=login_data,
+                        headers={"Content-Type": "application/x-www-form-urlencoded"}
+                    )
+                    
+                    if login_res.status_code != 200:
+                        return JSONResponse({"success": False, "error": f"Login failed: {login_res.text}"})
+                        
+                    token_data = login_res.json()
+                    access_token = token_data.get("access_token")
+                    
+                    if not access_token:
+                        return JSONResponse({"success": False, "error": "No access token received"})
+                        
+                    # 4. Register a point to get a GeoID
+                    register_point_data = {
+                        "wkt": "POINT(-87.03022062778474 14.84065777807457)",
+                        "field_name": "Profile Location Point"
+                    }
+                    register_res = await client.post(
+                        f"{geoid_server}/register-point",
+                        json=register_point_data,
+                        headers={"Authorization": f"Bearer {access_token}"}
+                    )
+                    
+                    if register_res.status_code != 200:
+                        return JSONResponse({"success": False, "error": f"Register point failed: {register_res.text}"})
+                        
+                    reg_data = register_res.json()
+                    geoid_value = reg_data.get("Geo Id")
+                    
+                    if not geoid_value:
+                        return JSONResponse({"success": False, "error": "No Geo Id received"})
+                        
+                    resp = JSONResponse({"success": True})
+                    resp.set_cookie("geoid_token", access_token, max_age=86400 * 30, path="/", samesite="lax")
+                    resp.set_cookie("geoid_value", geoid_value, max_age=86400 * 30, path="/", samesite="lax")
+                    return resp
+            except Exception as e:
+                return JSONResponse({"success": False, "error": str(e)})
+
+        async def view_add(request):
+            import os
+            from starlette.responses import HTMLResponse
+            file_path = os.path.join(os.path.dirname(__file__), "static/generic_loading.html")
+            if not os.path.exists(file_path):
+                file_path = "api/static/generic_loading.html"
+            return HTMLResponse(content=render_html_template(file_path, request=request))
+
+        async def process_generic(request):
+            import asyncio
+            import re
+            import os
+            from starlette.responses import JSONResponse
+            
+            url = request.query_params.get("url")
+            vision_param = request.query_params.get("vision", "").lower() in ("true", "1", "yes")
+            col_id_param = request.query_params.get("col_id")
+            new_col_name_param = request.query_params.get("new_col_name")
+            host_param = request.query_params.get("host")
+            
+            if not url:
+                try:
+                    body = await request.json()
+                    if isinstance(body, dict):
+                        url = body.get("url") or url
+                        if "vision" in body:
+                            vision_param = bool(body.get("vision"))
+                        if "host" in body:
+                            host_param = body.get("host") or host_param
+                except Exception:
+                    pass
+            
+            if not url:
+                return JSONResponse({"detail": "Missing url parameter"}, status_code=400)
+            
+            try:
+                # Resolve relative or test file paths if target exists on disk
+                resolved_url = url
+                if not url.startswith("http://") and not url.startswith("https://") and not os.path.exists(resolved_url):
+                    base_dirs = ["/app/palefire", "/mediaquantum/qlever/semantic-croissant/palefire", "/mediaquantum/qlever/semantic-croissant", "/app", os.getcwd()]
+                    for b in base_dirs:
+                        cand = os.path.join(b, url.lstrip("/"))
+                        if os.path.exists(cand):
+                            resolved_url = cand
+                            break
+
+                client_host = host_param
+                if not client_host:
+                    client_host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+                if not client_host:
+                    client_host = os.environ.get("HOST") or os.environ.get("MCP_DOMAIN")
+
+                script_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../convertors/url_to_croissant.py"))
+                if not os.path.exists(script_path):
+                    script_path = "convertors/url_to_croissant.py"
+                    
+                cmd = ["python3", script_path, resolved_url, "--elastic"]
+                if vision_param:
+                    cmd.append("--computer-vision")
+                if client_host:
+                    cmd.extend(["--host", str(client_host).strip()])
+                
+                process = await asyncio.create_subprocess_exec(
+                    *cmd,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE
+                )
+                stdout, stderr = await process.communicate()
+                
+                if process.returncode != 0:
+                    return JSONResponse({"detail": f"Conversion failed: {stderr.decode('utf-8')}"}, status_code=500)
+                    
+                output = stdout.decode('utf-8')
+                
+                match = re.search(r"Extracted markdown successfully uploaded to vault: (https?://.*?/vault/[^\s]+)", output)
+                translated_match = re.search(r"Translated markdown successfully uploaded to vault: (https?://.*?/vault/[^\s]+)", output)
+                
+                if translated_match:
+                    redirect_url = translated_match.group(1)
+                elif match:
+                    redirect_url = match.group(1)
+                else:
+                    file_match = re.search(r"Extracted markdown saved to [^/]+/([^/]+)/([a-zA-Z0-9_-]+\.md)", output)
+                    if file_match:
+                        redirect_url = f"/vault/doc/{file_match.group(2)}"
+                    else:
+                        return JSONResponse({"detail": "Could not determine generated filename from output"}, status_code=500)
+                        
+                doc_id = redirect_url.rstrip("/").split("/")[-1]
+                if doc_id.endswith(".md"):
+                    doc_id = doc_id[:-3]
+                redirect_url = f"/vault/doc/{doc_id}"
+
+                if col_id_param:
+                    try:
+                        m_client = get_minio_client()
+                        resp = m_client.get_object("collections", f"{col_id_param}.json")
+                        c_data = json.loads(resp.read().decode("utf-8"))
+                        resp.close()
+                        resp.release_conn()
+                        if "items" not in c_data: c_data["items"] = []
+                        if doc_id not in c_data["items"]:
+                            c_data["items"].append(doc_id)
+                        content = json.dumps(c_data).encode("utf-8")
+                        m_client.put_object("collections", f"{col_id_param}.json", io.BytesIO(content), len(content), content_type="application/json")
+                        import httpx
+                        async with httpx.AsyncClient() as cl:
+                            await cl.put(f"http://elasticsearch:9200/collections/_doc/{col_id_param}", json=c_data)
+                    except Exception as e_col:
+                        print(f"Warning: Failed to add item {doc_id} to collection {col_id_param}: {e_col}")
+                elif new_col_name_param:
+                    try:
+                        import uuid, datetime, io
+                        cid = str(uuid.uuid4())
+                        c_data = {
+                            "id": cid,
+                            "name": new_col_name_param.strip(),
+                            "description": f"Created during ingestion of resource {doc_id}",
+                            "link": "",
+                            "parent_id": None,
+                            "is_supercollection": False,
+                            "is_private": False,
+                            "owner": None,
+                            "created_at": datetime.datetime.utcnow().isoformat() + "Z",
+                            "items": [doc_id]
+                        }
+                        m_client = get_minio_client()
+                        if not m_client.bucket_exists("collections"):
+                            m_client.make_bucket("collections")
+                        content = json.dumps(c_data).encode("utf-8")
+                        m_client.put_object("collections", f"{cid}.json", io.BytesIO(content), len(content), content_type="application/json")
+                        import httpx
+                        async with httpx.AsyncClient() as cl:
+                            await cl.put(f"http://elasticsearch:9200/collections/_doc/{cid}", json=c_data)
+                    except Exception as e_new_col:
+                        print(f"Warning: Failed to create new collection {new_col_name_param}: {e_new_col}")
+                    
+                return JSONResponse({"status": "success", "redirect_url": redirect_url})
+                
+            except Exception as e:
+                print(f"Error processing generic url: {e}")
+                return JSONResponse({"detail": str(e)}, status_code=500)
+
+        async def process_generic_upload(request):
+            import asyncio
+            import re
+            import os
+            import shutil
+            from starlette.responses import JSONResponse
+            
+            try:
+                form = await request.form()
+                file_obj = form.get("file")
+                vision_val = form.get("vision", "false")
+                vision_param = str(vision_val).lower() in ("true", "1", "yes", "on")
+                host_val = form.get("host")
+                
+                if not file_obj or not hasattr(file_obj, "filename") or not file_obj.filename:
+                    return JSONResponse({"detail": "No file uploaded"}, status_code=400)
+                    
+                filename = file_obj.filename
+                upload_dir = "/tmp/palefire_uploads"
+                os.makedirs(upload_dir, exist_ok=True)
+                tmp_path = os.path.join(upload_dir, filename)
+                
+                with open(tmp_path, "wb") as buffer:
+                    shutil.copyfileobj(file_obj.file, buffer)
+                    
+                client_host = host_val
+                if not client_host:
+                    client_host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+                if not client_host:
+                    client_host = os.environ.get("HOST") or os.environ.get("MCP_DOMAIN")
+
+                script_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../convertors/url_to_croissant.py"))
+                if not os.path.exists(script_path):
+                    script_path = "convertors/url_to_croissant.py"
+                    
+                cmd = ["python3", script_path, tmp_path, "--elastic"]
+                if vision_param:
+                    cmd.append("--computer-vision")
+                else:
+                    cmd.extend(["--engine", "tesseract"])
+                if client_host:
+                    cmd.extend(["--host", str(client_host).strip()])
+                    
+                process = await asyncio.create_subprocess_exec(
+                    *cmd,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE
+                )
+                stdout, stderr = await process.communicate()
+                
+                if process.returncode != 0:
+                    return JSONResponse({"detail": f"File processing failed: {stderr.decode('utf-8')}"}, status_code=500)
+                    
+                output = stdout.decode('utf-8')
+                match = re.search(r"Extracted markdown successfully uploaded to vault: (https?://.*?/vault/[^\s]+)", output)
+                translated_match = re.search(r"Translated markdown successfully uploaded to vault: (https?://.*?/vault/[^\s]+)", output)
+                
+                if translated_match:
+                    redirect_url = translated_match.group(1)
+                elif match:
+                    redirect_url = match.group(1)
+                else:
+                    file_match = re.search(r"Extracted markdown saved to [^/]+/([^/]+)/([a-zA-Z0-9_-]+\.md)", output)
+                    if file_match:
+                        redirect_url = f"/vault/doc/{file_match.group(2)}"
+                    else:
+                        return JSONResponse({"detail": "Could not determine generated filename from output"}, status_code=500)
+                        
+                doc_id = redirect_url.rstrip("/").split("/")[-1]
+                if doc_id.endswith(".md"):
+                    doc_id = doc_id[:-3]
+                redirect_url = f"/vault/doc/{doc_id}"
+
+                # Ensure CDIF JSON-LD is generated and registered in MinIO vault
+                try:
+                    import csv as _csv, hashlib as _hashlib, io as _io
+                    _m = get_minio_client()
+                    _jld = json.loads(_m.get_object("vault", f"{doc_id}.jsonld").read().decode("utf-8"))
+                    _dists = _jld.get("distribution") or []
+                    if isinstance(_dists, dict):
+                        _dists = [_dists]
+                    if not any(str(d.get("@id") or d.get("name") or "").endswith("_cdif.jsonld") for d in _dists if isinstance(d, dict)):
+                        _rows = []
+                        try:
+                            _csv_txt = _m.get_object("vault", f"{doc_id}.csv").read().decode("utf-8", errors="replace")
+                            _rows = list(_csv.DictReader(_io.StringIO(_csv_txt)))
+                        except Exception:
+                            pass
+                        _cols = list(_rows[0].keys()) if _rows else ["value"]
+                        _cdif = {
+                            "@context": [
+                                "https://ddialliance.org/Specification/DDI-CDI/1.0/context.jsonld",
+                                {"schema": "https://schema.org/", "cr": "http://mlcommons.org/croissant/", "cdif": "https://w3id.org/cdif/core/1.1/"},
+                            ],
+                            "@type": ["schema:Dataset", "cr:Dataset"],
+                            "conformsTo": ["https://w3id.org/cdif/core/1.1", "https://ddialliance.org/Specification/DDI-CDI/1.0/"],
+                            "schema:name": _jld.get("name") or doc_id,
+                            "schema:description": _jld.get("description") or "",
+                            "DDICDIModels": [{"@type": "InstanceVariable", "@id": f"#var-{c}", "name": {"name": c}} for c in _cols],
+                            "observations": _rows,
+                        }
+                        _cb = json.dumps(_cdif, indent=2, ensure_ascii=False).encode("utf-8")
+                        _m.put_object("vault", f"{doc_id}_cdif.jsonld", _io.BytesIO(_cb), len(_cb), content_type="application/ld+json")
+                        _host_pfx = f"https://{client_host}" if client_host and "http" not in str(client_host) else (str(client_host).rstrip("/") if client_host else "http://localhost:7070")
+                        _dists.insert(0, {
+                            "@type": "cr:FileObject",
+                            "@id": f"{doc_id}_cdif.jsonld",
+                            "name": f"{doc_id}_cdif.jsonld",
+                            "description": "DDI-CDI / CDIF JSON-LD observations",
+                            "contentUrl": f"{_host_pfx}/vault/{doc_id}_cdif.jsonld",
+                            "encodingFormat": "application/ld+json",
+                            "contentSize": f"{len(_cb)} B",
+                            "sha256": _hashlib.sha256(_cb).hexdigest(),
+                        })
+                        _jld["distribution"] = _dists
+                        _jb = json.dumps(_jld, indent=2, ensure_ascii=False).encode("utf-8")
+                        _m.put_object("vault", f"{doc_id}.jsonld", _io.BytesIO(_jb), len(_jb), content_type="application/ld+json")
+                except Exception as _cdif_err:
+                    print(f"Warning: auto-CDIF generation in MCP upload failed: {_cdif_err}", flush=True)
+
+                return JSONResponse({"status": "success", "redirect_url": redirect_url})
+            except Exception as e:
+                print(f"Error in generic upload: {e}")
+                return JSONResponse({"detail": str(e)}, status_code=500)
+        
+    if transport == "sse":
+        from starlette.middleware.gzip import GZipMiddleware
+        starlette_app = Starlette(
+            debug=True,
+            lifespan=lifespan,
+            middleware=[
+                Middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]),
+                Middleware(GZipMiddleware, minimum_size=1000),
+                Middleware(StripCharsetMiddleware)
+            ],
+            routes=[
+                Route("/dataverse", endpoint=view_dataverse),
+                Route("/api/dataverse/process", endpoint=process_dataverse, methods=["POST"]),
+                Route("/delpher", endpoint=view_delpher),
+                Route("/api/delpher/process", endpoint=process_delpher, methods=["POST"]),
+                Route("/profile", endpoint=view_profile),
+                Route("/groups", endpoint=view_groups_index),
+                Route("/login", endpoint=view_login),
+                Route("/api/auth/logout", endpoint=api_auth_logout, methods=["POST"]),
+                Route("/api/auth/status", endpoint=api_auth_status, methods=["GET"]),
+                Route("/api/auth/save", endpoint=api_auth_save, methods=["POST"]),
+                Route("/api/geoid/connect", endpoint=api_geoid_connect, methods=["POST"]),
+                Route("/api/auth/debug", endpoint=api_auth_debug, methods=["POST"]),
+                Route("/add", endpoint=view_add),
+                Route("/url", endpoint=view_add),
+                Route("/api/generic/process", endpoint=process_generic, methods=["POST"]),
+                Route("/api/generic/upload", endpoint=process_generic_upload, methods=["POST"]),
+                Route("/collectionsindex", endpoint=view_collections_index),
+                Route("/variableindex", endpoint=view_variables_index),
+                Route("/validate", endpoint=view_validate_html),
+                Route("/api/validate", endpoint=api_validate_cdif, methods=["GET", "POST"]),
+                Route("/api/variableindex/data", endpoint=api_variable_index_data, methods=["GET"]),
+                Route("/api/variableindex/refresh", endpoint=api_variable_index_refresh, methods=["POST", "GET"]),
+                Route("/api/variableindex/ask", endpoint=api_variable_index_ask, methods=["POST"]),
+                Route("/api/variables/explain", endpoint=api_variables_explain, methods=["POST"]),
+                Route("/api/variables/explain/save", endpoint=api_variables_explain_save, methods=["POST"]),
+                Route("/api/text/process", endpoint=process_text, methods=["POST"]),
+                Route("/logo.png", endpoint=serve_logo),
+                Route("/dumps", endpoint=serve_dumps, methods=["GET"]),
+                Route("/dumps/", endpoint=serve_dumps, methods=["GET"]),
+                Route("/dumps/{filepath:path}", endpoint=serve_dumps, methods=["GET"]),
+                Route("/", endpoint=index),
+                Route("/sse", endpoint=handle_sse),
+
+
+                Route("/api/groups", endpoint=api_groups_get, methods=["GET"]),
+                Route("/api/groups", endpoint=api_groups_post, methods=["POST"]),
+                Route("/api/groups/{id}", endpoint=api_groups_get_single, methods=["GET"]),
+                Route("/groups/{id}", endpoint=group_html_viewer, methods=["GET"]),
+                Route("/api/groups/{id}", endpoint=api_groups_put, methods=["PUT"]),
+                Route("/api/groups/{id}", endpoint=api_groups_delete, methods=["DELETE"]),
+                Route("/api/groups/{id}/join", endpoint=api_groups_join, methods=["POST"]),
+                Route("/api/collections", endpoint=api_collections_get, methods=["GET"]),
+                Route("/api/collections", endpoint=api_collections_post, methods=["POST"]),
+
+                Route("/api/collections/{id}", endpoint=api_collections_get_single, methods=["GET"]),
+                Route("/api/collections/{id}/resolved", endpoint=api_collections_get_resolved, methods=["GET"]),
+                Route("/api/collections/{id}/export", endpoint=api_collections_export_croissant, methods=["GET"]),
+                Route("/api/collections/{id}/analyze", endpoint=api_collections_analyze, methods=["GET", "POST"]),
+                Route("/api/collections/{id}/variables", endpoint=api_collections_variables, methods=["GET"]),
+                Route("/api/collections/{id}/variables/refresh", endpoint=api_collections_variables_refresh, methods=["GET", "POST"]),
+                Route("/api/collections/{id}/variables/ask", endpoint=api_collections_variables_ask, methods=["POST"]),
+                Route("/api/collections/{id}/ask", endpoint=api_collections_ask, methods=["POST"]),
+                Route("/api/collectionsindex/ask", endpoint=api_collections_index_ask, methods=["POST"]),
+                Route("/collections/{es_id}", endpoint=collection_es_doc_html),
+                Route("/collections/{es_id}/variables", endpoint=collection_es_doc_html),
+                Route("/collections/{es_id}/variables/", endpoint=collection_es_doc_html),
+                Route("/collections/{es_id}/varibles", endpoint=collection_es_doc_html),
+                Route("/collections/{es_id}/varibles/", endpoint=collection_es_doc_html),
+                Route("/api/collections/{id}", endpoint=api_collections_put, methods=["PUT"]),
+                Route("/api/collections/{id}/add", endpoint=api_collections_add_item, methods=["POST"]),
+                Route("/api/collections/{id}/remove", endpoint=api_collections_remove_item, methods=["POST"]),
+
+                Route("/api/collections/{id}", endpoint=api_collections_delete, methods=["DELETE"]),
+                Route("/robots.txt", endpoint=view_robots_txt, methods=["GET"]),
+                Route("/export", endpoint=export_to_cdif, methods=["GET", "POST"]),
+                Route("/api/export", endpoint=export_to_cdif, methods=["GET", "POST"]),
+                Route("/spatial-query", endpoint=proxy_mcp_spatial_query, methods=["GET", "POST"]),
+                Route("/api/spatial-query", endpoint=proxy_mcp_spatial_query, methods=["GET", "POST"]),
+                Route("/geoid", endpoint=proxy_mcp_geoid, methods=["GET", "POST"]),
+                Route("/api/geoid", endpoint=proxy_mcp_geoid, methods=["GET", "POST"]),
+                Route("/vault/doc/{es_id}", endpoint=vault_es_doc_html),
+                Route("/vault/doc/{es_id}/annotations", endpoint=vault_es_doc_html),
+                Route("/vault/history", endpoint=vault_get_history, methods=["GET"]),
+                Route("/vault/doc/update/{es_id}", endpoint=vault_es_doc_update, methods=["POST"]),
+                Route("/vault/public/{es_id}", endpoint=vault_make_public, methods=["POST"]),
+                Route("/api/chat/document", endpoint=chat_document, methods=["POST"]),
+                Route("/vault/ask", endpoint=vault_ask, methods=["POST"]),
+                Route("/vault/models", endpoint=vault_models, methods=["GET"]),
+                Route("/vault/approve/{es_id}", endpoint=vault_approve_highlight, methods=["POST"]),
+                Route("/vault/doc/raw/{es_id}", endpoint=vault_es_doc_raw),
+                Route("/vault/doc/export/{es_id}", endpoint=vault_export_zip, methods=["GET"]),
+                Route("/vault/doc/import", endpoint=vault_import_zip, methods=["POST"]),
+                Route("/vault/print/{es_id}", endpoint=vault_es_doc_raw),
+                Route("/vault/{filename:path}", endpoint=proxy_vault),
+                Route("/downloads/{filename:path}", endpoint=proxy_downloads),
+                Route("/expert/{index_name}", endpoint=proxy_expert, methods=["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"]),
+                Route("/expert/{index_name}/{path:path}", endpoint=proxy_expert, methods=["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"]),
+                Route("/gateway/v1/tools", endpoint=gateway_tools, methods=["GET"]),
+                Route("/gateway/v1/tools/execute", endpoint=gateway_tools_execute, methods=["POST"]),
+                Route("/gateway", endpoint=proxy_gateway, methods=["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"]),
+                Route("/gateway/{path:path}", endpoint=proxy_gateway, methods=["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"]),
+                Route("/v1/models", endpoint=proxy_gateway, methods=["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"]),
+                Route("/v1/messages", endpoint=proxy_gateway, methods=["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"]),
+                Mount("/messages/", app=sse.handle_post_message),
+                Route("/mcp", endpoint=handle_streamable_http, methods=["GET", "POST", "DELETE"]),
+                Route("/mcp/", endpoint=handle_streamable_http, methods=["GET", "POST", "DELETE"]),
+                Route("/mcp/sse", endpoint=handle_sse),
+                
+                # Wrap sse.handle_post_message to intercept server/discover to avoid Pydantic ValidationError crashes
+                Mount("/mcp/messages/", app=handle_mcp_messages_asgi),
+            ],
+        )
+
+        uvicorn.run(starlette_app, host="0.0.0.0", port=port)
+    else:
+        from mcp.server.stdio import stdio_server
+
+        async def arun():
+            async with stdio_server() as streams:
+                await app.run(
+                    streams[0], streams[1], app.create_initialization_options()
+                )
+
+        anyio.run(arun)
+
+    return 0
+
+if __name__ == "__main__":
+    main()
