@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -41,7 +42,7 @@
             justify-content: space-between;
             z-index: 10;
         }
-        
+
         .theme-toggle {
             cursor: pointer;
             background: none;
@@ -55,9 +56,11 @@
             background: rgba(0, 0, 0, 0.06);
             color: var(--accent-color) !important;
         }
+
         [data-theme="dark"] .nav-pill:hover {
             background: rgba(255, 255, 255, 0.08);
         }
+
         [data-theme="dark"] .top-nav-bar {
             background: rgba(255, 255, 255, 0.04) !important;
         }
@@ -78,7 +81,7 @@
             margin-top: 0;
             color: #202124;
         }
-        
+
         .header-bar {
             height: 96px;
             display: flex;
@@ -86,13 +89,13 @@
             border-bottom: 1px solid var(--border-color);
             margin-bottom: 20px;
         }
-        
+
         .header-bar h1 {
             margin: 0;
             font-size: 1.5rem;
             color: #202124;
         }
-        
+
         .doc-card {
             padding: 15px;
             border: 1px solid var(--border-color);
@@ -103,17 +106,20 @@
             justify-content: space-between;
             position: relative;
         }
+
         .doc-card-title {
             margin: 0 0 5px 0;
             font-size: 1.1rem;
             color: var(--accent-color);
             padding-right: 70px;
         }
+
         .doc-card-desc {
             font-size: 0.9rem;
             color: #555;
             margin: 0 0 10px 0;
         }
+
         .btn-remove {
             padding: 6px;
             background: #fce8e6;
@@ -128,6 +134,7 @@
             align-items: center;
             justify-content: center;
         }
+
         .btn-remove:hover {
             background: #fad2cf;
         }
@@ -140,8 +147,9 @@
             padding: 24px;
             margin-top: 15px;
             border: 1px solid #e7e9ed;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
         }
+
         .dashboard-header-bar {
             display: flex;
             justify-content: space-between;
@@ -152,6 +160,7 @@
             padding-bottom: 16px;
             border-bottom: 1px solid #edf0f2;
         }
+
         .dashboard-title {
             font-size: 1.75rem;
             font-weight: 700;
@@ -159,21 +168,24 @@
             margin: 0;
             letter-spacing: -0.5px;
         }
+
         .dashboard-toolbar {
             display: flex;
             align-items: center;
             gap: 8px;
             flex-wrap: wrap;
         }
+
         .dash-toggle-group {
             display: inline-flex;
             border: 1px solid #d0d7de;
             border-radius: 6px;
             overflow: hidden;
             background: #f6f8fa;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
             margin: 0 4px;
         }
+
         .dash-toggle-btn {
             border: none;
             background: transparent;
@@ -187,19 +199,23 @@
             gap: 6px;
             transition: all 0.15s ease;
         }
+
         .dash-toggle-btn:not(:last-child) {
             border-right: 1px solid #d0d7de;
         }
+
         .dash-toggle-btn:hover {
             background: #eaeef2;
             color: #24292f;
         }
+
         .dash-toggle-btn.active {
             background: #ffffff;
             color: #0969da;
             font-weight: 600;
             box-shadow: inset 0 -2px 0 #0969da;
         }
+
         .dash-tool-btn {
             display: inline-flex;
             align-items: center;
@@ -212,13 +228,15 @@
             color: #4b5563;
             cursor: pointer;
             transition: all 0.15s ease;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
         }
+
         .dash-tool-btn:hover {
             background: #f3f4f6;
             color: #111827;
             border-color: #9ca3af;
         }
+
         .dash-tool-btn.active {
             background: #008855;
             color: #ffffff;
@@ -239,10 +257,12 @@
             flex-wrap: nowrap;
             overflow-x: auto;
         }
+
         .collection-info-wrap {
             flex: 1 1 380px;
             min-width: 280px;
         }
+
         .collection-meta-line {
             font-size: 0.8rem;
             color: var(--text-color);
@@ -253,6 +273,7 @@
             flex-wrap: wrap;
             margin-top: 4px;
         }
+
         .collection-meta-badge {
             display: inline-flex;
             align-items: center;
@@ -264,6 +285,7 @@
             font-size: 0.76rem;
             font-family: monospace;
         }
+
         .collection-desc-line {
             font-size: 0.88rem;
             color: var(--text-color);
@@ -291,6 +313,7 @@
             flex-wrap: nowrap;
             white-space: nowrap;
         }
+
         .stat-card {
             background: var(--bg-color, #ffffff);
             border: 1px solid var(--border-color, #e5e7eb);
@@ -306,11 +329,13 @@
             flex: 0 0 auto;
             white-space: nowrap;
         }
+
         .stat-card:hover {
             transform: translateY(-2px);
             box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
             border-color: rgba(16, 185, 129, 0.4);
         }
+
         .stat-card::before {
             content: '';
             position: absolute;
@@ -319,16 +344,29 @@
             right: 0;
             height: 3px;
         }
-        .stat-card.stat-vars::before { background: linear-gradient(90deg, #2563eb, #3b82f6); }
-        .stat-card.stat-files::before { background: linear-gradient(90deg, #10b981, #34d399); }
-        .stat-card.stat-num::before { background: linear-gradient(90deg, #7c3aed, #a855f7); }
-        .stat-card.stat-other::before { background: linear-gradient(90deg, #d97706, #f59e0b); }
+
+        .stat-card.stat-vars::before {
+            background: linear-gradient(90deg, #2563eb, #3b82f6);
+        }
+
+        .stat-card.stat-files::before {
+            background: linear-gradient(90deg, #10b981, #34d399);
+        }
+
+        .stat-card.stat-num::before {
+            background: linear-gradient(90deg, #7c3aed, #a855f7);
+        }
+
+        .stat-card.stat-other::before {
+            background: linear-gradient(90deg, #d97706, #f59e0b);
+        }
 
         .stat-info {
             display: flex;
             flex-direction: column;
             min-width: 0;
         }
+
         .stat-label {
             font-size: 0.68rem;
             text-transform: uppercase;
@@ -337,6 +375,7 @@
             letter-spacing: 0.03em;
             white-space: nowrap;
         }
+
         .stat-icon {
             width: 26px;
             height: 26px;
@@ -346,10 +385,26 @@
             justify-content: center;
             flex-shrink: 0;
         }
-        .stat-vars .stat-icon { background: rgba(37, 99, 235, 0.1); color: #2563eb; }
-        .stat-files .stat-icon { background: rgba(16, 185, 129, 0.1); color: #10b981; }
-        .stat-num .stat-icon { background: rgba(124, 58, 237, 0.1); color: #7c3aed; }
-        .stat-other .stat-icon { background: rgba(217, 119, 6, 0.1); color: #d97706; }
+
+        .stat-vars .stat-icon {
+            background: rgba(37, 99, 235, 0.1);
+            color: #2563eb;
+        }
+
+        .stat-files .stat-icon {
+            background: rgba(16, 185, 129, 0.1);
+            color: #10b981;
+        }
+
+        .stat-num .stat-icon {
+            background: rgba(124, 58, 237, 0.1);
+            color: #7c3aed;
+        }
+
+        .stat-other .stat-icon {
+            background: rgba(217, 119, 6, 0.1);
+            color: #d97706;
+        }
 
         .stat-value {
             font-size: 1.25rem;
@@ -358,6 +413,7 @@
             line-height: 1.1;
             color: var(--text-color, #111827);
         }
+
         .stat-sub {
             font-size: 0.66rem;
             color: #6b7280;
@@ -370,14 +426,16 @@
             border: 1px solid #e5e7eb;
             border-radius: 12px;
             padding: 22px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
         }
+
         .variables-table {
             width: 100%;
             border-collapse: separate;
             border-spacing: 0;
             font-size: 0.88rem;
         }
+
         .variables-table th {
             background: #f9fafb;
             color: #4b5563;
@@ -389,15 +447,18 @@
             text-transform: uppercase;
             letter-spacing: 0.03em;
         }
+
         .variables-table td {
             padding: 10px 14px;
             border-bottom: 1px solid #f3f4f6;
             color: #1f2937;
             vertical-align: middle;
         }
+
         .variables-table tr:hover td {
             background: #f9fafb;
         }
+
         .var-type-badge {
             display: inline-block;
             padding: 2px 8px;
@@ -408,18 +469,22 @@
             color: #4f46e5;
             text-transform: lowercase;
         }
+
         .var-type-badge.numeric {
             background: #ecfdf5;
             color: #059669;
         }
+
         .var-type-badge.string {
             background: #eff6ff;
             color: #2563eb;
         }
+
         .var-type-badge.datetime {
             background: #fef3c7;
             color: #d97706;
         }
+
         .row-export-dropdown-menu {
             display: none;
             position: absolute;
@@ -429,12 +494,13 @@
             background: #ffffff;
             border: 1px solid #d1d5db;
             border-radius: 6px;
-            box-shadow: 0 4px 14px rgba(0,0,0,0.14);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
             z-index: 1000;
             min-width: 140px;
             padding: 4px 0;
             text-align: left;
         }
+
         .row-export-item {
             display: flex;
             align-items: center;
@@ -445,10 +511,12 @@
             text-decoration: none;
             transition: background 0.12s ease;
         }
+
         .row-export-item:hover {
             background: #f3f4f6;
             color: #0969da;
         }
+
         .var-pagination-wrap {
             display: flex;
             align-items: center;
@@ -461,6 +529,7 @@
             font-size: 0.85rem;
             color: #4b5563;
         }
+
         .var-page-btn {
             display: inline-flex;
             align-items: center;
@@ -474,20 +543,24 @@
             cursor: pointer;
             transition: all 0.15s ease;
         }
+
         .var-page-btn:hover:not(:disabled) {
             background: #f3f4f6;
             border-color: #9ca3af;
         }
+
         .var-page-btn:disabled {
             opacity: 0.45;
             cursor: not-allowed;
         }
+
         .var-page-btn.active {
             background: #0969da;
             color: #ffffff;
             border-color: #0969da;
             font-weight: 600;
         }
+
         .var-spinner {
             display: inline-block;
             width: 16px;
@@ -497,35 +570,43 @@
             border-top-color: #0969da;
             animation: var-spin 0.8s linear infinite;
         }
+
         @keyframes var-spin {
-            to { transform: rotate(360deg); }
+            to {
+                transform: rotate(360deg);
+            }
         }
+
         .dashboard-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
             gap: 24px;
         }
+
         @media (max-width: 1024px) {
             .dashboard-grid {
                 grid-template-columns: 1fr;
             }
         }
+
         .chart-card {
             background: #ffffff;
             border: 1px solid #e5e7eb;
             border-radius: 12px;
             padding: 22px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
             position: relative;
             display: flex;
             flex-direction: column;
         }
+
         .chart-card-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 18px;
         }
+
         .chart-card-title {
             font-size: 1.1rem;
             font-weight: 700;
@@ -535,11 +616,13 @@
             align-items: center;
             gap: 8px;
         }
+
         .chart-card-subtitle {
             font-size: 0.82rem;
             color: #6b7280;
             font-weight: 500;
         }
+
         .chart-canvas-wrap {
             position: relative;
             flex: 1;
@@ -549,6 +632,7 @@
             align-items: center;
             justify-content: center;
         }
+
         .btn-chart-expand {
             background: #ffffff;
             border: 1px solid #d0d7de;
@@ -560,13 +644,15 @@
             align-items: center;
             justify-content: center;
             transition: all 0.15s ease;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
         }
+
         .btn-chart-expand:hover {
             background: #f3f4f6;
             color: #111827;
             border-color: #9ca3af;
         }
+
         /* Fullscreen Chart Modal */
         #chart-fullscreen-modal {
             display: none;
@@ -583,6 +669,7 @@
             padding: 24px;
             box-sizing: border-box;
         }
+
         .fullscreen-chart-content {
             background: #ffffff;
             width: 95vw;
@@ -595,6 +682,7 @@
             overflow: hidden;
             border: 1px solid #e5e7eb;
         }
+
         .fullscreen-chart-header {
             display: flex;
             justify-content: space-between;
@@ -603,6 +691,7 @@
             border-bottom: 1px solid #e5e7eb;
             background: #f9fafb;
         }
+
         .fullscreen-chart-title {
             font-size: 1.35rem;
             font-weight: 700;
@@ -612,6 +701,7 @@
             align-items: center;
             gap: 10px;
         }
+
         .fullscreen-chart-close {
             background: #ffffff;
             border: 1px solid #d1d5db;
@@ -626,11 +716,13 @@
             cursor: pointer;
             transition: all 0.15s ease;
         }
+
         .fullscreen-chart-close:hover {
             background: #fee2e2;
             color: #dc2626;
             border-color: #fca5a5;
         }
+
         .fullscreen-chart-body {
             flex: 1;
             padding: 24px;
@@ -640,6 +732,7 @@
             justify-content: center;
             overflow: auto;
         }
+
         .word-cloud-container {
             display: flex;
             flex-wrap: wrap;
@@ -649,6 +742,7 @@
             padding: 20px 10px;
             min-height: 260px;
         }
+
         .cloud-word {
             font-weight: 800;
             cursor: pointer;
@@ -657,10 +751,12 @@
             user-select: none;
             display: inline-block;
         }
+
         .cloud-word:hover {
             transform: scale(1.18);
             opacity: 0.85;
         }
+
         .view-switcher {
             display: inline-flex;
             background: #eef2f6;
@@ -668,6 +764,7 @@
             padding: 3px;
             gap: 3px;
         }
+
         .view-btn {
             border: none;
             background: transparent;
@@ -682,41 +779,103 @@
             gap: 6px;
             transition: all 0.2s ease;
         }
+
         .view-btn.active {
             background: #ffffff;
             color: #111827;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
         }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
+
 <body>
     <div class="header">
-        <div style="width: 274px; padding: 0; height: 100%; border-right: 1px solid var(--border-color); display: flex; align-items: center; box-sizing: border-box;">
+        <div
+            style="width: 274px; padding: 0; height: 100%; border-right: 1px solid var(--border-color); display: flex; align-items: center; box-sizing: border-box;">
             {{VAULT_LOGO_HTML}}
         </div>
-        <div style="display:flex; flex-direction:column; justify-content:center; gap:8px; align-items:flex-end; flex:1; padding-left:15px; height:100%;">
+        <div
+            style="display:flex; flex-direction:column; justify-content:center; gap:8px; align-items:flex-end; flex:1; padding-left:15px; height:100%;">
             <!-- Line 1: Vault, History and User pictogram higher on one line -->
             <div style="display:flex; gap:10px; align-items:center;">
-                <a href="/#vault" id="menu-vault" class="nav-pill" style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 14px; border: 1px solid var(--border-color); background: rgba(0, 0, 0, 0.03); font-size: 0.8rem; transition: all 0.15s ease;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Vault</a>
-                <a href="/#history" id="menu-history" class="nav-pill" style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 14px; border: 1px solid var(--border-color); background: rgba(0, 0, 0, 0.03); font-size: 0.8rem; transition: all 0.15s ease;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> History</a>
+                <a href="/#vault" id="menu-vault" class="nav-pill"
+                    style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 14px; border: 1px solid var(--border-color); background: rgba(0, 0, 0, 0.03); font-size: 0.8rem; transition: all 0.15s ease;"><svg
+                        width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg> Vault</a>
+                <a href="/#history" id="menu-history" class="nav-pill"
+                    style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 14px; border: 1px solid var(--border-color); background: rgba(0, 0, 0, 0.03); font-size: 0.8rem; transition: all 0.15s ease;"><svg
+                        width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg> History</a>
                 {{LOGIN_BUTTON_HTML}}
             </div>
             <!-- Line 2: Chat, Collections, Variables, Groups and Action Controls -->
             <div style="display:flex; gap:10px; align-items:center;">
-                <nav class="top-nav-bar" style="display: flex; align-items: center; gap: 4px; background: rgba(0, 0, 0, 0.03); border: 1px solid var(--border-color); padding: 3px 6px; border-radius: 20px; font-size: 0.82rem; margin-right: 5px;">
-                    <a href="/" id="menu-chat" class="nav-pill" style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> Chat</a>
-                    <a href="/collectionsindex" id="menu-collections" class="nav-pill active" style="color: var(--accent-color); background: rgba(26, 115, 232, 0.1); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: all 0.15s ease;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg> Collections</a>
-                    <a href="/variableindex" id="menu-variables" class="nav-pill" style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/><circle cx="18" cy="17" r="2"/></svg> Variables</a>
-                    <a href="/groups" id="menu-groups" class="nav-pill" style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> Groups</a>
+                <nav class="top-nav-bar"
+                    style="display: flex; align-items: center; gap: 4px; background: rgba(0, 0, 0, 0.03); border: 1px solid var(--border-color); padding: 3px 6px; border-radius: 20px; font-size: 0.82rem; margin-right: 5px;">
+                    <a href="/" id="menu-chat" class="nav-pill"
+                        style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg
+                            width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg> Chat</a>
+                    <a href="/collectionsindex" id="menu-collections" class="nav-pill active"
+                        style="color: var(--accent-color); background: rgba(26, 115, 232, 0.1); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: all 0.15s ease;"><svg
+                            width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z">
+                            </path>
+                        </svg> Collections</a>
+                    <a href="/variableindex" id="menu-variables" class="nav-pill"
+                        style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg
+                            width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;">
+                            <path d="M4 7h16" />
+                            <path d="M4 12h16" />
+                            <path d="M4 17h10" />
+                            <circle cx="18" cy="17" r="2" />
+                        </svg> Variables</a>
+                    <a href="/groups" id="menu-groups" class="nav-pill"
+                        style="color: var(--text-color); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; transition: all 0.15s ease;"><svg
+                            width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.75;">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg> Groups</a>
                 </nav>
-                <button class="theme-toggle" onclick="document.getElementById('add-text-modal').style.display='flex'; setTimeout(()=>document.getElementById('add-text-input').focus(), 50);" style="background-color: #008855; color: white; border: none; font-weight: 500;">Add text</button>
-                <button class="theme-toggle" onclick="openAddResourceModal()" style="background-color: #006bb3; color: white; border: none; font-weight: 500;">Add resource</button>
-                <button type="button" id="btn-import-collection-zip" class="theme-toggle" onclick="document.getElementById('import-collection-zip-input').click()" title="Import a dataset ZIP archive into this collection" style="background-color: #6d28d9; color: white; border: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg><span>Import</span></button>
-                <input type="file" id="import-collection-zip-input" accept=".zip,application/zip" style="display:none;" onchange="handleImportCollectionZip(this)">
-                <input type="text" id="global-search" placeholder="Search across all collections..." style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); width: 280px; font-family: inherit; font-size: 14px;" onkeydown="if(event.key === 'Enter') window.location.href = '/?q=' + encodeURIComponent('Search Croissant datasets for: ' + this.value)">
-                <button class="theme-toggle" onclick="window.location.href='/'" style="background-color: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); font-weight: 500;">Back to App</button>
+                <button class="theme-toggle"
+                    onclick="document.getElementById('add-text-modal').style.display='flex'; setTimeout(()=>document.getElementById('add-text-input').focus(), 50);"
+                    style="background-color: #008855; color: white; border: none; font-weight: 500;">Add text</button>
+                <button class="theme-toggle" onclick="openAddResourceModal()"
+                    style="background-color: #006bb3; color: white; border: none; font-weight: 500;">Add
+                    resource</button>
+                <button type="button" id="btn-import-collection-zip" class="theme-toggle"
+                    onclick="document.getElementById('import-collection-zip-input').click()"
+                    title="Import a dataset ZIP archive into this collection"
+                    style="background-color: #6d28d9; color: white; border: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;"><svg
+                        width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg><span>Import</span></button>
+                <input type="file" id="import-collection-zip-input" accept=".zip,application/zip" style="display:none;"
+                    onchange="handleImportCollectionZip(this)">
+                <input type="text" id="global-search" placeholder="Search across all collections..."
+                    style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); width: 280px; font-family: inherit; font-size: 14px;"
+                    onkeydown="if(event.key === 'Enter') window.location.href = '/?q=' + encodeURIComponent('Search Croissant datasets for: ' + this.value)">
+                <button class="theme-toggle" onclick="window.location.href='/'"
+                    style="background-color: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); font-weight: 500;">Back
+                    to App</button>
             </div>
         </div>
     </div>
@@ -760,7 +919,7 @@
                     throw new Error(`Collection not found (Status: ${res.status})`);
                 }
                 const data = await res.json();
-                
+
                 // Fetch all collections to find subcollections
                 let subCollections = [];
                 let allCollections = [];
@@ -794,11 +953,11 @@
                 `;
             }
         }
-        
+
         function renderCollection(data, subCollections = [], allCollections = []) {
             const container = document.getElementById('collections-container');
             const items = data.resolved_items || [];
-            
+
             let dateStr = "Unknown date";
             if (data.created_at) {
                 dateStr = new Date(data.created_at).toLocaleString();
@@ -808,11 +967,11 @@
 
             let breadcrumbHtml = `<div style="margin-bottom: 15px; font-size: 0.95rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">`;
             breadcrumbHtml += `<a href="/collectionsindex" style="color: var(--accent-color); text-decoration: none;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:-2px;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg> Collections</a>`;
-            
+
             let path = [];
             let current = data.parent_id;
             let seen = new Set([data.id]);
-            while(current) {
+            while (current) {
                 const parent = allCollections.find(c => c.id === current);
                 if (parent && !seen.has(parent.id)) {
                     path.unshift(parent);
@@ -822,7 +981,7 @@
                     break;
                 }
             }
-            
+
             path.forEach(p => {
                 breadcrumbHtml += `<span style="color: var(--border-color);">/</span>`;
                 breadcrumbHtml += `<a href="/collections/${p.id}" style="color: var(--accent-color); text-decoration: none;">${p.name || 'Unnamed'}</a>`;
@@ -931,9 +1090,15 @@
                 <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 25px;">
                     <button onclick="window.location.href='/collectionsindex'" style="padding: 6px 12px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">&larr; Back to Collections</button>
                     <button onclick="openEditModal()" style="padding: 6px 12px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer; margin-left: 5px;">Edit</button>
-                    <button onclick="exportCroissant()" style="padding: 6px 12px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; margin-left: 5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;" title="Open Croissant JSON-LD in new tab">
+                    <button id="btn-export-col-zip" onclick="exportCroissant()" style="padding: 6px 12px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; margin-left: 5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;" title="Download all datasets in this collection as a ZIP archive">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
                         Export
+                    </button>
+                    <button id="btn-connect-ai-col" onclick="openCollectionAiModal()" style="padding: 6px 12px; background: #7c3aed; color: white; border: none; border-radius: 4px; cursor: pointer; margin-left: 5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;" title="Connect this collection (ZIP with all datasets and instructions) to Claude, Codex, Manus, or LM Studio">
+                        🤖 Connect to AI
+                    </button>
+                    <button id="btn-annotations-col" onclick="openCollectionAnnotationsModal()" style="padding: 6px 12px; background: #d97706; color: white; border: none; border-radius: 4px; cursor: pointer; margin-left: 5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;" title="View and create collection-level annotations (also accessible via REST API for AI models)">
+                        📝 Annotations
                     </button>
                     <button id="btn-analyze-col" onclick="openAnalyzeModal()" style="padding: 6px 12px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; margin-left: 5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;" title="Analyze tabular files (CSV, STATA, XLS) and produce CDIF">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
@@ -1307,7 +1472,7 @@
                 items.forEach(doc => {
                     let shortDesc = doc.description || '';
                     if (shortDesc.length > 150) shortDesc = shortDesc.substring(0, 147) + '...';
-                    
+
                     html += `
                         <div class="doc-card collection-card" id="doc-${doc.id}">
                             <div>
@@ -1320,7 +1485,7 @@
                     `;
                 });
             }
-            
+
             html += '</div></div>';
             container.innerHTML = html;
 
@@ -1336,12 +1501,12 @@
                     });
                     link.style.fontWeight = 'bold';
                     link.style.background = 'var(--bg-color)';
-                    
+
                     const letter = link.getAttribute('data-letter');
                     filterDocs(container, letter, container.querySelector('#doc-text-filter').value);
                 });
             });
-            
+
             // Text filter
             container.querySelector('#doc-text-filter').addEventListener('input', (e) => {
                 const text = e.target.value;
@@ -1360,22 +1525,22 @@
         function filterDocs(container, letter, text) {
             const cards = container.querySelectorAll('.collection-card');
             const textLower = text.toLowerCase();
-            
+
             cards.forEach(card => {
                 const titleEl = card.querySelector('.title-link');
                 const title = titleEl ? titleEl.textContent : '';
-                
+
                 let showAlpha = true;
                 if (letter !== 'ALL') {
                     showAlpha = title.toUpperCase().startsWith(letter);
                 }
-                
+
                 let showText = true;
                 if (text) {
-                    showText = title.toLowerCase().includes(textLower) || 
-                               (card.querySelector('.doc-card-desc') && card.querySelector('.doc-card-desc').textContent.toLowerCase().includes(textLower));
+                    showText = title.toLowerCase().includes(textLower) ||
+                        (card.querySelector('.doc-card-desc') && card.querySelector('.doc-card-desc').textContent.toLowerCase().includes(textLower));
                 }
-                
+
                 if (showAlpha && showText) {
                     card.style.display = 'flex';
                 } else {
@@ -1389,8 +1554,8 @@
             try {
                 const res = await fetch(`/api/collections/${colId}/remove`, {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({docId: docId})
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ docId: docId })
                 });
                 if (res.ok) {
                     const card = document.getElementById(`doc-${docId}`);
@@ -1437,10 +1602,10 @@
             try {
                 const res = await fetch(`/api/collections/${colId}`);
                 const currentData = await res.json();
-                
+
                 const updateRes = await fetch(`/api/collections/${colId}`, {
                     method: 'PUT',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         name: currentData.name,
                         description: currentData.description,
@@ -1449,7 +1614,7 @@
                         parent_id: parentId || null
                     })
                 });
-                
+
                 if (updateRes.ok) {
                     btn.innerText = 'Success!';
                     setTimeout(() => { btn.innerText = 'Set Parent'; btn.disabled = false; }, 2000);
@@ -1521,7 +1686,7 @@
             if (!colId) return;
             try {
                 // Trigger background refresh so variables cache is always rebuilt/kept fresh
-                fetch(`/api/collections/${colId}/variables/refresh`).catch(() => {});
+                fetch(`/api/collections/${colId}/variables/refresh`).catch(() => { });
 
                 const res = await fetch(`/api/collections/${colId}/variables`);
                 if (!res.ok) return;
@@ -1566,7 +1731,7 @@
                 const tbLabel = document.getElementById('var-bg-status-label');
                 if (tbSpinner) tbSpinner.style.display = 'none';
                 if (tbLabel) tbLabel.innerText = 'Analysis:';
-                
+
                 if (totalFiles > 0 || totalVars > 0) {
                     if (tbFill) tbFill.style.width = '100%';
                     if (tbText) tbText.innerText = '100%';
@@ -1770,12 +1935,12 @@
 
             filteredVariablesList = query ? allVars.filter(v => {
                 return (v.variable_name || '').toLowerCase().includes(query) ||
-                       (v.display_label || '').toLowerCase().includes(query) ||
-                       (v.data_type || '').toLowerCase().includes(query) ||
-                       (v.location || '').toLowerCase().includes(query) ||
-                       (v.file_name || '').toLowerCase().includes(query) ||
-                       (v.dataset_title || '').toLowerCase().includes(query) ||
-                       (v.description || '').toLowerCase().includes(query);
+                    (v.display_label || '').toLowerCase().includes(query) ||
+                    (v.data_type || '').toLowerCase().includes(query) ||
+                    (v.location || '').toLowerCase().includes(query) ||
+                    (v.file_name || '').toLowerCase().includes(query) ||
+                    (v.dataset_title || '').toLowerCase().includes(query) ||
+                    (v.description || '').toLowerCase().includes(query);
             }) : allVars;
 
             currentVarPage = 1;
@@ -1841,7 +2006,7 @@
                 const unit = v.unit ? escapeHtml(v.unit) : '<span style="color: #9ca3af;">—</span>';
                 const fileName = escapeHtml(v.file_name || 'Tabular File');
                 const fileLink = v.file_url ? `<a href="${escapeHtml(v.file_url)}" target="_blank" rel="noopener noreferrer" style="color: #4b5563; text-decoration: none;" title="${fileName}">${fileName}</a>` : fileName;
-                
+
                 // Dataset Download / Vault button with download pictogram; title visible only on hover tooltip
                 let datasetVaultLink = '<span style="color: #9ca3af;">—</span>';
                 const rawTitle = v.dataset_title || (v.dataset_url ? v.dataset_url.replace(/^https?:\/\/doi\.org\//, 'doi:') : 'Dataverse Dataset');
@@ -1867,7 +2032,7 @@
                 }
                 if (resolvedCdifUrl) {
                     const cdifUrl = resolvedCdifUrl;
-                    const ddiCdiUrl = cdifUrl.includes('?') 
+                    const ddiCdiUrl = cdifUrl.includes('?')
                         ? (cdifUrl.includes('format=') ? cdifUrl.replace(/format=[^&]+/, 'format=ddi-cdi') : `${cdifUrl}&format=ddi-cdi`)
                         : `${cdifUrl}?format=ddi-cdi`;
 
@@ -2012,7 +2177,7 @@
         }
 
         // Close variables export dropdown on outside click
-        document.addEventListener('click', function(e) {
+        document.addEventListener('click', function (e) {
             if (!e.target.closest('.var-export-dropdown-menu') && !e.target.closest('button[onclick*="toggleVariablesExportMenu"]')) {
                 closeAllVariablesExportMenus();
             }
@@ -2056,7 +2221,7 @@
                 return;
             }
 
-            const safeColName = (currentCollectionData && currentCollectionData.name) 
+            const safeColName = (currentCollectionData && currentCollectionData.name)
                 ? currentCollectionData.name.replace(/[^a-z0-9_-]/gi, '_').replace(/_+/g, '_')
                 : 'collection_variables';
 
@@ -2167,8 +2332,8 @@
             try {
                 const res = await fetch(`/api/collections/${colId}/variables/ask`, {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({query: query})
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: query })
                 });
 
                 const rawText = await res.text();
@@ -2176,8 +2341,8 @@
                 try {
                     data = JSON.parse(rawText);
                 } catch (jsonErr) {
-                    throw new Error(!res.ok 
-                        ? `Server returned HTTP ${res.status}: ${rawText.substring(0, 300)}` 
+                    throw new Error(!res.ok
+                        ? `Server returned HTTP ${res.status}: ${rawText.substring(0, 300)}`
                         : `Unexpected non-JSON response from server: ${rawText.substring(0, 300)}`);
                 }
 
@@ -2247,7 +2412,7 @@
                 const colName = (currentCollectionData && currentCollectionData.name) ? currentCollectionData.name : colId;
                 const res = await fetch('/api/variables/explain/save', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         markdown: lastVarQaRawAnswer,
                         filter: queryStr || `Collection: ${colName}`,
@@ -2335,7 +2500,7 @@
                 const sampleVars = vars.slice(0, 100);
                 const res = await fetch('/api/variables/explain', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         filter: filterText,
                         model: chosenModel,
@@ -2483,8 +2648,8 @@
             const q = activeGeoFilter.toLowerCase();
             const filtered = q ? cachedGeoFiles.filter(f => {
                 return (f.file_name || '').toLowerCase().includes(q) ||
-                       (f.location || '').toLowerCase().includes(q) ||
-                       (f.dataset_title || '').toLowerCase().includes(q);
+                    (f.location || '').toLowerCase().includes(q) ||
+                    (f.dataset_title || '').toLowerCase().includes(q);
             }) : cachedGeoFiles;
 
             if (stats) {
@@ -2503,7 +2668,7 @@
                 const loc = f.location || 'Global';
                 const isGlobal = (loc === 'Global');
                 const locBadge = `<span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 12px; font-size: 0.78rem; font-weight: 500; background: ${isGlobal ? '#f3f4f6' : '#eff6ff'}; color: ${isGlobal ? '#6b7280' : '#1d4ed8'}; border: 1px solid ${isGlobal ? '#e5e7eb' : '#bfdbfe'};"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"></path><circle cx="12" cy="10" r="3"></circle></svg><span>${escapeHtml(loc)}</span></span>`;
-                
+
                 const dtitle = escapeHtml(f.dataset_title || 'Dataset');
                 const dlink = f.dataset_id ? `<a href="/vault/doc/${encodeURIComponent(f.dataset_id)}" target="_blank" rel="noopener noreferrer" style="color: #4b5563; text-decoration: none;" title="${dtitle}">${dtitle}</a>` : dtitle;
                 const varCount = (f.variables_count || 0).toLocaleString();
@@ -2548,7 +2713,7 @@
         }
 
         // Close dropdown when clicking outside
-        document.addEventListener('click', function(e) {
+        document.addEventListener('click', function (e) {
             const dd = document.getElementById('geo-export-dropdown');
             const btn = document.getElementById('geo-export-btn');
             if (dd && btn && !btn.contains(e.target) && !dd.contains(e.target)) {
@@ -2560,8 +2725,8 @@
             const q = (activeGeoFilter || '').toLowerCase();
             return q ? cachedGeoFiles.filter(f => {
                 return (f.file_name || '').toLowerCase().includes(q) ||
-                       (f.location || '').toLowerCase().includes(q) ||
-                       (f.dataset_title || '').toLowerCase().includes(q);
+                    (f.location || '').toLowerCase().includes(q) ||
+                    (f.dataset_title || '').toLowerCase().includes(q);
             }) : cachedGeoFiles;
         }
 
@@ -2890,7 +3055,7 @@
                             legend: { display: false },
                             tooltip: {
                                 callbacks: {
-                                    label: function(ctx) {
+                                    label: function (ctx) {
                                         return `${ctx.raw} materials`;
                                     }
                                 }
@@ -2916,7 +3081,7 @@
                                 ticks: {
                                     color: '#374151',
                                     font: { weight: '600', size: 12 },
-                                    callback: function(value) {
+                                    callback: function (value) {
                                         const label = this.getLabelForValue(value);
                                         return label.length > 24 ? label.substring(0, 22) + '...' : label;
                                     }
@@ -2947,12 +3112,12 @@
                 } else {
                     // Otherwise, compute the top 5 topics based on word frequency
                     const stopWords = new Set([
-                        "the", "and", "a", "an", "of", "to", "in", "is", "for", "with", "that", "it", 
-                        "on", "as", "by", "this", "from", "at", "or", "are", "be", "was", "were", "has", 
-                        "have", "had", "which", "but", "not", "its", "also", "their", "more", "such", 
-                        "into", "been", "other", "than", "will", "all", "can", "they", "them", "there", 
-                        "over", "after", "about", "would", "could", "should", "between", "under", "both", 
-                        "through", "where", "while", "out", "most", "some", "only", "well", "when", "what", 
+                        "the", "and", "a", "an", "of", "to", "in", "is", "for", "with", "that", "it",
+                        "on", "as", "by", "this", "from", "at", "or", "are", "be", "was", "were", "has",
+                        "have", "had", "which", "but", "not", "its", "also", "their", "more", "such",
+                        "into", "been", "other", "than", "will", "all", "can", "they", "them", "there",
+                        "over", "after", "about", "would", "could", "should", "between", "under", "both",
+                        "through", "where", "while", "out", "most", "some", "only", "well", "when", "what",
                         "these", "those", "each", "who", "whom", "how", "why", "within", "without", "just",
                         "up", "down", "then", "any", "like", "including", "per", "one", "two", "three",
                         "new", "used", "may", "using", "first", "since", "said", "very", "every", "many",
@@ -3021,7 +3186,7 @@
                             },
                             tooltip: {
                                 callbacks: {
-                                    label: function(ctx) {
+                                    label: function (ctx) {
                                         const sum = ctx.dataset.data.reduce((a, b) => a + b, 0);
                                         const pct = Math.round((ctx.raw / sum) * 100);
                                         return ` ${ctx.label}: ${ctx.raw} ${unitName} (${pct}%)`;
@@ -3048,12 +3213,12 @@
 
             // Comprehensive stop words list
             const stopWords = new Set([
-                "the", "and", "a", "an", "of", "to", "in", "is", "for", "with", "that", "it", 
-                "on", "as", "by", "this", "from", "at", "or", "are", "be", "was", "were", "has", 
-                "have", "had", "which", "but", "not", "its", "also", "their", "more", "such", 
-                "into", "been", "other", "than", "will", "all", "can", "they", "them", "there", 
-                "over", "after", "about", "would", "could", "should", "between", "under", "both", 
-                "through", "where", "while", "out", "most", "some", "only", "well", "when", "what", 
+                "the", "and", "a", "an", "of", "to", "in", "is", "for", "with", "that", "it",
+                "on", "as", "by", "this", "from", "at", "or", "are", "be", "was", "were", "has",
+                "have", "had", "which", "but", "not", "its", "also", "their", "more", "such",
+                "into", "been", "other", "than", "will", "all", "can", "they", "them", "there",
+                "over", "after", "about", "would", "could", "should", "between", "under", "both",
+                "through", "where", "while", "out", "most", "some", "only", "well", "when", "what",
                 "these", "those", "each", "who", "whom", "how", "why", "within", "without", "just",
                 "up", "down", "then", "any", "like", "including", "per", "one", "two", "three",
                 "new", "used", "may", "using", "first", "since", "said", "very", "every", "many",
@@ -3089,8 +3254,8 @@
 
             // Color palette matching the dashboard theme
             const colorPalette = [
-                "#ea580c", "#2563eb", "#7cb342", "#ef4444", "#38bdf8", 
-                "#a855f7", "#65a30d", "#d97706", "#0284c7", "#e11d48", 
+                "#ea580c", "#2563eb", "#7cb342", "#ef4444", "#38bdf8",
+                "#a855f7", "#65a30d", "#d97706", "#0284c7", "#e11d48",
                 "#84cc16", "#f97316", "#8b5cf6", "#10b981", "#0ea5e9"
             ];
 
@@ -3136,9 +3301,9 @@
             const subtitleEl = document.getElementById('fs-chart-subtitle');
             const canvasEl = document.getElementById('fs-chart-canvas');
             const containerEl = document.getElementById('fs-chart-container');
-            
+
             if (!modal || !titleEl || !canvasEl || !containerEl) return;
-            
+
             if (fsChartInstance) {
                 fsChartInstance.destroy();
                 fsChartInstance = null;
@@ -3152,7 +3317,7 @@
                 containerEl.style.display = 'flex';
                 titleEl.innerHTML = 'Top Topics <span style="font-weight: 500; font-size: 0.9em; color: #6b7280;">| Word Frequency</span>';
                 subtitleEl.innerText = 'Calculated frequency of words across collection materials';
-                
+
                 // Clone the word cloud and scale up
                 const origCloud = document.getElementById('word-cloud-display');
                 if (origCloud) {
@@ -3192,7 +3357,7 @@
                     };
                     clonedConfig.options.responsive = true;
                     clonedConfig.options.maintainAspectRatio = false;
-                    
+
                     // Slightly larger font styling for fullscreen
                     if (clonedConfig.options.plugins && clonedConfig.options.plugins.legend) {
                         if (clonedConfig.options.plugins.legend.labels && clonedConfig.options.plugins.legend.labels.font) {
@@ -3227,82 +3392,117 @@
         loadCollection();
     </script>
 
-    <footer style="position: fixed; bottom: 0; left: 0; right: 0; margin: 0; padding: 10px 20px; font-size: 0.85rem; color: #888; background-color: var(--bg-color); border-top: 1px solid var(--border-color); z-index: 10000; width: 100%; box-sizing: border-box; font-family: 'Inter', -apple-system, sans-serif; box-shadow: 0 -2px 5px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center;">
+    <footer
+        style="position: fixed; bottom: 0; left: 0; right: 0; margin: 0; padding: 10px 20px; font-size: 0.85rem; color: #888; background-color: var(--bg-color); border-top: 1px solid var(--border-color); z-index: 10000; width: 100%; box-sizing: border-box; font-family: 'Inter', -apple-system, sans-serif; box-shadow: 0 -2px 5px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center;">
         <div style="width: 120px;"></div> <!-- Spacer for center alignment -->
-        <div style="text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; flex: 1;">
+        <div
+            style="text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; flex: 1;">
             {{VAULT_FOOTER_HTML}}
         </div>
         <div style="width: 120px; text-align: right;">
         </div>
-            <div style="position: absolute; right: 20px; display: flex; gap: 10px; align-items: center;">
-            <button class="theme-toggle" onclick="document.getElementById('share-url-input').value = window.location.href; document.getElementById('share-modal').style.display='flex'">Share</button>
-            <button class="theme-toggle" id="theme-toggle" style="font-size: 0.8rem; padding: 4px 8px;">Toggle Theme</button>
+        <div style="position: absolute; right: 20px; display: flex; gap: 10px; align-items: center;">
+            <button class="theme-toggle"
+                onclick="document.getElementById('share-url-input').value = window.location.href; document.getElementById('share-modal').style.display='flex'">Share</button>
+            <button class="theme-toggle" id="theme-toggle" style="font-size: 0.8rem; padding: 4px 8px;">Toggle
+                Theme</button>
         </div>
     </footer>
-    <div id="add-resource-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
-        <div style="background: var(--bg-color); padding: 22px; border-radius: 8px; width: 480px; max-width: 90%; border: 1px solid var(--border-color); box-shadow: 0 4px 16px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;">
-            <h3 style="margin-top: 0; margin-bottom: 12px; color: var(--text-color); font-size: 1.15rem;">Add Resource</h3>
-            
+    <div id="add-resource-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
+        <div
+            style="background: var(--bg-color); padding: 22px; border-radius: 8px; width: 480px; max-width: 90%; border: 1px solid var(--border-color); box-shadow: 0 4px 16px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;">
+            <h3 style="margin-top: 0; margin-bottom: 12px; color: var(--text-color); font-size: 1.15rem;">Add Resource
+            </h3>
+
             <!-- Ingest via URL -->
-            <p style="font-size: 0.9rem; margin-bottom: 6px; color: var(--text-color); font-weight: 500;">Enter the URL of the resource you want to ingest:</p>
-            <input type="text" id="add-resource-input" placeholder="https://..." style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--panel-bg); color: var(--text-color); font-family: inherit; font-size: 14px;" oninput="onResourceInputChanged()" onkeydown="if(event.key === 'Enter') document.getElementById('add-resource-submit').click()">
-            
+            <p style="font-size: 0.9rem; margin-bottom: 6px; color: var(--text-color); font-weight: 500;">Enter the URL
+                of the resource you want to ingest:</p>
+            <input type="text" id="add-resource-input" placeholder="https://..."
+                style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--panel-bg); color: var(--text-color); font-family: inherit; font-size: 14px;"
+                oninput="onResourceInputChanged()"
+                onkeydown="if(event.key === 'Enter') document.getElementById('add-resource-submit').click()">
+
             <!-- Local file upload option if PALEFIRE is True -->
-            <div id="add-resource-file-container" style="display: {{PALEFIRE_DISPLAY}}; flex-direction: column; margin-bottom: 14px; padding: 10px; border: 1px dashed var(--border-color); border-radius: 6px; background: rgba(128,128,128,0.05);">
-                <label style="font-size: 0.85rem; color: var(--text-color); font-weight: 500; margin-bottom: 6px; display: block;">Or upload local file (Image, PDF, Document):</label>
-                <input type="file" id="add-resource-file-input" onchange="onResourceFileChanged()" style="font-size: 0.85rem; color: var(--text-color); width: 100%;">
+            <div id="add-resource-file-container"
+                style="display: {{PALEFIRE_DISPLAY}}; flex-direction: column; margin-bottom: 14px; padding: 10px; border: 1px dashed var(--border-color); border-radius: 6px; background: rgba(128,128,128,0.05);">
+                <label
+                    style="font-size: 0.85rem; color: var(--text-color); font-weight: 500; margin-bottom: 6px; display: block;">Or
+                    upload local file (Image, PDF, Document):</label>
+                <input type="file" id="add-resource-file-input" onchange="onResourceFileChanged()"
+                    style="font-size: 0.85rem; color: var(--text-color); width: 100%;">
             </div>
 
             <!-- Collection Options -->
-            <div style="margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 6px; background: rgba(0,0,0,0.02);">
-                <label style="font-size: 0.85rem; color: var(--text-color); font-weight: 600; display: block; margin-bottom: 8px;">Collection Options:</label>
-                
+            <div
+                style="margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 6px; background: rgba(0,0,0,0.02);">
+                <label
+                    style="font-size: 0.85rem; color: var(--text-color); font-weight: 600; display: block; margin-bottom: 8px;">Collection
+                    Options:</label>
+
                 <div style="display: flex; flex-direction: column; gap: 8px;">
-                    <label style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
-                        <input type="radio" name="add-col-option" value="none" checked onchange="toggleCollectionInputs()">
+                    <label
+                        style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                        <input type="radio" name="add-col-option" value="none" checked
+                            onchange="toggleCollectionInputs()">
                         <span>Do not add to collection</span>
                     </label>
 
-                    <label style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <label
+                        style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
                         <input type="radio" name="add-col-option" value="existing" onchange="toggleCollectionInputs()">
                         <span>Add to existing collection</span>
                     </label>
                     <div id="add-col-existing-container" style="display: none; margin-left: 20px; margin-bottom: 4px;">
-                        <select id="add-resource-col-select" style="width: 100%; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); font-size: 0.85rem;">
+                        <select id="add-resource-col-select"
+                            style="width: 100%; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); font-size: 0.85rem;">
                             <option value="">Loading collections...</option>
                         </select>
                     </div>
 
-                    <label style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <label
+                        style="font-size: 0.82rem; color: var(--text-color); display: flex; align-items: center; gap: 6px; cursor: pointer;">
                         <input type="radio" name="add-col-option" value="new" onchange="toggleCollectionInputs()">
                         <span>Create new collection</span>
                     </label>
                     <div id="add-col-new-container" style="display: none; margin-left: 20px;">
-                        <input type="text" id="add-resource-new-col-name" placeholder="Collection name..." style="width: 100%; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); font-size: 0.85rem; box-sizing: border-box; margin-bottom: 4px;">
-                        <div style="font-size: 0.72rem; color: #888;">Suggested automatically from URL / filename, or customize as desired.</div>
+                        <input type="text" id="add-resource-new-col-name" placeholder="Collection name..."
+                            style="width: 100%; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); font-size: 0.85rem; box-sizing: border-box; margin-bottom: 4px;">
+                        <div style="font-size: 0.72rem; color: #888;">Suggested automatically from URL / filename, or
+                            customize as desired.</div>
                     </div>
                 </div>
             </div>
 
-            <label id="add-resource-vision-label" style="display: {{PALEFIRE_DISPLAY}}; align-items: center; gap: 8px; margin-bottom: 15px; font-size: 0.85rem; color: var(--text-color); cursor: pointer; user-select: none;">
+            <label id="add-resource-vision-label"
+                style="display: {{PALEFIRE_DISPLAY}}; align-items: center; gap: 8px; margin-bottom: 15px; font-size: 0.85rem; color: var(--text-color); cursor: pointer; user-select: none;">
                 <input type="checkbox" id="add-resource-vision" style="cursor: pointer; width: 15px; height: 15px;">
                 <span>Use Computer Vision</span>
             </label>
-            
+
             <div id="add-resource-progress-container" style="display: none; margin-bottom: 14px;">
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-color); margin-bottom: 6px; font-weight: 500;">
+                <div
+                    style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-color); margin-bottom: 6px; font-weight: 500;">
                     <span id="add-resource-status-text">Processing file with PaleFire OCR & Ingestion...</span>
                     <span id="add-resource-progress-percent">0%</span>
                 </div>
-                <div style="width: 100%; height: 8px; background: rgba(128,128,128,0.2); border-radius: 4px; overflow: hidden;">
-                    <div id="add-resource-progress-bar" style="width: 0%; height: 100%; background: #006bb3; transition: width 0.3s ease; border-radius: 4px;"></div>
+                <div
+                    style="width: 100%; height: 8px; background: rgba(128,128,128,0.2); border-radius: 4px; overflow: hidden;">
+                    <div id="add-resource-progress-bar"
+                        style="width: 0%; height: 100%; background: #006bb3; transition: width 0.3s ease; border-radius: 4px;">
+                    </div>
                 </div>
-                <div id="add-resource-status-subtext" style="font-size: 0.75rem; color: var(--text-color); opacity: 0.8; margin-top: 4px;">Uploading file...</div>
+                <div id="add-resource-status-subtext"
+                    style="font-size: 0.75rem; color: var(--text-color); opacity: 0.8; margin-top: 4px;">Uploading
+                    file...</div>
             </div>
-            <div id="add-resource-error" style="display: none; font-size: 0.85rem; color: #d32f2f; margin-bottom: 10px;"></div>
+            <div id="add-resource-error"
+                style="display: none; font-size: 0.85rem; color: #d32f2f; margin-bottom: 10px;"></div>
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                <button onclick="document.getElementById('add-resource-modal').style.display='none'" class="theme-toggle">Cancel</button>
-                <button id="add-resource-submit" onclick="submitAddResource()" style="background-color: #006bb3; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: 500;">Ingest</button>
+                <button onclick="document.getElementById('add-resource-modal').style.display='none'"
+                    class="theme-toggle">Cancel</button>
+                <button id="add-resource-submit" onclick="submitAddResource()"
+                    style="background-color: #006bb3; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: 500;">Ingest</button>
             </div>
         </div>
     </div>
@@ -3352,7 +3552,7 @@
             var modal = document.getElementById("add-resource-modal");
             if (!modal) return;
             modal.style.display = "flex";
-            setTimeout(function() {
+            setTimeout(function () {
                 var inp = document.getElementById("add-resource-input");
                 if (inp) inp.focus();
             }, 50);
@@ -3384,7 +3584,7 @@
             var select = document.getElementById("add-resource-col-select");
             if (!select) return;
             select.innerHTML = "<option value=>-- Select a collection --</option>";
-            cols.forEach(function(c) {
+            cols.forEach(function (c) {
                 var opt = document.createElement("option");
                 opt.value = c.id;
                 opt.textContent = c.name + (c.is_private ? " (Private)" : "");
@@ -3407,7 +3607,7 @@
         function suggestCollectionName() {
             var newColInp = document.getElementById("add-resource-new-col-name");
             if (!newColInp || (newColInp.value && newColInp.getAttribute("data-user-edited") === "true")) return;
-            
+
             var fileInput = document.getElementById("add-resource-file-input");
             var urlInput = document.getElementById("add-resource-input");
             var raw = "";
@@ -3434,7 +3634,7 @@
                         }
                     }
                     if (!name) {
-                        var parts = u.pathname.split("/").filter(function(p) { return p && !p.match(/\.(html|xhtml|php|asp)$/i); });
+                        var parts = u.pathname.split("/").filter(function (p) { return p && !p.match(/\.(html|xhtml|php|asp)$/i); });
                         if (parts.length > 0) {
                             name = parts[parts.length - 1].replace(/\.[a-zA-Z0-9]+$/, "").replace(/[^a-zA-Z0-9_-]/g, " ").trim();
                         }
@@ -3443,7 +3643,7 @@
                         var hostParts = u.hostname.split(".");
                         name = hostParts.length >= 2 ? hostParts[hostParts.length - 2] : u.hostname;
                     }
-                } catch(e) {
+                } catch (e) {
                     name = raw.replace(/[^a-zA-Z0-9_-]/g, " ").trim();
                 }
             } else {
@@ -3452,7 +3652,7 @@
             }
 
             if (name) {
-                name = name.split(/\s+/).map(function(w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
+                name = name.split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
                 newColInp.value = name;
             }
         }
@@ -3483,10 +3683,10 @@
                     try {
                         await fetch("/api/collections/" + encodeURIComponent(cid) + "/add", {
                             method: "POST",
-                            headers: {"Content-Type": "application/json"},
-                            body: JSON.stringify({docId: docId})
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ docId: docId })
                         });
-                    } catch(e) {
+                    } catch (e) {
                         console.error("Failed to add to existing collection:", e);
                     }
                 }
@@ -3497,14 +3697,14 @@
                     try {
                         await fetch("/api/collections", {
                             method: "POST",
-                            headers: {"Content-Type": "application/json"},
+                            headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({
                                 name: cname,
                                 description: "Created during ingestion of resource " + docId,
                                 items: [docId]
                             })
                         });
-                    } catch(e) {
+                    } catch (e) {
                         console.error("Failed to create new collection:", e);
                     }
                 }
@@ -3523,7 +3723,7 @@
             var progPercent = document.getElementById("add-resource-progress-percent");
             var progBar = document.getElementById("add-resource-progress-bar");
             var errBox = document.getElementById("add-resource-error");
-            
+
             if (fileInput && fileInput.files && fileInput.files.length > 0) {
                 btn.disabled = true;
                 btn.innerText = "Processing...";
@@ -3534,7 +3734,7 @@
                 if (progBar) progBar.style.width = "15%";
                 if (progPercent) progPercent.innerText = "15%";
 
-                var progressInterval = setInterval(function() {
+                var progressInterval = setInterval(function () {
                     var cur = parseInt(progBar ? progBar.style.width : "15") || 15;
                     if (cur < 35) {
                         cur += 5;
@@ -3557,46 +3757,46 @@
                     method: "POST",
                     body: formData
                 })
-                .then(function(r) { return r.json().then(function(data) { return {ok: r.ok, data: data}; }); })
-                .then(async function(res) {
-                    clearInterval(progressInterval);
-                    if (res.ok && res.data.redirect_url) {
-                        if (progBar) progBar.style.width = "100%";
-                        if (progPercent) progPercent.innerText = "100%";
-                        if (progSubtext) progSubtext.innerText = "Updating collection & redirecting to Vault...";
-                        
-                        var docId = res.data.redirect_url.split("/vault/doc/")[1];
-                        if (docId) {
-                            docId = docId.split("?")[0].split("#")[0].replace(/\.md$/, "");
-                            await handlePostIngestCollection(docId);
+                    .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+                    .then(async function (res) {
+                        clearInterval(progressInterval);
+                        if (res.ok && res.data.redirect_url) {
+                            if (progBar) progBar.style.width = "100%";
+                            if (progPercent) progPercent.innerText = "100%";
+                            if (progSubtext) progSubtext.innerText = "Updating collection & redirecting to Vault...";
+
+                            var docId = res.data.redirect_url.split("/vault/doc/")[1];
+                            if (docId) {
+                                docId = docId.split("?")[0].split("#")[0].replace(/\.md$/, "");
+                                await handlePostIngestCollection(docId);
+                            }
+                            setTimeout(function () {
+                                window.location.href = res.data.redirect_url;
+                            }, 400);
+                        } else {
+                            if (progContainer) progContainer.style.display = "none";
+                            if (errBox) {
+                                errBox.style.display = "block";
+                                errBox.innerText = "Error: " + (res.data.detail || "Upload failed");
+                            }
+                            btn.disabled = false;
+                            btn.innerText = "Ingest";
                         }
-                        setTimeout(function() {
-                            window.location.href = res.data.redirect_url;
-                        }, 400);
-                    } else {
+                    })
+                    .catch(function (err) {
+                        clearInterval(progressInterval);
                         if (progContainer) progContainer.style.display = "none";
                         if (errBox) {
                             errBox.style.display = "block";
-                            errBox.innerText = "Error: " + (res.data.detail || "Upload failed");
+                            errBox.innerText = "Upload error: " + err;
                         }
                         btn.disabled = false;
                         btn.innerText = "Ingest";
-                    }
-                })
-                .catch(function(err) {
-                    clearInterval(progressInterval);
-                    if (progContainer) progContainer.style.display = "none";
-                    if (errBox) {
-                        errBox.style.display = "block";
-                        errBox.innerText = "Upload error: " + err;
-                    }
-                    btn.disabled = false;
-                    btn.innerText = "Ingest";
-                });
+                    });
             } else if (urlInput && urlInput.value.trim()) {
                 var url = urlInput.value.trim();
                 var target = "/dataverse?url=" + encodeURIComponent(url) + (cv ? "&vision=true" : "");
-                
+
                 var opt = document.querySelector('input[name="add-col-option"]:checked');
                 var val = opt ? opt.value : "none";
                 if (val === "existing") {
@@ -3615,15 +3815,112 @@
         }
     </script>
     </div>
-    
-    <div id="add-text-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
-        <div style="background: var(--bg-color); padding: 20px; border-radius: 8px; width: 600px; max-width: 90%; border: 1px solid var(--border-color);">
+
+    <!-- Collection Annotations Modal -->
+    <div id="col-annotations-modal" onclick="if(event.target === this) this.style.display='none';"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:10002; justify-content:center; align-items:center;">
+        <div style="background:var(--bg-color); padding:24px; border-radius:8px; border:1px solid var(--border-color); max-width:680px; width:94%; max-height:88vh; overflow-y:auto; color:var(--text-color); box-shadow:0 8px 24px rgba(0,0,0,0.2);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <h2 style="margin:0; font-size:1.2rem;">📝 Collection Annotations</h2>
+                    <a id="col-ann-fullpage-link" href="#" target="_blank" style="font-size:0.8rem; color:var(--accent-color); text-decoration:none; font-weight:600;">Open Full Page ↗</a>
+                </div>
+                <button type="button" onclick="document.getElementById('col-annotations-modal').style.display='none'" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--text-color);">&times;</button>
+            </div>
+            <div style="margin-bottom:14px; padding:10px; background:var(--header-bg); border:1px solid var(--border-color); border-radius:6px; font-size:0.82rem;">
+                <strong>API Endpoint for AI Models:</strong>
+                <div style="display:flex; gap:8px; margin-top:6px;">
+                    <input type="text" id="col-ann-api-url" readonly style="flex:1; padding:6px 8px; background:var(--bg-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; font-family:monospace; font-size:0.78rem;">
+                    <button type="button" class="theme-toggle" onclick="navigator.clipboard.writeText(document.getElementById('col-ann-api-url').value); alert('API URL copied!');">Copy</button>
+                </div>
+            </div>
+            <div style="margin-bottom:16px; padding:14px; border:1px solid var(--border-color); border-radius:6px; background:var(--header-bg);">
+                <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                    <input type="text" id="col-ann-title" placeholder="Title (e.g. Unproven or speculative)" style="flex:2; min-width:180px; padding:7px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color);">
+                    <select id="col-ann-category" style="flex:1; min-width:150px; padding:7px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color);">
+                        <option value="all" selected>All</option>
+                        <option value="unproven">Unproven or speculative</option>
+                        <option value="note">Note</option>
+                        <option value="verified">Verified</option>
+                        <option value="warning">Warning / Caveat</option>
+                    </select>
+                    <select id="col-ann-model" style="flex:1; min-width:150px; padding:7px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color);">
+                        <option value="">Loading models...</option>
+                    </select>
+                </div>
+                <textarea id="col-ann-text" rows="5" placeholder="Enter annotation details, or optional custom instructions before clicking Analyze..." style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color); font-family:inherit; margin-bottom:8px;"></textarea>
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" id="btn-save-md-col-ann" onclick="saveCollectionAnnotationsMarkdown()" style="padding:7px 14px; background:#059669; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;" title="Save all collection annotations as a Markdown file in the Vault">💾 Save</button>
+                    <button type="button" id="btn-analyze-col-ann" onclick="analyzeCollectionAnnotations()" style="padding:7px 16px; background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;" title="Run the selected AI model across all documents in this collection to extract matching statements">⚡ Analyze</button>
+                    <button type="button" id="btn-save-col-ann" onclick="saveCollectionAnnotation()" style="padding:7px 16px; background:#d97706; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">Add Annotation</button>
+                </div>
+            </div>
+            <div id="col-annotations-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+        </div>
+    </div>
+
+    <!-- Connect to AI Modal -->
+    <div id="ai-transmit-modal" onclick="if(event.target === this) this.style.display='none';"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:10002; justify-content:center; align-items:center;">
+        <div
+            style="background:var(--bg-color); padding:28px; border-radius:8px; border:1px solid var(--border-color); max-width:460px; width:92%; color:var(--text-color); text-align:center; box-shadow:0 8px 24px rgba(0,0,0,0.2);">
+            <h2 style="margin-top:0; margin-bottom:8px;">Open in AI Assistant</h2>
+            <p style="margin-bottom:12px; font-size:0.9rem; opacity:0.85;">Download the ZIP with all datasets &amp;
+                instructions, or connect directly to your AI assistant:</p>
+            <div style="margin-bottom:14px;">
+                <button type="button" onclick="exportCroissant()"
+                    style="width:100%; padding:9px 14px; background:#28a745; color:#fff; border:none; border-radius:5px; cursor:pointer; font-weight:600; font-size:0.92rem; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+                    📦 Download Collection ZIP (All Datasets + Manifest)
+                </button>
+            </div>
+            <div
+                style="margin-bottom:16px; font-size:0.88rem; background:var(--header-bg); padding:10px; border-radius:4px; border:1px solid var(--border-color); text-align:left;">
+                <div style="margin-bottom:5px; font-weight:bold;">Open your AI Assistant and copy-paste:</div>
+                <div style="display:flex; gap:8px;">
+                    <input type="text" id="ai-prompt-input" readonly
+                        style="flex:1; padding:8px; background:var(--bg-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; font-family:monospace; font-size:0.8rem;" />
+                    <button type="button" class="theme-toggle"
+                        onclick="navigator.clipboard.writeText(document.getElementById('ai-prompt-input').value); alert('Prompt copied!');">Copy</button>
+                </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <button type="button"
+                    style="padding:10px; font-size:0.95rem; background:#3b82f6; color:#fff; border:none; border-radius:5px; cursor:pointer; font-weight:600;"
+                    onclick="window.location.href='claude://' + getCollectionZipUrl(); document.getElementById('ai-transmit-modal').style.display='none'">🤖
+                    Claude</button>
+                <button type="button"
+                    style="padding:10px; font-size:0.95rem; background:#3b82f6; color:#fff; border:none; border-radius:5px; cursor:pointer; font-weight:600;"
+                    onclick="window.location.href='cursor://' + getCollectionZipUrl(); document.getElementById('ai-transmit-modal').style.display='none'">💻
+                    Codex (Cursor)</button>
+                <button type="button"
+                    style="padding:10px; font-size:0.95rem; background:#3b82f6; color:#fff; border:none; border-radius:5px; cursor:pointer; font-weight:600;"
+                    onclick="window.location.href='manus://' + getCollectionZipUrl(); document.getElementById('ai-transmit-modal').style.display='none'">🦉
+                    Manus</button>
+                <button type="button"
+                    style="padding:10px; font-size:0.95rem; background:#3b82f6; color:#fff; border:none; border-radius:5px; cursor:pointer; font-weight:600;"
+                    onclick="window.location.href='lmstudio://' + getCollectionZipUrl(); document.getElementById('ai-transmit-modal').style.display='none'">🦙
+                    LM Studio</button>
+            </div>
+            <div style="margin-top:16px;">
+                <button type="button" class="theme-toggle"
+                    onclick="document.getElementById('ai-transmit-modal').style.display='none'">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="add-text-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
+        <div
+            style="background: var(--bg-color); padding: 20px; border-radius: 8px; width: 600px; max-width: 90%; border: 1px solid var(--border-color);">
             <h3 style="margin-top: 0; color: var(--text-color);">Add Text</h3>
-            <p style="font-size: 0.9rem; margin-bottom: 10px; color: var(--text-color);">Paste the text you want to ingest into the vault:</p>
-            <textarea id="add-text-input" placeholder="Enter text here..." style="width: 100%; height: 300px; padding: 8px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--panel-bg); color: var(--text-color); font-family: inherit; font-size: 14px;"></textarea>
+            <p style="font-size: 0.9rem; margin-bottom: 10px; color: var(--text-color);">Paste the text you want to
+                ingest into the vault:</p>
+            <textarea id="add-text-input" placeholder="Enter text here..."
+                style="width: 100%; height: 300px; padding: 8px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 4px; box-sizing: border-box; background: var(--panel-bg); color: var(--text-color); font-family: inherit; font-size: 14px;"></textarea>
             <div id="add-text-error" style="color: red; display: none; margin-bottom: 10px; font-size: 14px;"></div>
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                <button onclick="document.getElementById('add-text-modal').style.display='none'" class="theme-toggle">Cancel</button>
+                <button onclick="document.getElementById('add-text-modal').style.display='none'"
+                    class="theme-toggle">Cancel</button>
                 <button id="add-text-submit" onclick="
                     var btn = this;
                     var text = document.getElementById('add-text-input').value;
@@ -3650,46 +3947,69 @@
                         document.getElementById('add-text-error').innerText = e.message;
                         document.getElementById('add-text-error').style.display = 'block';
                     });
-                " style="background-color: #008855; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: 500;">Ingest</button>
+                "
+                    style="background-color: #008855; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: 500;">Ingest</button>
             </div>
         </div>
     </div>
-    
-    <div id="ai-transmit-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
-        <div style="background:var(--bg-color); padding:30px; border-radius:8px; border:1px solid var(--border-color); max-width:400px; width:90%; color:var(--text-color); text-align: center;">
+
+    <div id="ai-transmit-modal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
+        <div
+            style="background:var(--bg-color); padding:30px; border-radius:8px; border:1px solid var(--border-color); max-width:400px; width:90%; color:var(--text-color); text-align: center;">
             <h2 style="margin-top:0;">Open in AI Assistant</h2>
-            <p style="margin-bottom: 10px;">Select your installed AI assistant to analyze this Croissant JSON-LD data:</p>
-            <div style="margin-bottom: 20px; font-size: 0.9rem; background: var(--panel-bg); padding: 10px; border-radius: 4px; border: 1px solid var(--border-color); text-align: left;">
+            <p style="margin-bottom: 10px;">Select your installed AI assistant to analyze this Croissant JSON-LD data:
+            </p>
+            <div
+                style="margin-bottom: 20px; font-size: 0.9rem; background: var(--panel-bg); padding: 10px; border-radius: 4px; border: 1px solid var(--border-color); text-align: left;">
                 <div style="margin-bottom: 5px; font-weight: bold;">Open your AI Assistant and copy-paste:</div>
                 <div style="display: flex; gap: 10px;">
-                    <input type="text" id="ai-prompt-input" readonly style="flex: 1; padding: 8px; background: var(--bg-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; font-family: monospace;" />
-                    <button class="theme-toggle" onclick="navigator.clipboard.writeText(document.getElementById('ai-prompt-input').value); alert('Prompt copied!');">Copy</button>
+                    <input type="text" id="ai-prompt-input" readonly
+                        style="flex: 1; padding: 8px; background: var(--bg-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; font-family: monospace;" />
+                    <button class="theme-toggle"
+                        onclick="navigator.clipboard.writeText(document.getElementById('ai-prompt-input').value); alert('Prompt copied!');">Copy</button>
                 </div>
             </div>
             <div style="display:flex; flex-direction:column; gap:10px;">
-                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;" onclick="window.location.href='claude://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🤖 Claude</button>
-                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;" onclick="window.location.href='cursor://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">💻 Codex (Cursor)</button>
-                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;" onclick="window.location.href='manus://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🦉 Manus</button>
-                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;" onclick="window.location.href='lmstudio://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🦙 LM Studio</button>
+                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;"
+                    onclick="window.location.href='claude://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🤖
+                    Claude</button>
+                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;"
+                    onclick="window.location.href='cursor://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">💻
+                    Codex (Cursor)</button>
+                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;"
+                    onclick="window.location.href='manus://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🦉
+                    Manus</button>
+                <button class="popup-btn btn-blue" style="padding: 10px; font-size: 1rem;"
+                    onclick="window.location.href='lmstudio://' + window.location.href; document.getElementById('ai-transmit-modal').style.display='none'">🦙
+                    LM Studio</button>
             </div>
             <div style="margin-top: 20px;">
-                <button class="theme-toggle" onclick="document.getElementById('ai-transmit-modal').style.display='none'">Cancel</button>
+                <button class="theme-toggle"
+                    onclick="document.getElementById('ai-transmit-modal').style.display='none'">Cancel</button>
             </div>
         </div>
     </div>
-    
-    <div id="share-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
-        <div style="background:var(--bg-color); padding:30px; border-radius:8px; border:1px solid var(--border-color); max-width:500px; width:90%; color:var(--text-color);">
+
+    <div id="share-modal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
+        <div
+            style="background:var(--bg-color); padding:30px; border-radius:8px; border:1px solid var(--border-color); max-width:500px; width:90%; color:var(--text-color);">
             <h2 style="margin-top:0;">Open with External AI</h2>
-            <p>To analyze this document with <strong>Claude</strong>, <strong>Codex</strong>, or <strong>Manus</strong>, copy the exact URL below and paste it into their chat window:</p>
-            <input type="text" id="share-url-input" readonly style="width:100%; padding:10px; margin-bottom:20px; box-sizing:border-box; background:var(--panel-bg); border:1px solid var(--border-color); color:var(--text-color); border-radius:4px; font-family:monospace; font-size:1rem;" />
+            <p>To analyze this document with <strong>Claude</strong>, <strong>Codex</strong>, or <strong>Manus</strong>,
+                copy the exact URL below and paste it into their chat window:</p>
+            <input type="text" id="share-url-input" readonly
+                style="width:100%; padding:10px; margin-bottom:20px; box-sizing:border-box; background:var(--panel-bg); border:1px solid var(--border-color); color:var(--text-color); border-radius:4px; font-family:monospace; font-size:1rem;" />
             <div style="display:flex; justify-content:flex-end; gap:10px;">
-                <button class="theme-toggle" onclick="document.getElementById('share-modal').style.display='none'">Close</button>
-                <button class="theme-toggle" onclick="navigator.clipboard.writeText(document.getElementById('share-url-input').value); alert('URL Copied to clipboard!'); document.getElementById('share-modal').style.display='none';">Copy URL</button>
+                <button class="theme-toggle"
+                    onclick="document.getElementById('share-modal').style.display='none'">Close</button>
+                <button class="theme-toggle"
+                    onclick="navigator.clipboard.writeText(document.getElementById('share-url-input').value); alert('URL Copied to clipboard!'); document.getElementById('share-modal').style.display='none';">Copy
+                    URL</button>
             </div>
         </div>
     </div>
-    
+
     <!-- Fullscreen Chart Modal with Pop-up and Close Button -->
     <div id="chart-fullscreen-modal">
         <div class="fullscreen-chart-content">
@@ -3698,7 +4018,8 @@
                     <h3 class="fullscreen-chart-title" id="fs-chart-title">Chart Title</h3>
                     <span style="font-size: 0.85rem; color: #6b7280;" id="fs-chart-subtitle">Collection Analytics</span>
                 </div>
-                <button class="fullscreen-chart-close" onclick="closeFullscreenChart()" title="Close full screen (Esc)">&times;</button>
+                <button class="fullscreen-chart-close" onclick="closeFullscreenChart()"
+                    title="Close full screen (Esc)">&times;</button>
             </div>
             <div class="fullscreen-chart-body" id="fs-chart-body">
                 <canvas id="fs-chart-canvas" style="display:none; max-height: 100%; max-width: 100%;"></canvas>
@@ -3706,24 +4027,33 @@
             </div>
         </div>
     </div>
-    
-    
+
+
     <!-- Edit Collection Modal -->
-    <div id="edit-collection-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
-        <div style="background: var(--bg-color); padding: 20px; border-radius: 8px; width: 500px; max-width: 90%; border: 1px solid var(--border-color);">
+    <div id="edit-collection-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
+        <div
+            style="background: var(--bg-color); padding: 20px; border-radius: 8px; width: 500px; max-width: 90%; border: 1px solid var(--border-color);">
             <h3 style="margin-top: 0; color: var(--text-color);">Edit Collection</h3>
             <div style="margin-bottom: 15px;">
-                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Name</label>
-                <input type="text" id="edit-col-name" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color);">
+                <label
+                    style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Name</label>
+                <input type="text" id="edit-col-name"
+                    style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color);">
             </div>
             <div style="margin-bottom: 15px;">
-                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Description</label>
-                <textarea id="edit-col-desc" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); min-height: 100px;"></textarea>
+                <label
+                    style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Description</label>
+                <textarea id="edit-col-desc"
+                    style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); min-height: 100px;"></textarea>
             </div>
             <div style="margin-bottom: 15px;">
-                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Keywords</label>
-                <input type="text" id="edit-col-keywords" placeholder='e.g. misinformation, "fake news", "nap news"' style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color);">
-                <small style="display: block; margin-top: 4px; color: #888; font-size: 0.8rem;">Adding keywords queries the expert collection and adds matching materials automatically.</small>
+                <label
+                    style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Keywords</label>
+                <input type="text" id="edit-col-keywords" placeholder='e.g. misinformation, "fake news", "nap news"'
+                    style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color);">
+                <small style="display: block; margin-top: 4px; color: #888; font-size: 0.8rem;">Adding keywords queries
+                    the expert collection and adds matching materials automatically.</small>
             </div>
             <div style="margin-bottom: 15px; display: flex; gap: 20px; color: var(--text-color);">
                 <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
@@ -3737,38 +4067,54 @@
                 <strong>Owner:</strong> <span id="edit-col-owner"></span>
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                <button onclick="document.getElementById('edit-collection-modal').style.display='none'" style="padding: 8px 15px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">Cancel</button>
-                <button id="edit-col-save-btn" onclick="saveCollectionEdit()" style="padding: 8px 15px; background: var(--accent-color); color: white; border: none; border-radius: 4px; cursor: pointer;">Save</button>
+                <button onclick="document.getElementById('edit-collection-modal').style.display='none'"
+                    style="padding: 8px 15px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">Cancel</button>
+                <button id="edit-col-save-btn" onclick="saveCollectionEdit()"
+                    style="padding: 8px 15px; background: var(--accent-color); color: white; border: none; border-radius: 4px; cursor: pointer;">Save</button>
             </div>
         </div>
     </div>
 
-        <!-- Expert Modal -->
-    <div id="expert-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
-        <div style="background: var(--bg-color); padding: 20px; border-radius: 8px; width: 600px; max-width: 90%; border: 1px solid var(--border-color);">
+    <!-- Expert Modal -->
+    <div id="expert-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
+        <div
+            style="background: var(--bg-color); padding: 20px; border-radius: 8px; width: 600px; max-width: 90%; border: 1px solid var(--border-color);">
             <h3 style="margin-top: 0; color: var(--text-color);">Dataverse Expert Task</h3>
             <div style="margin-bottom: 15px; color: var(--text-color);">
                 <strong>Materials (Sources):</strong><br>
-                <div id="expert-materials" style="font-size: 0.9rem; margin-top: 5px; max-height: 100px; overflow-y: auto; background: var(--panel-bg); padding: 8px; border-radius: 4px; border: 1px solid var(--border-color);">
+                <div id="expert-materials"
+                    style="font-size: 0.9rem; margin-top: 5px; max-height: 100px; overflow-y: auto; background: var(--panel-bg); padding: 8px; border-radius: 4px; border: 1px solid var(--border-color);">
                 </div>
             </div>
             <div style="margin-bottom: 20px;">
-                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Message to Dataverse Expert:</label>
-                <textarea id="expert-msg" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); min-height: 120px;">Please populate the "Coffee Prices" subcollection using the sources listed above. Please prioritize the extraction of quantitative data regarding export volumes, price fluctuations tied to climate/tariffs, and the economic impact of production challenges (such as coffee rust) on the market value of Honduran coffee.</textarea>
+                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Message
+                    to Dataverse Expert:</label>
+                <textarea id="expert-msg"
+                    style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); min-height: 120px;">Please populate the "Coffee Prices" subcollection using the sources listed above. Please prioritize the extraction of quantitative data regarding export volumes, price fluctuations tied to climate/tariffs, and the economic impact of production challenges (such as coffee rust) on the market value of Honduran coffee.</textarea>
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                <button onclick="document.getElementById('expert-modal').style.display='none'" style="padding: 8px 15px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">Cancel</button>
-                <button id="expert-execute-btn" onclick="executeExpertTask()" style="padding: 8px 15px; background: var(--accent-color); color: white; border: none; border-radius: 4px; cursor: pointer;">Execute</button>
+                <button onclick="document.getElementById('expert-modal').style.display='none'"
+                    style="padding: 8px 15px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">Cancel</button>
+                <button id="expert-execute-btn" onclick="executeExpertTask()"
+                    style="padding: 8px 15px; background: var(--accent-color); color: white; border: none; border-radius: 4px; cursor: pointer;">Execute</button>
             </div>
         </div>
     </div>
     <!-- Geolocation Discovery Modal for Tabular Files -->
-    <div id="geolocation-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10003; justify-content: center; align-items: center; backdrop-filter: blur(3px);">
-        <div style="background: var(--bg-color); padding: 25px; border-radius: 10px; width: 850px; max-width: 94%; max-height: 85vh; display: flex; flex-direction: column; border: 1px solid var(--border-color); box-shadow: 0 16px 40px rgba(0,0,0,0.3);">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
+    <div id="geolocation-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10003; justify-content: center; align-items: center; backdrop-filter: blur(3px);">
+        <div
+            style="background: var(--bg-color); padding: 25px; border-radius: 10px; width: 850px; max-width: 94%; max-height: 85vh; display: flex; flex-direction: column; border: 1px solid var(--border-color); box-shadow: 0 16px 40px rgba(0,0,0,0.3);">
+            <div
+                style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
                 <div>
-                    <h3 style="margin: 0; color: var(--text-color); font-size: 1.25rem; display: flex; align-items: center; gap: 8px;">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                    <h3
+                        style="margin: 0; color: var(--text-color); font-size: 1.25rem; display: flex; align-items: center; gap: 8px;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2">
+                            <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
                         <span>Tabular Files & Geolocation Explorer</span>
                     </h3>
                     <div style="font-size: 0.85rem; color: #6b7280; margin-top: 4px;">
@@ -3778,41 +4124,78 @@
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <!-- Export dropdown button for Geolocation Explorer -->
                     <div style="position: relative; display: inline-block;">
-                        <button id="geo-export-btn" type="button" onclick="toggleGeoExportMenu(event)" style="display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; font-size: 0.82rem; font-weight: 500; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; transition: all 0.15s ease;" title="Export tabular files and geolocation mappings">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <button id="geo-export-btn" type="button" onclick="toggleGeoExportMenu(event)"
+                            style="display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; font-size: 0.82rem; font-weight: 500; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; transition: all 0.15s ease;"
+                            title="Export tabular files and geolocation mappings">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
                             <span>Export</span>
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
                         </button>
-                        <div id="geo-export-dropdown" style="display: none; position: absolute; right: 0; top: 100%; margin-top: 4px; background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); z-index: 10005; min-width: 175px; padding: 4px 0;">
-                            <a href="javascript:void(0)" onclick="exportGeoFilesCSV()" style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; color: var(--text-color); text-decoration: none; font-size: 0.82rem; font-weight: 500;" onmouseover="this.style.background='var(--panel-bg)';" onmouseout="this.style.background='transparent';">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line></svg>
+                        <div id="geo-export-dropdown"
+                            style="display: none; position: absolute; right: 0; top: 100%; margin-top: 4px; background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); z-index: 10005; min-width: 175px; padding: 4px 0;">
+                            <a href="javascript:void(0)" onclick="exportGeoFilesCSV()"
+                                style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; color: var(--text-color); text-decoration: none; font-size: 0.82rem; font-weight: 500;"
+                                onmouseover="this.style.background='var(--panel-bg)';"
+                                onmouseout="this.style.background='transparent';">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981"
+                                    stroke-width="2">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                                    <line x1="8" y1="17" x2="16" y2="17"></line>
+                                </svg>
                                 <span>CSV Format (.csv)</span>
                             </a>
-                            <a href="javascript:void(0)" onclick="exportGeoFilesJSON()" style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; color: var(--text-color); text-decoration: none; font-size: 0.82rem; font-weight: 500;" onmouseover="this.style.background='var(--panel-bg)';" onmouseout="this.style.background='transparent';">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><circle cx="10" cy="13" r="1"></circle><circle cx="14" cy="13" r="1"></circle></svg>
+                            <a href="javascript:void(0)" onclick="exportGeoFilesJSON()"
+                                style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; color: var(--text-color); text-decoration: none; font-size: 0.82rem; font-weight: 500;"
+                                onmouseover="this.style.background='var(--panel-bg)';"
+                                onmouseout="this.style.background='transparent';">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3b82f6"
+                                    stroke-width="2">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <circle cx="10" cy="13" r="1"></circle>
+                                    <circle cx="14" cy="13" r="1"></circle>
+                                </svg>
                                 <span>JSON Format (.json)</span>
                             </a>
                         </div>
                     </div>
-                    <button onclick="closeGeoLocationModal()" style="background: transparent; border: none; font-size: 1.5rem; color: var(--text-color); cursor: pointer; line-height: 1; padding: 0 4px;" title="Close modal">&times;</button>
+                    <button onclick="closeGeoLocationModal()"
+                        style="background: transparent; border: none; font-size: 1.5rem; color: var(--text-color); cursor: pointer; line-height: 1; padding: 0 4px;"
+                        title="Close modal">&times;</button>
                 </div>
             </div>
 
             <!-- Search and Filter Bar inside Modal -->
             <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap;">
                 <div style="flex: 1; min-width: 220px; position: relative;">
-                    <input type="text" id="geo-modal-search" placeholder="Filter by country, city, or file name (e.g. Chile, Beijing, Indonesia)..." oninput="filterGeoModalFiles()" style="width: 100%; box-sizing: border-box; padding: 8px 12px; font-size: 0.88rem; border: 1px solid var(--border-color); border-radius: 6px; background: var(--panel-bg); color: var(--text-color); outline: none;">
+                    <input type="text" id="geo-modal-search"
+                        placeholder="Filter by country, city, or file name (e.g. Chile, Beijing, Indonesia)..."
+                        oninput="filterGeoModalFiles()"
+                        style="width: 100%; box-sizing: border-box; padding: 8px 12px; font-size: 0.88rem; border: 1px solid var(--border-color); border-radius: 6px; background: var(--panel-bg); color: var(--text-color); outline: none;">
                 </div>
-                <div id="geo-location-quick-tags" style="display: flex; gap: 5px; flex-wrap: wrap; align-items: center;">
+                <div id="geo-location-quick-tags"
+                    style="display: flex; gap: 5px; flex-wrap: wrap; align-items: center;">
                     <!-- Location pill tags inserted dynamically -->
                 </div>
             </div>
 
             <!-- Files and Locations Table / Container -->
-            <div style="flex: 1; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px; margin-bottom: 15px; background: var(--panel-bg);">
+            <div
+                style="flex: 1; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px; margin-bottom: 15px; background: var(--panel-bg);">
                 <table style="width: 100%; border-collapse: collapse; font-size: 0.86rem; text-align: left;">
                     <thead>
-                        <tr style="background: var(--header-bg); border-bottom: 2px solid var(--border-color); color: var(--text-color);">
+                        <tr
+                            style="background: var(--header-bg); border-bottom: 2px solid var(--border-color); color: var(--text-color);">
                             <th style="padding: 10px 14px; width: 32%;">Tabular File</th>
                             <th style="padding: 10px 14px; width: 28%;">Geographic Coverage</th>
                             <th style="padding: 10px 14px; width: 22%;">Dataset</th>
@@ -3821,111 +4204,151 @@
                         </tr>
                     </thead>
                     <tbody id="geo-modal-table-body">
-                        <tr><td colspan="5" style="text-align: center; padding: 30px; color: #6b7280;">Loading tabular files...</td></tr>
+                        <tr>
+                            <td colspan="5" style="text-align: center; padding: 30px; color: #6b7280;">Loading tabular
+                                files...</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
 
             <!-- Modal Footer -->
-            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 12px;">
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 12px;">
                 <div id="geo-modal-footer-stats" style="font-size: 0.85rem; color: #6b7280; font-weight: 500;">
                     0 tabular files found
                 </div>
                 <div style="display: flex; gap: 8px;">
-                    <button onclick="closeGeoLocationModal()" style="padding: 7px 16px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 5px; cursor: pointer; font-size: 0.85rem;">Close</button>
-                    <button onclick="closeGeoLocationModal(); switchCollectionView('variables');" style="padding: 7px 16px; background: #10b981; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 0.85rem; font-weight: 500;">View All Variables &rarr;</button>
+                    <button onclick="closeGeoLocationModal()"
+                        style="padding: 7px 16px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 5px; cursor: pointer; font-size: 0.85rem;">Close</button>
+                    <button onclick="closeGeoLocationModal(); switchCollectionView('variables');"
+                        style="padding: 7px 16px; background: #10b981; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 0.85rem; font-weight: 500;">View
+                        All Variables &rarr;</button>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Analyze Modal with Progress Bar -->
-    <div id="analyze-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10002; justify-content: center; align-items: center; backdrop-filter: blur(2px);">
-        <div style="background: var(--bg-color); padding: 25px; border-radius: 8px; width: 650px; max-width: 92%; border: 1px solid var(--border-color); box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+    <div id="analyze-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10002; justify-content: center; align-items: center; backdrop-filter: blur(2px);">
+        <div
+            style="background: var(--bg-color); padding: 25px; border-radius: 8px; width: 650px; max-width: 92%; border: 1px solid var(--border-color); box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                <h3 style="margin: 0; color: var(--text-color); font-size: 1.25rem; display: flex; align-items: center; gap: 8px;">
+                <h3
+                    style="margin: 0; color: var(--text-color); font-size: 1.25rem; display: flex; align-items: center; gap: 8px;">
                     <span style="font-size: 1.4rem;">🔬</span> Analyze Collection & Produce CDIF
                 </h3>
-                <button onclick="closeAnalyzeModal()" style="background: transparent; border: none; font-size: 1.3rem; color: var(--text-color); cursor: pointer; line-height: 1;">&times;</button>
+                <button onclick="closeAnalyzeModal()"
+                    style="background: transparent; border: none; font-size: 1.3rem; color: var(--text-color); cursor: pointer; line-height: 1;">&times;</button>
             </div>
-            
+
             <p style="color: var(--text-color); opacity: 0.85; font-size: 0.95rem; margin-top: 0; margin-bottom: 20px;">
-                Extracts and converts all tabular files (CSV, STATA, XLS/XLSX, TSV, SPSS, Parquet) across datasets into standard CDIF (DDI-CDI JSON-LD) and caches them in the CDIF variables registry.
+                Extracts and converts all tabular files (CSV, STATA, XLS/XLSX, TSV, SPSS, Parquet) across datasets into
+                standard CDIF (DDI-CDI JSON-LD) and caches them in the CDIF variables registry.
             </p>
 
             <!-- Existing CDIF Presence Alert (shown if CDIF variables are already cached) -->
-            <div id="analyze-cdif-presence-alert" style="display: none; margin-bottom: 15px; padding: 12px 16px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; font-size: 0.9rem; color: #065f46; align-items: center; justify-content: space-between; gap: 10px;">
+            <div id="analyze-cdif-presence-alert"
+                style="display: none; margin-bottom: 15px; padding: 12px 16px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; font-size: 0.9rem; color: #065f46; align-items: center; justify-content: space-between; gap: 10px;">
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <span style="font-size: 1.2rem;">✅</span>
                     <span id="analyze-cdif-presence-text">CDIF variables already cached for this collection.</span>
                 </div>
-                <button onclick="closeAnalyzeModal(); switchCollectionView('variables');" style="padding: 5px 12px; background: #059669; color: white; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; font-size: 0.82rem; white-space: nowrap;">
+                <button onclick="closeAnalyzeModal(); switchCollectionView('variables');"
+                    style="padding: 5px 12px; background: #059669; color: white; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; font-size: 0.82rem; white-space: nowrap;">
                     View Variables &rarr;
                 </button>
             </div>
 
             <!-- Stats Header -->
-            <div id="analyze-stats-box" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; background: var(--panel-bg); padding: 12px; border-radius: 6px; border: 1px solid var(--border-color); text-align: center;">
+            <div id="analyze-stats-box"
+                style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; background: var(--panel-bg); padding: 12px; border-radius: 6px; border: 1px solid var(--border-color); text-align: center;">
                 <div>
-                    <div style="font-size: 0.75rem; color: var(--text-color); opacity: 0.7; text-transform: uppercase;">Total Files</div>
-                    <div id="analyze-total-files" style="font-size: 1.25rem; font-weight: bold; color: var(--text-color);">-</div>
+                    <div style="font-size: 0.75rem; color: var(--text-color); opacity: 0.7; text-transform: uppercase;">
+                        Total Files</div>
+                    <div id="analyze-total-files"
+                        style="font-size: 1.25rem; font-weight: bold; color: var(--text-color);">-</div>
                 </div>
                 <div>
-                    <div style="font-size: 0.75rem; color: var(--text-color); opacity: 0.7; text-transform: uppercase;">Processed</div>
-                    <div id="analyze-processed-files" style="font-size: 1.25rem; font-weight: bold; color: var(--accent-color);">0</div>
+                    <div style="font-size: 0.75rem; color: var(--text-color); opacity: 0.7; text-transform: uppercase;">
+                        Processed</div>
+                    <div id="analyze-processed-files"
+                        style="font-size: 1.25rem; font-weight: bold; color: var(--accent-color);">0</div>
                 </div>
                 <div>
-                    <div style="font-size: 0.75rem; color: var(--text-color); opacity: 0.7; text-transform: uppercase;">Successful</div>
-                    <div id="analyze-success-files" style="font-size: 1.25rem; font-weight: bold; color: #28a745;">0</div>
+                    <div style="font-size: 0.75rem; color: var(--text-color); opacity: 0.7; text-transform: uppercase;">
+                        Successful</div>
+                    <div id="analyze-success-files" style="font-size: 1.25rem; font-weight: bold; color: #28a745;">0
+                    </div>
                 </div>
                 <div>
-                    <div style="font-size: 0.75rem; color: var(--text-color); opacity: 0.7; text-transform: uppercase;">Failed</div>
-                    <div id="analyze-failed-files" style="font-size: 1.25rem; font-weight: bold; color: #dc3545;">0</div>
+                    <div style="font-size: 0.75rem; color: var(--text-color); opacity: 0.7; text-transform: uppercase;">
+                        Failed</div>
+                    <div id="analyze-failed-files" style="font-size: 1.25rem; font-weight: bold; color: #dc3545;">0
+                    </div>
                 </div>
             </div>
 
             <!-- Progress Bar Container -->
             <div style="margin-bottom: 12px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-color);">
-                    <span id="analyze-status-label" style="font-weight: 500;">Calculating files to be processed...</span>
+                <div
+                    style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-color);">
+                    <span id="analyze-status-label" style="font-weight: 500;">Calculating files to be
+                        processed...</span>
                     <span id="analyze-percent-label" style="font-weight: bold; color: var(--accent-color);">0%</span>
                 </div>
-                <div style="width: 100%; height: 18px; background: var(--border-color); border-radius: 9px; overflow: hidden; position: relative;">
-                    <div id="analyze-progress-fill" style="width: 0%; height: 100%; background: linear-gradient(90deg, #007bff, #28a745); transition: width 0.3s ease; border-radius: 9px;"></div>
+                <div
+                    style="width: 100%; height: 18px; background: var(--border-color); border-radius: 9px; overflow: hidden; position: relative;">
+                    <div id="analyze-progress-fill"
+                        style="width: 0%; height: 100%; background: linear-gradient(90deg, #007bff, #28a745); transition: width 0.3s ease; border-radius: 9px;">
+                    </div>
                 </div>
             </div>
 
             <!-- Current File / Details Activity Stream -->
             <div style="margin-bottom: 20px;">
-                <div style="font-size: 0.8rem; color: var(--text-color); opacity: 0.7; margin-bottom: 4px;">Activity Log:</div>
-                <div id="analyze-log-list" style="font-family: monospace; font-size: 0.8rem; background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; max-height: 150px; overflow-y: auto; color: var(--text-color);">
+                <div style="font-size: 0.8rem; color: var(--text-color); opacity: 0.7; margin-bottom: 4px;">Activity
+                    Log:</div>
+                <div id="analyze-log-list"
+                    style="font-family: monospace; font-size: 0.8rem; background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; max-height: 150px; overflow-y: auto; color: var(--text-color);">
                     <div style="opacity: 0.6;">Waiting to start analysis...</div>
                 </div>
             </div>
 
             <!-- Action Buttons -->
             <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
-                <button id="analyze-close-btn" onclick="closeAnalyzeModal()" style="padding: 8px 16px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">Close</button>
-                <button id="analyze-view-vars-btn" onclick="closeAnalyzeModal(); switchCollectionView('variables');" style="display: none; padding: 8px 18px; background: #059669; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; align-items: center; gap: 6px;">
+                <button id="analyze-close-btn" onclick="closeAnalyzeModal()"
+                    style="padding: 8px 16px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">Close</button>
+                <button id="analyze-view-vars-btn" onclick="closeAnalyzeModal(); switchCollectionView('variables');"
+                    style="display: none; padding: 8px 18px; background: #059669; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; align-items: center; gap: 6px;">
                     <span>View CDIF Variables &rarr;</span>
                 </button>
-                <button id="analyze-start-btn" onclick="startAnalysis()" style="padding: 8px 18px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 6px;">
+                <button id="analyze-start-btn" onclick="startAnalysis()"
+                    style="padding: 8px 18px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 6px;">
                     <span>Start Analysis</span>
                 </button>
-                <button id="analyze-bg-btn" onclick="continueAnalysisInBackground()" style="display: none; padding: 8px 18px; background: #6366f1; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; align-items: center; gap: 6px;" title="Close modal and keep analysis running with progress bar in toolbar">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                <button id="analyze-bg-btn" onclick="continueAnalysisInBackground()"
+                    style="display: none; padding: 8px 18px; background: #6366f1; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; align-items: center; gap: 6px;"
+                    title="Close modal and keep analysis running with progress bar in toolbar">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                        <polyline points="15 3 21 3 21 9"></polyline>
+                        <line x1="10" y1="14" x2="21" y2="3"></line>
+                    </svg>
                     <span>Continue in background</span>
                 </button>
             </div>
         </div>
     </div>
-    
+
     <script>
         const toggleBtn = document.getElementById('theme-toggle');
         if (toggleBtn) {
             toggleBtn.addEventListener('click', () => {
-                const isDark = document.documentElement.getAttribute('data-theme') === 'dark' || 
-                             (!document.documentElement.hasAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                const isDark = document.documentElement.getAttribute('data-theme') === 'dark' ||
+                    (!document.documentElement.hasAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
                 document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
             });
         }
@@ -3934,7 +4357,7 @@
             if (!currentCollectionData) return;
             document.getElementById('edit-col-name').value = currentCollectionData.name || '';
             document.getElementById('edit-col-desc').value = currentCollectionData.description || '';
-            
+
             // Format existing keywords if available
             let kwVal = '';
             if (currentCollectionData.keywords) {
@@ -3947,18 +4370,18 @@
                 kwVal = currentCollectionData.query;
             }
             document.getElementById('edit-col-keywords').value = kwVal;
-            
+
             document.getElementById('edit-col-private').checked = !!currentCollectionData.is_private;
             document.getElementById('edit-col-super').checked = !!currentCollectionData.is_supercollection;
             document.getElementById('edit-col-owner').innerText = currentCollectionData.owner || 'None';
             document.getElementById('edit-collection-modal').style.display = 'flex';
         }
-        
+
         async function saveCollectionEdit() {
             const btn = document.getElementById('edit-col-save-btn');
             btn.disabled = true;
             btn.innerText = 'Saving...';
-            
+
             const payload = {
                 name: document.getElementById('edit-col-name').value,
                 description: document.getElementById('edit-col-desc').value,
@@ -3966,14 +4389,14 @@
                 is_private: document.getElementById('edit-col-private').checked,
                 is_supercollection: document.getElementById('edit-col-super').checked
             };
-            
+
             try {
                 const res = await fetch('/api/collections/' + colId, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
-                
+
                 if (res.ok) {
                     const result = await res.json();
                     document.getElementById('edit-collection-modal').style.display = 'none';
@@ -3993,13 +4416,256 @@
                 btn.innerText = 'Save';
             }
         }
-        
-        function exportCroissant() {
+
+        async function loadColAnnotationModels() {
+            const sel = document.getElementById('col-ann-model');
+            if (!sel || sel.dataset.loaded === '1') return;
+            try {
+                const res = await fetch('/vault/models');
+                const data = await res.json();
+                const models = data.data || data.models || [];
+                if (models.length) {
+                    sel.innerHTML = models.map(m => {
+                        const name = (typeof m === 'string') ? m : (m.id || m.name || m.model || '');
+                        return `<option value="${name}">${name}</option>`;
+                    }).join('');
+                    sel.dataset.loaded = '1';
+                } else {
+                    sel.innerHTML = '<option value="gemma4:e4b">gemma4:e4b</option>';
+                }
+            } catch (e) {
+                sel.innerHTML = '<option value="gemma4:e4b">gemma4:e4b</option>';
+            }
+        }
+
+        async function saveCollectionAnnotationsMarkdown() {
+            const btn = document.getElementById('btn-save-md-col-ann');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Saving...';
+            }
+            try {
+                const res = await fetch('/api/collections/' + encodeURIComponent(colId) + '/annotations/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+                if (data.url) {
+                    window.open(data.url, '_blank');
+                }
+            } catch (err) {
+                alert('Failed to save Markdown file: ' + err.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = '💾 Save';
+                }
+            }
+        }
+
+        async function analyzeCollectionAnnotations() {
+            const titleEl = document.getElementById('col-ann-title');
+            const catEl = document.getElementById('col-ann-category');
+            const modelEl = document.getElementById('col-ann-model');
+            const textEl = document.getElementById('col-ann-text');
+            const btn = document.getElementById('btn-analyze-col-ann');
+            const selectedCat = catEl ? catEl.value : 'all';
+            const categoriesToRun = (selectedCat === 'all')
+                ? [
+                    { value: 'unproven', label: 'Unproven or speculative' },
+                    { value: 'note', label: 'Note' },
+                    { value: 'verified', label: 'Verified' },
+                    { value: 'warning', label: 'Warning / Caveat' }
+                ]
+                : [{ value: selectedCat, label: (titleEl && titleEl.value.trim()) || (catEl && catEl.options[catEl.selectedIndex].text) || selectedCat }];
+
+            if (btn) btn.disabled = true;
+            try {
+                for (let i = 0; i < categoriesToRun.length; i++) {
+                    const c = categoriesToRun[i];
+                    if (btn) {
+                        btn.textContent = categoriesToRun.length > 1
+                            ? `Analyzing (${i + 1}/${categoriesToRun.length})...`
+                            : 'Analyzing...';
+                    }
+                    const res = await fetch('/api/collections/' + encodeURIComponent(colId) + '/annotations/analyze', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            model: modelEl ? modelEl.value : '',
+                            category: c.value,
+                            title: c.label,
+                            prompt: textEl ? textEl.value.trim() : ''
+                        })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+                    await loadCollectionAnnotations();
+                }
+                if (textEl) textEl.value = '';
+            } catch (err) {
+                alert('Analyze failed: ' + err.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = '⚡ Analyze';
+                }
+            }
+        }
+
+        async function openCollectionAnnotationsModal() {
+            if (!colId) return;
+            const modal = document.getElementById('col-annotations-modal');
+            const apiInput = document.getElementById('col-ann-api-url');
+            if (apiInput) apiInput.value = window.location.origin + '/api/collections/' + encodeURIComponent(colId) + '/annotations';
+            const fpLink = document.getElementById('col-ann-fullpage-link');
+            if (fpLink) fpLink.href = '/annotations/' + encodeURIComponent(colId);
+            if (modal) modal.style.display = 'flex';
+            loadColAnnotationModels();
+            await loadCollectionAnnotations();
+        }
+
+        async function loadCollectionAnnotations() {
+            const listDiv = document.getElementById('col-annotations-list');
+            if (!listDiv) return;
+            listDiv.innerHTML = '<div style="opacity:0.7; text-align:center; padding:12px;">Loading annotations...</div>';
+            try {
+                const res = await fetch('/api/collections/' + encodeURIComponent(colId) + '/annotations');
+                const data = await res.json();
+                const anns = data.annotations || [];
+                if (!anns.length) {
+                    listDiv.innerHTML = '<div style="opacity:0.65; text-align:center; padding:14px;">No collection annotations yet.</div>';
+                    return;
+                }
+                listDiv.innerHTML = anns.map(a => {
+                    const safeTitle = (a.title || a.category || 'Annotation').replace(/</g, '&lt;');
+                    const safeText = (a.text || '').replace(/</g, '&lt;').replace(/\n/g, '<br>');
+                    const meta = [a.category, a.author, a.ai_model, a.created_at ? new Date(a.created_at).toLocaleString() : ''].filter(Boolean).join(' · ');
+                    return `<div style="padding:12px; border:1px solid var(--border-color); border-radius:6px; background:var(--bg-color);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                            <strong style="font-size:0.95rem;">${safeTitle}</strong>
+                            <button type="button" onclick="deleteCollectionAnnotation('${a.id}')" style="background:none; border:1px solid var(--border-color); color:#dc2626; border-radius:4px; padding:2px 8px; cursor:pointer; font-size:0.75rem;">Delete</button>
+                        </div>
+                        <div style="font-size:0.76rem; opacity:0.7; margin-bottom:8px;">${meta}</div>
+                        <div style="font-size:0.88rem; line-height:1.5;">${safeText}</div>
+                    </div>`;
+                }).join('');
+            } catch (err) {
+                listDiv.innerHTML = '<div style="color:#dc2626; padding:10px;">Failed to load annotations.</div>';
+            }
+        }
+
+        async function saveCollectionAnnotation() {
+            const titleEl = document.getElementById('col-ann-title');
+            const catEl = document.getElementById('col-ann-category');
+            const modelEl = document.getElementById('col-ann-model');
+            const textEl = document.getElementById('col-ann-text');
+            const btn = document.getElementById('btn-save-col-ann');
+            const text = textEl ? textEl.value.trim() : '';
+            if (!text) {
+                alert('Please enter annotation text.');
+                if (textEl) textEl.focus();
+                return;
+            }
+            if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+            try {
+                const res = await fetch('/api/collections/' + encodeURIComponent(colId) + '/annotations', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        title: (titleEl && titleEl.value.trim()) || (catEl && catEl.options[catEl.selectedIndex].text) || 'Annotation',
+                        category: catEl ? catEl.value : 'note',
+                        ai_model: modelEl ? modelEl.value.trim() : '',
+                        text: text
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+                if (titleEl) titleEl.value = '';
+                if (textEl) textEl.value = '';
+                await loadCollectionAnnotations();
+            } catch (err) {
+                alert('Failed to save annotation: ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Add Annotation'; }
+            }
+        }
+
+        async function deleteCollectionAnnotation(annId) {
+            if (!confirm('Delete this annotation?')) return;
+            try {
+                await fetch('/api/collections/' + encodeURIComponent(colId) + '/annotations/' + encodeURIComponent(annId), { method: 'DELETE' });
+                await loadCollectionAnnotations();
+            } catch (err) {
+                alert('Failed to delete annotation.');
+            }
+        }
+
+        function getCollectionZipUrl() {
+            return window.location.origin + '/api/collections/' + encodeURIComponent(colId) + '/export/zip';
+        }
+
+        function openCollectionAiModal() {
             if (!colId) {
                 alert('No collection ID found.');
                 return;
             }
-            window.open('/api/collections/' + colId + '/export', '_blank');
+            const croissantUrl = window.location.origin + '/api/collections/' + encodeURIComponent(colId) + '/croissant.jsonld';
+            const promptText = `Analyze this Semantic Croissant 1.1 JSON-LD collection (contains all datasets and all files inline in distribution): ${croissantUrl}`;
+            const input = document.getElementById('ai-prompt-input');
+            if (input) input.value = promptText;
+            const modal = document.getElementById('ai-transmit-modal');
+            if (modal) modal.style.display = 'flex';
+        }
+
+        async function exportCroissant() {
+            if (!colId) {
+                alert('No collection ID found.');
+                return;
+            }
+            const btn = document.getElementById('btn-export-col-zip');
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.style.opacity = '0.75';
+                btn.innerHTML = '<span>Exporting...</span>';
+            }
+            try {
+                const res = await fetch('/api/collections/' + encodeURIComponent(colId) + '/export/zip');
+                if (!res.ok) {
+                    let errMsg = `Export failed (HTTP ${res.status})`;
+                    try {
+                        const errData = await res.json();
+                        if (errData && errData.error) errMsg = errData.error;
+                    } catch (_) { }
+                    throw new Error(errMsg);
+                }
+                const blob = await res.blob();
+                let downloadName = `CDIF_Collection_${colId}.ZIP`;
+                const cd = res.headers.get('Content-Disposition') || '';
+                const fnMatch = cd.match(/filename="?([^";\n]+)"?/i);
+                if (fnMatch && fnMatch[1]) {
+                    downloadName = fnMatch[1].trim();
+                }
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = downloadName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+            } catch (err) {
+                console.error('Collection ZIP export error:', err);
+                alert(err.message || 'Failed to export collection ZIP.');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    btn.innerHTML = originalHtml;
+                }
+            }
         }
 
         let analyzeAbortController = null;
@@ -4028,7 +4694,7 @@
             const alertBox = document.getElementById('analyze-cdif-presence-alert');
             const alertText = document.getElementById('analyze-cdif-presence-text');
             const viewVarsBtn = document.getElementById('analyze-view-vars-btn');
-            
+
             if (cachedVariablesData && cachedVariablesData.total_variables > 0) {
                 if (alertBox) {
                     alertBox.style.display = 'flex';
@@ -4050,7 +4716,7 @@
             document.getElementById('analyze-success-files').innerText = '0';
             document.getElementById('analyze-failed-files').innerText = '0';
             document.getElementById('analyze-status-label').innerText = 'Ready to analyze tabular files';
-            
+
             const startBtn = document.getElementById('analyze-start-btn');
             startBtn.disabled = false;
             startBtn.innerHTML = '<span>Start Analysis</span>';
@@ -4070,7 +4736,7 @@
             if (isAnalysisRunning && analyzeAbortController) {
                 try {
                     analyzeAbortController.abort();
-                } catch (e) {}
+                } catch (e) { }
                 analyzeAbortController = null;
             }
             isAnalysisRunning = false;
@@ -4137,7 +4803,7 @@
             logList.innerHTML = '<div style="color: var(--accent-color);">🔍 Inspecting collection datasets and discovering tabular distributions...</div>';
 
             if (analyzeAbortController) {
-                try { analyzeAbortController.abort(); } catch (e) {}
+                try { analyzeAbortController.abort(); } catch (e) { }
             }
             analyzeAbortController = new AbortController();
 
@@ -4168,7 +4834,7 @@
                         if (trimmed.startsWith('data: ')) {
                             try {
                                 const evt = JSON.parse(trimmed.substring(6));
-                                
+
                                 if (evt.type === 'init') {
                                     totalEl.innerText = evt.total_tabular_files;
                                     statusLabel.innerText = `Found ${evt.total_tabular_files} tabular files across ${evt.total_datasets} datasets. Processing...`;
@@ -4203,7 +4869,7 @@
                                     const tagText = evt.current_status === 'cached' ? 'CACHED' : (isSuccess ? 'SUCCESS' : 'FAILED');
                                     const errDetail = (!isSuccess && evt.result) ? (evt.result.details || evt.result.error || '') : '';
                                     const errSnippet = errDetail ? ` <span style="color:#6b7280; font-size:0.75rem;">(${escapeHtml(errDetail.slice(0, 90))})</span>` : '';
-                                    
+
                                     entry.innerHTML = `<span style="color:${tagColor}; font-weight:bold;">[${tagText}]</span> ${escapeHtml(evt.current_file)}${errSnippet}`;
                                     logList.appendChild(entry);
                                     logList.scrollTop = logList.scrollHeight;
@@ -4276,7 +4942,7 @@
             if (!confirm(`Are you sure you want to drop the collection "${currentCollectionData.name}"? This action cannot be undone.`)) {
                 return;
             }
-            
+
             try {
                 const res = await fetch('/api/collections/' + colId, {
                     method: 'DELETE'
@@ -4292,9 +4958,9 @@
                 alert('Error dropping collection: ' + e);
             }
         }
-        
+
         let expertSubColName = "Coffee Prices";
-        
+
         function openExpertModal(subColName, expertMsg) {
             if (subColName) {
                 expertSubColName = subColName;
@@ -4305,10 +4971,10 @@
             } else {
                 msgArea.value = `Please populate the "${expertSubColName}" subcollection using the sources listed above. Please prioritize the extraction of quantitative data regarding export volumes, price fluctuations tied to climate/tariffs, and the economic impact of production challenges (such as coffee rust) on the market value of Honduran coffee.`;
             }
-            
+
             const materialsDiv = document.getElementById('expert-materials');
             materialsDiv.innerHTML = '';
-            
+
             if (currentCollectionData && currentCollectionData.resolved_items && currentCollectionData.resolved_items.length > 0) {
                 currentCollectionData.resolved_items.forEach(item => {
                     const div = document.createElement('div');
@@ -4319,7 +4985,7 @@
             } else {
                 materialsDiv.innerHTML = '<i>No items in the current collection.</i>';
             }
-            
+
             document.getElementById('expert-modal').style.display = 'flex';
         }
 
@@ -4327,9 +4993,9 @@
             const btn = document.getElementById('expert-execute-btn');
             btn.disabled = true;
             btn.innerText = 'Executing...';
-            
+
             const msg = document.getElementById('expert-msg').value;
-            
+
             const payload = {
                 name: expertSubColName,
                 description: msg,
@@ -4337,14 +5003,14 @@
                 is_private: false,
                 is_supercollection: false
             };
-            
+
             try {
                 const res = await fetch('/api/collections', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
-                
+
                 if (res.ok) {
                     const data = await res.json();
                     alert(`Subcollection "${expertSubColName}" created successfully and task delegated!`);
@@ -4356,7 +5022,7 @@
             } catch (e) {
                 alert('Error creating collection: ' + e);
             }
-            
+
             btn.disabled = false;
             btn.innerText = 'Execute';
         }
@@ -4366,18 +5032,18 @@
             const form = event.target;
             const queryInput = form.querySelector('input').value;
             const btn = form.querySelector('button');
-            
+
             btn.disabled = true;
             btn.innerText = 'Thinking...';
             const qaContentEl = document.getElementById('qa-result-content') || document.getElementById('qa-result');
             if (qaContentEl) qaContentEl.innerHTML = '<span class="var-spinner" style="width:12px; height:12px; vertical-align:middle; margin-right:6px;"></span> Thinking...';
             document.getElementById('qa-result').style.display = 'block';
-            
+
             try {
                 const res = await fetch('/api/collections/' + colId + '/ask', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({query: queryInput})
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: queryInput })
                 });
 
                 const rawText = await res.text();
@@ -4385,8 +5051,8 @@
                 try {
                     data = JSON.parse(rawText);
                 } catch (jsonErr) {
-                    throw new Error(!res.ok 
-                        ? `Server returned HTTP ${res.status}: ${rawText.substring(0, 300)}` 
+                    throw new Error(!res.ok
+                        ? `Server returned HTTP ${res.status}: ${rawText.substring(0, 300)}`
                         : `Unexpected non-JSON response from server: ${rawText.substring(0, 300)}`);
                 }
 
@@ -4396,7 +5062,7 @@
 
                 const answerText = (data && data.answer) || '';
                 lastGenQaRawAnswer = answerText;
-                
+
                 if (data && data.action === "expert_task") {
                     document.getElementById('qa-result').style.display = 'none';
                     openExpertModal(data.subcollection_name, data.message);
@@ -4408,7 +5074,7 @@
                     }
                     // Re-load collection to immediately display the new subcollections in the UI
                     setTimeout(() => { loadCollection(); }, 1200);
-                } else if(typeof marked !== 'undefined') {
+                } else if (typeof marked !== 'undefined') {
                     qaContentEl.innerHTML = marked.parse(answerText);
                 } else {
                     qaContentEl.innerText = answerText;
@@ -4416,7 +5082,7 @@
             } catch (e) {
                 qaContentEl.innerText = 'Error: ' + (e.message || e);
             }
-            
+
             btn.disabled = false;
             btn.innerText = 'Ask';
         }
@@ -4442,7 +5108,7 @@
             }
         }
 
-        document.addEventListener('click', function(e) {
+        document.addEventListener('click', function (e) {
             const vdd = document.getElementById('var-export-dropdown');
             if (vdd && !e.target.closest('#var-export-dropdown') && !e.target.closest('.export-dropdown-wrapper')) {
                 vdd.style.display = 'none';
@@ -4569,4 +5235,5 @@
         }
     </script>
 </body>
+
 </html>

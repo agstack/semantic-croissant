@@ -2315,6 +2315,18 @@ async def ollama_gateway(request: Request, path: str = "", x_api_key: str = Head
         await client.aclose()
         raise HTTPException(status_code=502, detail=f"Bad Gateway: Error communicating with backend ({str(e)})")
 
+@app.get("/annotations/{es_id}")
+async def proxy_collection_annotations_page(es_id: str, request: Request):
+    import httpx
+    from fastapi import Response
+    headers = {}
+    for h in ("cookie", "user-agent", "accept"):
+        if h in request.headers:
+            headers[h] = request.headers[h]
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        resp = await client.get(f"http://mcp:7070/annotations/{es_id}", headers=headers)
+        return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "text/html"))
+
 @app.get("/collections/{es_id}")
 async def view_collections(es_id: str, request: Request):
     import httpx

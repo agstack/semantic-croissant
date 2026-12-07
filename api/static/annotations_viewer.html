@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collection Annotations — Semantic Croissant</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #ffffff;
+            --header-bg: #f8fafc;
+            --text-color: #0f172a;
+            --muted-color: #64748b;
+            --border-color: #e2e8f0;
+            --accent-color: #1a73e8;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.5;
+        }
+        .header {
+            height: 70px;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--header-bg);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .header-left { display: flex; align-items: center; gap: 16px; }
+        .header-right { display: flex; align-items: center; gap: 10px; }
+        .nav-pill {
+            color: var(--text-color);
+            text-decoration: none;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 12px;
+            border-radius: 14px;
+            border: 1px solid var(--border-color);
+            background: #fff;
+            font-size: 0.82rem;
+        }
+        .container {
+            max-width: 1400px;
+            width: 94%;
+            margin: 24px auto;
+            padding: 0 20px 60px;
+        }
+        .breadcrumbs {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.86rem;
+            color: var(--muted-color);
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+        .breadcrumbs a {
+            color: var(--accent-color);
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .breadcrumbs a:hover { text-decoration: underline; }
+        .card {
+            background: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .muted-box {
+            background: var(--header-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 14px;
+            margin-bottom: 18px;
+        }
+        .btn {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.88rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-save { background: #059669; color: #fff; }
+        .btn-analyze { background: #2563eb; color: #fff; }
+        .btn-outline { background: #fff; color: var(--text-color); border: 1px solid var(--border-color); }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .badge-verified { background: #dcfce7; color: #166534; }
+        .badge-warning { background: #fee2e2; color: #991b1b; }
+        .badge-ai_review { background: #ede9fe; color: #5b21b6; }
+        .badge-note { background: #e0f2fe; color: #075985; }
+        .ann-body p { margin: 0 0 8px; }
+        .ann-body ul, .ann-body ol { margin: 6px 0 8px 20px; padding: 0; }
+        .ann-body a { color: var(--accent-color); text-decoration: none; font-weight: 500; }
+        .ann-body a:hover { text-decoration: underline; }
+        input[type="text"], select {
+            padding: 8px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background: #fff;
+            color: var(--text-color);
+            font-family: inherit;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            {{VAULT_LOGO_HTML}}
+            <a id="back-to-collection" href="/collectionsindex" class="nav-pill">&larr; Back to Collection</a>
+        </div>
+        <div class="header-right">
+            <a href="/" class="nav-pill">Chat</a>
+            <a href="/collectionsindex" class="nav-pill">Collections</a>
+            {{LOGIN_BUTTON_HTML}}
+        </div>
+    </div>
+
+    <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <a href="/collectionsindex">Collections</a>
+            <span>/</span>
+            <a id="breadcrumb-collection" href="#">Collection</a>
+            <span>/</span>
+            <span style="color:var(--text-color); font-weight:600;">Annotations</span>
+        </nav>
+
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+            <div>
+                <h1 id="page-title" style="margin:0 0 6px; font-size:1.6rem;">📝 Collection Annotations</h1>
+                <div id="page-subtitle" style="color:var(--muted-color); font-size:0.9rem;">Loading collection metadata...</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <a id="croissant-link" href="#" target="_blank" class="btn btn-outline" style="text-decoration:none;">🥐 Croissant JSON-LD</a>
+                <button type="button" id="btn-save-md" onclick="saveAnnotationsMarkdown()" class="btn btn-save">💾 Save Markdown</button>
+            </div>
+        </div>
+
+        <div class="muted-box">
+            <div style="font-size:0.84rem; font-weight:600; margin-bottom:6px;">API Endpoint for AI Models (GET / POST):</div>
+            <div style="display:flex; gap:8px;">
+                <input type="text" id="api-url-input" readonly style="flex:1; font-family:monospace; font-size:0.82rem;">
+                <button type="button" class="btn btn-outline" onclick="navigator.clipboard.writeText(document.getElementById('api-url-input').value); alert('API URL copied!');">Copy</button>
+            </div>
+        </div>
+
+        <div class="card" style="padding:14px 18px;">
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <select id="ann-category" style="flex:1; min-width:180px;">
+                    <option value="all" selected>All</option>
+                    <option value="unproven">Unproven or speculative</option>
+                    <option value="note">Note</option>
+                    <option value="verified">Verified</option>
+                    <option value="warning">Warning / Caveat</option>
+                </select>
+                <select id="ann-model" style="flex:1; min-width:180px;">
+                    <option value="">Loading models...</option>
+                </select>
+                <button type="button" id="btn-analyze" onclick="analyzeAnnotations()" class="btn btn-analyze">⚡ Analyze All Documents</button>
+            </div>
+        </div>
+
+        <div id="annotations-list" style="display:flex; flex-direction:column; gap:14px;">
+            <div style="text-align:center; color:var(--muted-color); padding:24px;">Loading annotations...</div>
+        </div>
+    </div>
+
+    <script>
+        const pathParts = window.location.pathname.split('/').filter(Boolean);
+        const colId = pathParts[pathParts.length - 1] || '';
+
+        document.getElementById('back-to-collection').href = '/collections/' + encodeURIComponent(colId);
+        document.getElementById('breadcrumb-collection').href = '/collections/' + encodeURIComponent(colId);
+        document.getElementById('croissant-link').href = '/api/collections/' + encodeURIComponent(colId) + '/croissant.jsonld';
+        document.getElementById('api-url-input').value = window.location.origin + '/api/collections/' + encodeURIComponent(colId) + '/annotations';
+
+        let collectionDocIds = [];
+        let collectionDocTitles = {};
+
+        async function loadCollectionDocuments() {
+            try {
+                const res = await fetch('/api/collections/' + encodeURIComponent(colId) + '/resolved');
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data.name) {
+                    document.getElementById('breadcrumb-collection').textContent = data.name;
+                }
+                const docs = data.resolved_items || [];
+                collectionDocIds = [];
+                collectionDocTitles = {};
+                docs.forEach(d => {
+                    const did = (typeof d === 'string') ? d : (d.id || d.doc_id || d._id || '');
+                    const rawTitle = (typeof d === 'string') ? d : (d.name || d.title || did);
+                    if (did) {
+                        collectionDocIds.push(did);
+                        collectionDocTitles[did] = rawTitle;
+                    }
+                });
+            } catch (e) {}
+        }
+
+        async function loadModels() {
+            const sel = document.getElementById('ann-model');
+            try {
+                const res = await fetch('/vault/models');
+                const data = await res.json();
+                const models = data.data || data.models || [];
+                if (models.length) {
+                    sel.innerHTML = models.map(m => {
+                        const name = (typeof m === 'string') ? m : (m.id || m.name || m.model || '');
+                        return `<option value="${name}">${name}</option>`;
+                    }).join('');
+                } else {
+                    sel.innerHTML = '<option value="gemma4:e4b">gemma4:e4b</option>';
+                }
+            } catch (e) {
+                sel.innerHTML = '<option value="gemma4:e4b">gemma4:e4b</option>';
+            }
+        }
+
+        async function loadAnnotations() {
+            const listDiv = document.getElementById('annotations-list');
+            try {
+                const res = await fetch('/api/collections/' + encodeURIComponent(colId) + '/annotations');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const colName = data.collection_name || colId;
+                document.title = `Annotations — ${colName}`;
+                document.getElementById('page-title').textContent = `📝 Annotations — ${colName}`;
+                document.getElementById('breadcrumb-collection').textContent = colName;
+                document.getElementById('page-subtitle').textContent = `Collection ID: ${colId} · ${data.count || 0} annotation(s)`;
+
+                const anns = data.annotations || [];
+                if (!anns.length) {
+                    listDiv.innerHTML = '<div class="card" style="text-align:center; color:var(--muted-color);">No annotations yet. Click <strong>⚡ Analyze All Documents</strong> to extract statements.</div>';
+                    return;
+                }
+                listDiv.innerHTML = anns.map(a => {
+                    const safeTitle = (a.title || a.category || 'Annotation').replace(/</g, '&lt;');
+                    const cat = a.category || 'note';
+                    const badgeClass = 'badge badge-' + cat;
+                    let rawText = a.text || '';
+                    rawText = rawText.replace(/\bDOCUMENT\s+`?([A-Za-z0-9_-]{12,})`?/g, (m, did) => {
+                        const label = collectionDocTitles[did] || `DOCUMENT ${did}`;
+                        return `[${label}](/vault/doc/${encodeURIComponent(did)})`;
+                    });
+                    collectionDocIds.forEach(did => {
+                        if (did && did.length >= 12) {
+                            const escaped = did.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                            const label = collectionDocTitles[did] || did;
+                            rawText = rawText.replace(new RegExp(`(\\/vault\\/doc\\/|DOCUMENT\\s+)?\\b${escaped}\\b`, 'g'), (match, prefix) => {
+                                if (prefix) return match;
+                                return `[${label}](/vault/doc/${encodeURIComponent(did)})`;
+                            });
+                        }
+                    });
+                    const renderedBody = (typeof marked !== 'undefined') ? marked.parse(rawText) : rawText.replace(/</g, '&lt;').replace(/\n/g, '<br>');
+                    const meta = [a.author, a.ai_model, a.created_at ? new Date(a.created_at).toLocaleString() : ''].filter(Boolean).join(' · ');
+                    return `<div class="card" style="margin-bottom:0;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px;">
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <strong style="font-size:1.05rem;">${safeTitle}</strong>
+                                <span class="${badgeClass}">${cat}</span>
+                            </div>
+                            <button type="button" onclick="deleteAnnotation('${a.id}')" class="btn btn-outline" style="padding:3px 10px; color:#dc2626; font-size:0.78rem;">Delete</button>
+                        </div>
+                        <div style="font-size:0.8rem; color:var(--muted-color); margin-bottom:10px;">${meta}</div>
+                        <div class="ann-body" style="font-size:0.92rem;">${renderedBody}</div>
+                    </div>`;
+                }).join('');
+            } catch (err) {
+                listDiv.innerHTML = `<div class="card" style="color:#dc2626;">Failed to load annotations: ${err.message}</div>`;
+            }
+        }
+
+        async function analyzeAnnotations() {
+            const catEl = document.getElementById('ann-category');
+            const modelEl = document.getElementById('ann-model');
+            const btn = document.getElementById('btn-analyze');
+            const selectedCat = catEl ? catEl.value : 'all';
+            const categoriesToRun = (selectedCat === 'all')
+                ? [
+                    { value: 'unproven', label: 'Unproven or speculative' },
+                    { value: 'note', label: 'Note' },
+                    { value: 'verified', label: 'Verified' },
+                    { value: 'warning', label: 'Warning / Caveat' }
+                ]
+                : [{ value: selectedCat, label: catEl ? catEl.options[catEl.selectedIndex].text : selectedCat }];
+
+            btn.disabled = true;
+            try {
+                for (let i = 0; i < categoriesToRun.length; i++) {
+                    const c = categoriesToRun[i];
+                    btn.textContent = categoriesToRun.length > 1
+                        ? `Analyzing (${i + 1}/${categoriesToRun.length}): ${c.label}...`
+                        : 'Analyzing...';
+                    const res = await fetch('/api/collections/' + encodeURIComponent(colId) + '/annotations/analyze', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            model: modelEl ? modelEl.value : '',
+                            category: c.value,
+                            title: c.label
+                        })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+                    await loadAnnotations();
+                }
+            } catch (err) {
+                alert('Analyze failed: ' + err.message);
+            } finally {
+                btn.disabled = false; btn.textContent = '⚡ Analyze All Documents';
+            }
+        }
+
+        async function saveAnnotationsMarkdown() {
+            const btn = document.getElementById('btn-save-md');
+            btn.disabled = true; btn.textContent = 'Saving...';
+            try {
+                const res = await fetch('/api/collections/' + encodeURIComponent(colId) + '/annotations/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+                if (data.url) window.open(data.url, '_blank');
+            } catch (err) {
+                alert('Failed to save Markdown: ' + err.message);
+            } finally {
+                btn.disabled = false; btn.textContent = '💾 Save Markdown';
+            }
+        }
+
+        async function deleteAnnotation(annId) {
+            if (!confirm('Delete this annotation?')) return;
+            try {
+                await fetch('/api/collections/' + encodeURIComponent(colId) + '/annotations/' + encodeURIComponent(annId), { method: 'DELETE' });
+                await loadAnnotations();
+            } catch (err) {
+                alert('Failed to delete annotation.');
+            }
+        }
+
+        loadModels();
+        loadCollectionDocuments().then(() => loadAnnotations());
+    </script>
+</body>
+</html>

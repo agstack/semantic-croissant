@@ -11123,6 +11123,20 @@ Question: {question}
                 return JSONResponse({"error": str(e)}, status_code=500)
 
 
+        async def collection_annotations_html(request):
+            es_id = request.path_params["es_id"]
+            user_agent = request.headers.get("user-agent", "").lower()
+            accept = request.headers.get("accept", "").lower()
+            is_bot = any(bot in user_agent for bot in ["bot", "spider", "crawl", "claude", "gpt", "anthropic", "curl", "wget", "python"])
+            if is_bot or "application/json" in accept:
+                request.path_params["id"] = es_id
+                return await api_collections_annotations_get(request)
+            import os
+            index_path = "/app/static/annotations_viewer.html"
+            if not os.path.exists(index_path):
+                index_path = "api/static/annotations_viewer.html"
+            return HTMLResponse(content=render_html_template(index_path, request))
+
         async def collection_es_doc_html(request):
             es_id = request.path_params["es_id"]
             import os
@@ -11389,6 +11403,1158 @@ Question: {question}
                 return JSONResponse(col_data)
             except Exception as e:
                 return JSONResponse({"error": str(e)}, status_code=500)
+
+        async def api_collections_add_datasets(request):
+            import hashlib
+            import io
+            import json
+            import secrets
+            from datetime import datetime, timezone
+            from starlette.responses import JSONResponse
+
+            cid = request.path_params["id"]
+            try:
+                body = await request.json()
+            except Exception as e:
+                return JSONResponse({"error": f"Invalid JSON: {e}"}, status_code=400)
+
+            ds_list = body.get("datasets")
+            if ds_list is None and isinstance(body, dict) and body.get("name"):
+                ds_list = [body]
+            if not isinstance(ds_list, list) or not ds_list:
+                return JSONResponse({"error": "'datasets' must be a non-empty list of dataset objects"}, status_code=400)
+
+            m_client = get_minio_client()
+            try:
+                resp = m_client.get_object("collections", f"{cid}.json")
+                try:
+                    col_data = json.loads(resp.read().decode("utf-8"))
+                finally:
+                    resp.close()
+                    resp.release_conn()
+            except Exception:
+                return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+            if col_data.get("is_private", False):
+                user = get_user_info_from_odrl(request)
+                if not check_user_access(col_data.get("owner"), user):
+                    return JSONResponse({"error": "Forbidden"}, status_code=403)
+
+            if not m_client.bucket_exists("vault"):
+                m_client.make_bucket("vault")
+
+            fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+            fwd_proto = request.headers.get("x-forwarded-proto") or ("http" if "localhost" in fwd_host or fwd_host.startswith("127.") else "https")
+            base_origin = f"{fwd_proto}://{fwd_host}"
+            col_name = col_data.get("name") or cid
+            now_iso = datetime.now(timezone.utc).isoformat()
+
+            if "items" not in col_data or not isinstance(col_data["items"], list):
+                col_data["items"] = []
+
+            created = []
+            import httpx
+            async with httpx.AsyncClient(timeout=10.0) as es_client:
+                for item in ds_list:
+                    if not isinstance(item, dict) or not (item.get("name") or item.get("title")):
+                        continue
+                    doc_id = secrets.token_urlsafe(16)
+                    name = (item.get("name") or item.get("title")).strip()
+                    authors = (item.get("authors") or item.get("venue") or "").strip()
+                    date_str = (item.get("date") or item.get("datePublished") or "").strip()
+                    desc = (item.get("description") or "").strip()
+                    links = item.get("links") or []
+                    primary_url = (item.get("url") or (links[0].get("url") if links and isinstance(links[0], dict) else "") or f"{base_origin}/vault/doc/{doc_id}").strip()
+                    keywords = item.get("keywords") or []
+
+                    if not desc:
+                        parts_d = []
+                        if authors:
+                            parts_d.append(authors)
+                        if date_str:
+                            parts_d.append(f"Date: {date_str}")
+                        desc = " — ".join(parts_d) if parts_d else name
+
+                    md_lines = [
+                        f"### Citation: {primary_url}",
+                        "",
+                        f"* **Croissant Metadata**: [{doc_id}.jsonld](/vault/{doc_id}.jsonld)",
+                        f"* **Collection**: [{col_name}](/collections/{cid})",
+                        f"* **Collection Annotations**: [Annotations](/annotations/{cid})",
+                        "",
+                        f"# {name}",
+                        "",
+                    ]
+                    if authors:
+                        md_lines.append(f"**Authors / Venue:** {authors}  ")
+                    if date_str:
+                        md_lines.append(f"**Date:** {date_str}  ")
+                    if primary_url:
+                        md_lines.append(f"**Primary URL:** [{primary_url}]({primary_url})")
+                    md_lines.append("")
+                    if desc:
+                        md_lines.append("## Summary")
+                        md_lines.append("")
+                        md_lines.append(desc)
+                        md_lines.append("")
+                    if links:
+                        md_lines.append("## Links & Resources")
+                        md_lines.append("")
+                        for lk in links:
+                            if isinstance(lk, dict) and lk.get("url"):
+                                lbl = lk.get("label") or lk.get("name") or lk["url"]
+                                md_lines.append(f"- [{lbl}]({lk['url']})")
+                        md_lines.append("")
+
+                    md_content = "\n".join(md_lines)
+                    md_bytes = md_content.encode("utf-8")
+                    md_sha = hashlib.sha256(md_bytes).hexdigest()
+
+                    m_client.put_object("vault", f"{doc_id}.md", io.BytesIO(md_bytes), len(md_bytes), content_type="text/markdown")
+                    m_client.put_object("vault", f"{doc_id}_README.md", io.BytesIO(md_bytes), len(md_bytes), content_type="text/markdown")
+
+                    dist_list = [
+                        {
+                            "@type": "cr:FileObject",
+                            "@id": f"{doc_id}.md",
+                            "name": f"{doc_id}.md",
+                            "description": "Dataset Markdown summary",
+                            "contentUrl": f"{base_origin}/vault/{doc_id}.md",
+                            "encodingFormat": "text/markdown",
+                            "sha256": md_sha,
+                        }
+                    ]
+                    for idx_l, lk in enumerate(links):
+                        if isinstance(lk, dict) and lk.get("url"):
+                            l_url = lk["url"]
+                            l_lbl = lk.get("label") or lk.get("name") or f"resource_{idx_l+1}"
+                            enc = "application/pdf" if l_url.lower().endswith(".pdf") else "text/html"
+                            dist_list.append({
+                                "@type": "cr:FileObject",
+                                "@id": f"{doc_id}_link_{idx_l+1}",
+                                "name": l_lbl,
+                                "contentUrl": l_url,
+                                "encodingFormat": enc,
+                            })
+
+                    jsonld_obj = {
+                        "@context": {
+                            "@language": "en",
+                            "@vocab": "https://schema.org/",
+                            "sc": "https://schema.org/",
+                            "cr": "http://mlcommons.org/croissant/",
+                            "dct": "http://purl.org/dc/terms/",
+                            "conformsTo": "dct:conformsTo",
+                        },
+                        "@type": "sc:Dataset",
+                        "conformsTo": "http://mlcommons.org/croissant/1.1",
+                        "@id": f"{base_origin}/vault/{doc_id}.jsonld",
+                        "name": name,
+                        "description": desc,
+                        "url": primary_url,
+                        "datePublished": date_str or None,
+                        "dateCreated": now_iso,
+                        "dateModified": now_iso,
+                        "isPartOf": {"@type": "sc:Collection", "@id": f"{base_origin}/collections/{cid}", "name": col_name},
+                        "distribution": dist_list,
+                    }
+                    if authors:
+                        jsonld_obj["creator"] = {"@type": "sc:Organization", "name": authors}
+                    if keywords:
+                        jsonld_obj["keywords"] = keywords
+
+                    j_bytes = json.dumps(jsonld_obj, indent=2, ensure_ascii=False).encode("utf-8")
+                    m_client.put_object("vault", f"{doc_id}.jsonld", io.BytesIO(j_bytes), len(j_bytes), content_type="application/ld+json")
+
+                    col_data["items"].append(doc_id)
+
+                    try:
+                        await es_client.put(
+                            f"http://elasticsearch:9200/croissant/_doc/{doc_id}?refresh=true",
+                            json={
+                                "name": name,
+                                "title": name,
+                                "description": desc,
+                                "url": primary_url,
+                                "_source_url": f"{base_origin}/vault/doc/{doc_id}",
+                                "_full_text": md_content[:50000],
+                                "datePublished": date_str or None,
+                                "dateCreated": now_iso,
+                                "dateModified": now_iso,
+                                "keywords": keywords,
+                            },
+                        )
+                    except Exception as es_err:
+                        logger.warning(f"api_collections_add_datasets ES error for {doc_id}: {es_err}")
+
+                    created.append({
+                        "doc_id": doc_id,
+                        "name": name,
+                        "url": f"{base_origin}/vault/doc/{doc_id}",
+                    })
+
+                col_bytes = json.dumps(col_data, ensure_ascii=False).encode("utf-8")
+                m_client.put_object("collections", f"{cid}.json", io.BytesIO(col_bytes), len(col_bytes), content_type="application/json")
+                try:
+                    await es_client.put(f"http://elasticsearch:9200/collections/_doc/{cid}?refresh=true", json=col_data)
+                except Exception:
+                    pass
+
+            return JSONResponse({
+                "success": True,
+                "collection_id": cid,
+                "added_count": len(created),
+                "datasets": created,
+            }, status_code=201)
+
+        async def api_collections_annotations_get(request):
+            import json
+            from starlette.responses import JSONResponse
+
+            cid = request.path_params["id"]
+            m_client = get_minio_client()
+            try:
+                resp = m_client.get_object("collections", f"{cid}.json")
+                try:
+                    col_data = json.loads(resp.read().decode("utf-8"))
+                finally:
+                    resp.close()
+                    resp.release_conn()
+            except Exception:
+                return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+            if col_data.get("is_private", False):
+                user = get_user_info_from_odrl(request)
+                if not check_user_access(col_data.get("owner"), user):
+                    return JSONResponse({"error": "Forbidden"}, status_code=403)
+
+            annotations = []
+            try:
+                a_resp = m_client.get_object("collections", f"{cid}_annotations.json")
+                try:
+                    annotations = json.loads(a_resp.read().decode("utf-8"))
+                finally:
+                    a_resp.close()
+                    a_resp.release_conn()
+            except Exception:
+                annotations = col_data.get("annotations", [])
+
+            return JSONResponse({
+                "collection_id": cid,
+                "collection_name": col_data.get("name", cid),
+                "count": len(annotations),
+                "annotations": annotations,
+            })
+
+        async def api_collections_annotations_post(request):
+            import io
+            import json
+            import uuid
+            from datetime import datetime, timezone
+            from starlette.responses import JSONResponse
+
+            cid = request.path_params["id"]
+            try:
+                body = await request.json()
+            except Exception as e:
+                return JSONResponse({"error": f"Invalid JSON: {e}"}, status_code=400)
+
+            text = (body.get("text") or body.get("body") or "").strip()
+            if not text:
+                return JSONResponse({"error": "'text' is required"}, status_code=400)
+
+            m_client = get_minio_client()
+            try:
+                resp = m_client.get_object("collections", f"{cid}.json")
+                try:
+                    col_data = json.loads(resp.read().decode("utf-8"))
+                finally:
+                    resp.close()
+                    resp.release_conn()
+            except Exception:
+                return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+            if col_data.get("is_private", False):
+                user = get_user_info_from_odrl(request)
+                if not check_user_access(col_data.get("owner"), user):
+                    return JSONResponse({"error": "Forbidden"}, status_code=403)
+
+            annotations = []
+            try:
+                a_resp = m_client.get_object("collections", f"{cid}_annotations.json")
+                try:
+                    annotations = json.loads(a_resp.read().decode("utf-8"))
+                finally:
+                    a_resp.close()
+                    a_resp.release_conn()
+            except Exception:
+                annotations = col_data.get("annotations", [])
+
+            author = (body.get("author") or "").strip()
+            if not author:
+                try:
+                    u = get_user_info_from_odrl(request)
+                    if u:
+                        author = u.get("name") or u.get("email") or u.get("did") or ""
+                except Exception:
+                    pass
+
+            new_ann = {
+                "id": str(uuid.uuid4()),
+                "title": (body.get("title") or body.get("category") or "Annotation").strip(),
+                "category": (body.get("category") or "note").strip(),
+                "text": text,
+                "author": author or "User",
+                "ai_model": (body.get("ai_model") or body.get("model") or "").strip() or None,
+                "dataset_id": (body.get("dataset_id") or "").strip() or None,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            annotations.insert(0, new_ann)
+
+            ann_bytes = json.dumps(annotations, indent=2, ensure_ascii=False).encode("utf-8")
+            m_client.put_object("collections", f"{cid}_annotations.json", io.BytesIO(ann_bytes), len(ann_bytes), content_type="application/json")
+
+            col_data["annotations"] = annotations
+            col_bytes = json.dumps(col_data, ensure_ascii=False).encode("utf-8")
+            m_client.put_object("collections", f"{cid}.json", io.BytesIO(col_bytes), len(col_bytes), content_type="application/json")
+            try:
+                import httpx
+                async with httpx.AsyncClient(timeout=5.0) as es_client:
+                    await es_client.put(f"http://elasticsearch:9200/collections/_doc/{cid}", json=col_data)
+            except Exception:
+                pass
+
+            return JSONResponse({"success": True, "annotation": new_ann, "count": len(annotations)}, status_code=201)
+
+        async def api_collections_annotations_save_md(request):
+            import hashlib
+            import io
+            import json
+            import secrets
+            from datetime import datetime, timezone
+            from starlette.responses import JSONResponse
+
+            cid = request.path_params["id"]
+            m_client = get_minio_client()
+            try:
+                resp = m_client.get_object("collections", f"{cid}.json")
+                try:
+                    col_data = json.loads(resp.read().decode("utf-8"))
+                finally:
+                    resp.close()
+                    resp.release_conn()
+            except Exception:
+                return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+            if col_data.get("is_private", False):
+                user = get_user_info_from_odrl(request)
+                if not check_user_access(col_data.get("owner"), user):
+                    return JSONResponse({"error": "Forbidden"}, status_code=403)
+
+            annotations = []
+            try:
+                a_resp = m_client.get_object("collections", f"{cid}_annotations.json")
+                try:
+                    annotations = json.loads(a_resp.read().decode("utf-8"))
+                finally:
+                    a_resp.close()
+                    a_resp.release_conn()
+            except Exception:
+                annotations = col_data.get("annotations", [])
+
+            if not annotations:
+                return JSONResponse({"error": "No annotations to save"}, status_code=400)
+
+            col_name = col_data.get("name") or cid
+            now_iso = datetime.now(timezone.utc).isoformat()
+            doc_id = secrets.token_urlsafe(16)
+            md_title = f"Annotations — {col_name}"
+
+            lines = [
+                f"# {md_title}",
+                "",
+                f"**Collection:** [{col_name}](/collections/{cid}) (`{cid}`)  ",
+                f"**Generated:** {now_iso}  ",
+                f"**Total Annotations:** {len(annotations)}",
+                "",
+            ]
+            for idx, ann in enumerate(annotations, 1):
+                a_title = ann.get("title") or ann.get("category") or f"Annotation {idx}"
+                meta_parts = [
+                    f"Category: `{ann.get('category', 'note')}`",
+                    f"Author: {ann.get('author', 'User')}",
+                ]
+                if ann.get("ai_model"):
+                    meta_parts.append(f"Model: `{ann.get('ai_model')}`")
+                if ann.get("created_at"):
+                    meta_parts.append(f"Date: {ann.get('created_at')}")
+                lines.append("---")
+                lines.append("")
+                lines.append(f"## {idx}. {a_title}")
+                lines.append("")
+                lines.append("*" + " · ".join(meta_parts) + "*")
+                lines.append("")
+                lines.append((ann.get("text") or "").strip())
+                lines.append("")
+
+            md_content = "\n".join(lines)
+            md_bytes = md_content.encode("utf-8")
+            md_sha = hashlib.sha256(md_bytes).hexdigest()
+
+            if not m_client.bucket_exists("vault"):
+                m_client.make_bucket("vault")
+            m_client.put_object("vault", f"{doc_id}.md", io.BytesIO(md_bytes), len(md_bytes), content_type="text/markdown")
+
+            jsonld_obj = {
+                "@context": {
+                    "@language": "en",
+                    "@vocab": "https://schema.org/",
+                    "sc": "https://schema.org/",
+                    "cr": "http://mlcommons.org/croissant/",
+                    "dct": "http://purl.org/dc/terms/",
+                    "conformsTo": "dct:conformsTo",
+                },
+                "@type": "sc:Dataset",
+                "conformsTo": "http://mlcommons.org/croissant/1.1",
+                "@id": f"/vault/{doc_id}.jsonld",
+                "name": md_title,
+                "description": f"Compiled Markdown annotations ({len(annotations)} entries) for collection {col_name}.",
+                "dateCreated": now_iso,
+                "dateModified": now_iso,
+                "isPartOf": {"@type": "sc:Collection", "@id": f"/collections/{cid}", "name": col_name},
+                "distribution": [
+                    {
+                        "@type": "cr:FileObject",
+                        "@id": f"{doc_id}.md",
+                        "name": f"{doc_id}.md",
+                        "description": "Compiled collection annotations in Markdown",
+                        "contentUrl": f"/vault/{doc_id}.md",
+                        "encodingFormat": "text/markdown",
+                        "sha256": md_sha,
+                    }
+                ],
+            }
+            j_bytes = json.dumps(jsonld_obj, indent=2, ensure_ascii=False).encode("utf-8")
+            m_client.put_object("vault", f"{doc_id}.jsonld", io.BytesIO(j_bytes), len(j_bytes), content_type="application/ld+json")
+
+            # Attach new Markdown dataset to the collection & index in ES
+            if "items" not in col_data or not isinstance(col_data["items"], list):
+                col_data["items"] = []
+            if doc_id not in col_data["items"]:
+                col_data["items"].append(doc_id)
+            col_bytes = json.dumps(col_data, ensure_ascii=False).encode("utf-8")
+            m_client.put_object("collections", f"{cid}.json", io.BytesIO(col_bytes), len(col_bytes), content_type="application/json")
+
+            try:
+                import httpx
+                async with httpx.AsyncClient(timeout=5.0) as es_client:
+                    await es_client.put(f"http://elasticsearch:9200/collections/_doc/{cid}", json=col_data)
+                    await es_client.put(
+                        f"http://elasticsearch:9200/croissant/_doc/{doc_id}?refresh=true",
+                        json={
+                            "name": md_title,
+                            "title": md_title,
+                            "description": jsonld_obj["description"],
+                            "url": f"/vault/doc/{doc_id}",
+                            "_source_url": f"/vault/doc/{doc_id}",
+                            "_full_text": md_content[:50000],
+                            "dateCreated": now_iso,
+                            "dateModified": now_iso,
+                        },
+                    )
+            except Exception:
+                pass
+
+            return JSONResponse({
+                "success": True,
+                "doc_id": doc_id,
+                "url": f"/vault/doc/{doc_id}",
+                "filename": f"{doc_id}.md",
+            }, status_code=201)
+
+        async def api_collections_annotations_analyze(request):
+            import io
+            import json
+            import uuid
+            import httpx
+            from datetime import datetime, timezone
+            from starlette.responses import JSONResponse
+
+            cid = request.path_params["id"]
+            try:
+                body = await request.json()
+            except Exception as e:
+                return JSONResponse({"error": f"Invalid JSON: {e}"}, status_code=400)
+
+            model_name = (body.get("model") or os.environ.get("OLLAMA_MODEL", "gemma4:e4b")).strip()
+            category = (body.get("category") or "unproven").strip()
+            title = (body.get("title") or "").strip()
+            custom_prompt = (body.get("prompt") or "").strip()
+
+            category_labels = {
+                "unproven": "Unproven or speculative",
+                "note": "Key notes & findings",
+                "verified": "Verified claims & facts",
+                "warning": "Warnings & caveats",
+                "ai_review": "AI Review",
+            }
+            display_title = title or category_labels.get(category, "Annotation")
+
+            m_client = get_minio_client()
+            try:
+                resp = m_client.get_object("collections", f"{cid}.json")
+                try:
+                    col_data = json.loads(resp.read().decode("utf-8"))
+                finally:
+                    resp.close()
+                    resp.release_conn()
+            except Exception:
+                return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+            if col_data.get("is_private", False):
+                user = get_user_info_from_odrl(request)
+                if not check_user_access(col_data.get("owner"), user):
+                    return JSONResponse({"error": "Forbidden"}, status_code=403)
+
+            items = col_data.get("items") or []
+            if not items:
+                return JSONResponse({"error": "Collection has no documents to analyze"}, status_code=400)
+
+            # Process each document one by one with Ollama to maximize recall and extract thorough claims
+            ollama_host = os.environ.get("OLLAMA_HOST", "http://host.docker.internal:11434").rstrip("/")
+            per_doc_sections = []
+            max_chars_per_doc = 24000
+
+            async with httpx.AsyncClient(timeout=180.0) as client:
+                for raw_doc_id in items:
+                    did = str(raw_doc_id).strip("/")
+                    for suf in (".md", ".jsonld", ".json"):
+                        if did.endswith(suf):
+                            did = did[:-len(suf)]
+                            break
+                    if not did:
+                        continue
+
+                    doc_text = ""
+                    doc_title = did
+                    try:
+                        jr = m_client.get_object("vault", f"{did}.jsonld")
+                        try:
+                            jdoc = json.loads(jr.read().decode("utf-8"))
+                            if isinstance(jdoc, dict) and (jdoc.get("name") or jdoc.get("title")):
+                                doc_title = jdoc.get("name") or jdoc.get("title")
+                        finally:
+                            jr.close()
+                            jr.release_conn()
+                    except Exception:
+                        pass
+
+                    for candidate in (f"{did}_Agents.md", f"{did}_README.md", f"{did}.md"):
+                        try:
+                            r_obj = m_client.get_object("vault", candidate)
+                            try:
+                                txt = r_obj.read().decode("utf-8", errors="ignore").strip()
+                            finally:
+                                r_obj.close()
+                                r_obj.release_conn()
+                            if txt and not txt.lstrip().startswith("<div"):
+                                doc_text = txt
+                                break
+                        except Exception:
+                            pass
+
+                    if not doc_text:
+                        continue
+
+                    instruction = custom_prompt or (
+                        f"Carefully read the entire document below titled '{doc_title}' (ID: {did}) and extract EVERY statement or claim "
+                        f"that fits the category '{display_title}' ({category}). Be thorough and exhaustive — do not skip subtle or secondary claims. "
+                        f"For each claim, quote or summarize it clearly and briefly explain why it belongs in this category. "
+                        f"Return clear bullet points in Markdown."
+                    )
+                    full_prompt = f"{instruction}\n\n=== DOCUMENT: {doc_title} ({did}) ===\n{doc_text[:max_chars_per_doc]}"
+
+                    try:
+                        r_llm = await client.post(
+                            f"{ollama_host}/api/generate",
+                            json={
+                                "model": model_name,
+                                "prompt": full_prompt,
+                                "stream": False,
+                            },
+                        )
+                        if r_llm.status_code == 200:
+                            doc_resp = (r_llm.json().get("response") or "").strip()
+                            if doc_resp:
+                                per_doc_sections.append(f"### [{doc_title}](/vault/doc/{did})\n\n{doc_resp}")
+                        else:
+                            logger.warning(f"api_collections_annotations_analyze LLM HTTP {r_llm.status_code} for {did}")
+                    except Exception as llm_err:
+                        logger.warning(f"api_collections_annotations_analyze LLM error for {did}: {llm_err}")
+
+            if not per_doc_sections:
+                return JSONResponse({"error": "No claims could be extracted from the collection documents"}, status_code=502)
+
+            extracted_text = "\n\n---\n\n".join(per_doc_sections)
+
+            # Save the extracted statements as a new collection annotation
+            annotations = []
+            try:
+                a_resp = m_client.get_object("collections", f"{cid}_annotations.json")
+                try:
+                    annotations = json.loads(a_resp.read().decode("utf-8"))
+                finally:
+                    a_resp.close()
+                    a_resp.release_conn()
+            except Exception:
+                annotations = col_data.get("annotations", [])
+
+            new_ann = {
+                "id": str(uuid.uuid4()),
+                "title": display_title,
+                "category": category,
+                "text": extracted_text,
+                "author": "AI Analyzer",
+                "ai_model": model_name,
+                "dataset_id": None,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            annotations.insert(0, new_ann)
+
+            ann_bytes = json.dumps(annotations, indent=2, ensure_ascii=False).encode("utf-8")
+            m_client.put_object("collections", f"{cid}_annotations.json", io.BytesIO(ann_bytes), len(ann_bytes), content_type="application/json")
+
+            col_data["annotations"] = annotations
+            col_bytes = json.dumps(col_data, ensure_ascii=False).encode("utf-8")
+            m_client.put_object("collections", f"{cid}.json", io.BytesIO(col_bytes), len(col_bytes), content_type="application/json")
+            try:
+                async with httpx.AsyncClient(timeout=5.0) as es_client:
+                    await es_client.put(f"http://elasticsearch:9200/collections/_doc/{cid}", json=col_data)
+            except Exception:
+                pass
+
+            return JSONResponse({"success": True, "annotation": new_ann, "count": len(annotations)}, status_code=201)
+
+        async def api_collections_annotations_delete(request):
+            import io
+            import json
+            from starlette.responses import JSONResponse
+
+            cid = request.path_params["id"]
+            ann_id = request.path_params["ann_id"]
+            m_client = get_minio_client()
+            try:
+                resp = m_client.get_object("collections", f"{cid}.json")
+                try:
+                    col_data = json.loads(resp.read().decode("utf-8"))
+                finally:
+                    resp.close()
+                    resp.release_conn()
+            except Exception:
+                return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+            if col_data.get("is_private", False):
+                user = get_user_info_from_odrl(request)
+                if not check_user_access(col_data.get("owner"), user):
+                    return JSONResponse({"error": "Forbidden"}, status_code=403)
+
+            annotations = []
+            try:
+                a_resp = m_client.get_object("collections", f"{cid}_annotations.json")
+                try:
+                    annotations = json.loads(a_resp.read().decode("utf-8"))
+                finally:
+                    a_resp.close()
+                    a_resp.release_conn()
+            except Exception:
+                annotations = col_data.get("annotations", [])
+
+            new_anns = [a for a in annotations if a.get("id") != ann_id]
+            ann_bytes = json.dumps(new_anns, indent=2, ensure_ascii=False).encode("utf-8")
+            m_client.put_object("collections", f"{cid}_annotations.json", io.BytesIO(ann_bytes), len(ann_bytes), content_type="application/json")
+
+            col_data["annotations"] = new_anns
+            col_bytes = json.dumps(col_data, ensure_ascii=False).encode("utf-8")
+            m_client.put_object("collections", f"{cid}.json", io.BytesIO(col_bytes), len(col_bytes), content_type="application/json")
+            return JSONResponse({"success": True, "count": len(new_anns)})
+
+        async def api_collections_croissant_full(request):
+            import hashlib
+            import json
+            import mimetypes
+            import re
+            from datetime import datetime, timezone
+            from starlette.responses import Response, JSONResponse
+
+            es_id = request.path_params["id"]
+            try:
+                m_client = get_minio_client()
+                c_resp = m_client.get_object("collections", f"{es_id}.json")
+                try:
+                    col_data = json.loads(c_resp.read().decode("utf-8"))
+                finally:
+                    c_resp.close()
+                    c_resp.release_conn()
+            except Exception:
+                return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+            if col_data.get("is_private", False):
+                user = get_user_info_from_odrl(request)
+                if not check_user_access(col_data.get("owner"), user):
+                    return JSONResponse({"error": "Forbidden"}, status_code=403)
+
+            col_name = col_data.get("name") or es_id
+            col_desc = (col_data.get("description") or "").strip()
+            items = col_data.get("items") or []
+
+            # Always build public HTTPS origin (avoiding http://localhost:7070)
+            fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+            fwd_proto = request.headers.get("x-forwarded-proto") or ("http" if "localhost" in fwd_host or fwd_host.startswith("127.") else "https")
+            base_origin = f"{fwd_proto}://{fwd_host}"
+            collection_url = f"{base_origin}/collections/{es_id}"
+
+            if not col_desc:
+                col_desc = f"Semantic Croissant 1.1 collection '{col_name}' containing {len(items)} dataset(s) and their associated documentation, transcripts, and metadata."
+
+            all_distributions = []
+            has_parts = []
+            record_data = []
+            seen_files = set()
+
+            for raw_doc_id in items:
+                did = str(raw_doc_id).strip("/")
+                for suf in (".md", ".jsonld", ".json"):
+                    if did.endswith(suf):
+                        did = did[:-len(suf)]
+                        break
+                if not did:
+                    continue
+
+                ds_id_uri = f"{base_origin}/vault/doc/{did}"
+                ds_title = did
+                ds_source_url = ""
+                ds_channel = ""
+                ds_lang = "en"
+                ds_obj_names = []
+                for prefix in (f"{did}.", f"{did}_"):
+                    try:
+                        for obj in m_client.list_objects("vault", prefix=prefix, recursive=True):
+                            if obj.object_name not in ds_obj_names:
+                                ds_obj_names.append(obj.object_name)
+                    except Exception:
+                        pass
+
+                try:
+                    jr = m_client.get_object("vault", f"{did}.jsonld")
+                    try:
+                        jdoc = json.loads(jr.read().decode("utf-8"))
+                        if isinstance(jdoc, dict):
+                            ds_title = jdoc.get("name") or jdoc.get("title") or ds_title
+                            ds_source_url = jdoc.get("url") or jdoc.get("sameAs") or ""
+                            if isinstance(jdoc.get("inLanguage"), str):
+                                ds_lang = jdoc["inLanguage"]
+                    finally:
+                        jr.close()
+                        jr.release_conn()
+                except Exception:
+                    pass
+
+                # Parse source URL & channel attribution from _README.md if present
+                readme_txt = ""
+                agents_txt = ""
+                faq_txt = ""
+                for obj_name in ds_obj_names:
+                    if obj_name in seen_files:
+                        continue
+                    seen_files.add(obj_name)
+                    try:
+                        r_obj = m_client.get_object("vault", obj_name)
+                        try:
+                            raw_bytes = r_obj.read()
+                        finally:
+                            r_obj.close()
+                            r_obj.release_conn()
+                    except Exception:
+                        continue
+
+                    ctype, _ = mimetypes.guess_type(obj_name)
+                    if obj_name.lower().endswith(".jsonld"):
+                        ctype = "application/ld+json"
+                    elif obj_name.lower().endswith(".md"):
+                        ctype = "text/markdown"
+                    elif not ctype:
+                        ctype = "application/octet-stream"
+
+                    file_desc = "Dataset file"
+                    if obj_name.endswith("_README.md"):
+                        file_desc = "Dataset README and source attribution"
+                        readme_txt = raw_bytes.decode("utf-8", errors="ignore").strip()
+                        m_u = re.search(r"\*\*URL:\*\*\s*(\S+)", readme_txt)
+                        if m_u and not ds_source_url:
+                            ds_source_url = m_u.group(1).strip()
+                        m_c = re.search(r"\*\*Channel:\*\*\s*(.+)", readme_txt)
+                        if m_c:
+                            ds_channel = m_c.group(1).strip()
+                        m_h1 = re.search(r"^#\s+(.+)$", readme_txt, flags=re.MULTILINE)
+                        if m_h1 and ds_title == did:
+                            ds_title = m_h1.group(1).strip()
+                    elif obj_name.endswith("_Agents.md"):
+                        file_desc = "Transcript / agent-readable text (automated transcription or LLM-processed content)"
+                        agents_txt = raw_bytes.decode("utf-8", errors="ignore").strip()
+                    elif obj_name.endswith("_FAQ.md"):
+                        file_desc = "Questions and answers (LLM-assisted FAQ)"
+                        faq_txt = raw_bytes.decode("utf-8", errors="ignore").strip()
+                    elif obj_name.endswith("_datacard.md"):
+                        file_desc = "Dataset datacard summary"
+                    elif obj_name.endswith(".jsonld"):
+                        file_desc = "Croissant JSON-LD metadata"
+
+                    file_obj = {
+                        "@type": "cr:FileObject",
+                        "@id": obj_name,
+                        "name": obj_name,
+                        "description": file_desc,
+                        "isPartOf": {"@id": ds_id_uri},
+                        "contentUrl": f"{base_origin}/vault/{obj_name}",
+                        "encodingFormat": ctype,
+                        "contentSize": f"{len(raw_bytes)} B",
+                        "sha256": hashlib.sha256(raw_bytes).hexdigest(),
+                        "inLanguage": ds_lang,
+                    }
+
+                    if obj_name.lower().endswith((".md", ".txt", ".csv", ".tsv")):
+                        txt = raw_bytes.decode("utf-8", errors="ignore").strip()
+                        if txt and not txt.lstrip().startswith("<div"):
+                            file_obj["text"] = txt
+
+                    all_distributions.append(file_obj)
+
+                part_entry = {
+                    "@type": "sc:Dataset",
+                    "@id": ds_id_uri,
+                    "name": ds_title,
+                    "url": ds_id_uri,
+                    "inLanguage": ds_lang,
+                }
+                if ds_source_url and "localhost" not in ds_source_url:
+                    part_entry["isBasedOn"] = {
+                        "@type": "sc:CreativeWork",
+                        "url": ds_source_url,
+                        **({"author": {"@type": "sc:Person", "name": ds_channel}} if ds_channel else {}),
+                    }
+                has_parts.append(part_entry)
+
+                record_data.append({
+                    "dataset_id": did,
+                    "title": ds_title,
+                    "source_url": ds_source_url if "localhost" not in ds_source_url else ds_id_uri,
+                    "channel": ds_channel or "Unknown",
+                    "language": ds_lang,
+                    "vault_url": ds_id_uri,
+                    "transcript_text": agents_txt or readme_txt,
+                    "faq_text": faq_txt,
+                })
+
+            # Load collection-level annotations if present
+            col_annotations = []
+            try:
+                a_resp = m_client.get_object("collections", f"{es_id}_annotations.json")
+                try:
+                    col_annotations = json.loads(a_resp.read().decode("utf-8"))
+                finally:
+                    a_resp.close()
+                    a_resp.release_conn()
+            except Exception:
+                col_annotations = col_data.get("annotations", [])
+
+            record_sets = [
+                    {
+                        "@type": "cr:RecordSet",
+                        "@id": "collection_documents",
+                        "name": "collection_documents",
+                        "description": "One record per dataset in this collection with source attribution, language, transcript, and FAQ.",
+                        "field": [
+                            {"@type": "cr:Field", "@id": "collection_documents/dataset_id", "name": "dataset_id", "dataType": "sc:Text"},
+                            {"@type": "cr:Field", "@id": "collection_documents/title", "name": "title", "dataType": "sc:Text"},
+                            {"@type": "cr:Field", "@id": "collection_documents/source_url", "name": "source_url", "dataType": "sc:URL"},
+                            {"@type": "cr:Field", "@id": "collection_documents/channel", "name": "channel", "dataType": "sc:Text"},
+                            {"@type": "cr:Field", "@id": "collection_documents/language", "name": "language", "dataType": "sc:Text"},
+                            {"@type": "cr:Field", "@id": "collection_documents/vault_url", "name": "vault_url", "dataType": "sc:URL"},
+                            {"@type": "cr:Field", "@id": "collection_documents/transcript_text", "name": "transcript_text", "dataType": "sc:Text"},
+                            {"@type": "cr:Field", "@id": "collection_documents/faq_text", "name": "faq_text", "dataType": "sc:Text"},
+                        ],
+                        "data": record_data,
+                    }
+                ]
+            annotations_url = f"{base_origin}/annotations/{es_id}"
+            if col_annotations:
+                all_distributions.append({
+                    "@type": "cr:FileObject",
+                    "@id": f"{es_id}_annotations.json",
+                    "name": "annotations.json",
+                    "description": "Collection-level annotations, caveats, and AI/human reviews",
+                    "isPartOf": {"@id": collection_url},
+                    "contentUrl": annotations_url,
+                    "encodingFormat": "application/json",
+                    "inLanguage": "en",
+                })
+                record_sets.append({
+                    "@type": "cr:RecordSet",
+                    "@id": "collection_annotations",
+                    "name": "collection_annotations",
+                    "url": annotations_url,
+                    "description": "Collection-level annotations, caveats, and AI/human reviews.",
+                    "field": [
+                        {"@type": "cr:Field", "@id": "collection_annotations/id", "name": "id", "dataType": "sc:Text"},
+                        {"@type": "cr:Field", "@id": "collection_annotations/title", "name": "title", "dataType": "sc:Text"},
+                        {"@type": "cr:Field", "@id": "collection_annotations/category", "name": "category", "dataType": "sc:Text"},
+                        {"@type": "cr:Field", "@id": "collection_annotations/text", "name": "text", "dataType": "sc:Text"},
+                        {"@type": "cr:Field", "@id": "collection_annotations/author", "name": "author", "dataType": "sc:Text"},
+                        {"@type": "cr:Field", "@id": "collection_annotations/ai_model", "name": "ai_model", "dataType": "sc:Text"},
+                        {"@type": "cr:Field", "@id": "collection_annotations/created_at", "name": "created_at", "dataType": "sc:Date"},
+                    ],
+                    "data": col_annotations,
+                })
+
+            croissant_col = {
+                "@context": {
+                    "@language": "en",
+                    "@vocab": "https://schema.org/",
+                    "citeAs": "cr:citeAs",
+                    "column": "cr:column",
+                    "conformsTo": "dct:conformsTo",
+                    "cr": "http://mlcommons.org/croissant/",
+                    "data": {"@id": "cr:data", "@type": "@json"},
+                    "dataType": {"@id": "cr:dataType", "@type": "@vocab"},
+                    "dct": "http://purl.org/dc/terms/",
+                    "extract": "cr:extract",
+                    "field": "cr:field",
+                    "fileObject": "cr:fileObject",
+                    "fileProperty": "cr:fileProperty",
+                    "fileSet": "cr:fileSet",
+                    "format": "cr:format",
+                    "includes": "cr:includes",
+                    "isLiveDataset": "cr:isLiveDataset",
+                    "jsonPath": "cr:jsonPath",
+                    "key": "cr:key",
+                    "md5": "cr:md5",
+                    "parentField": "cr:parentField",
+                    "path": "cr:path",
+                    "recordSet": "cr:recordSet",
+                    "references": "cr:references",
+                    "regex": "cr:regex",
+                    "repeated": "cr:repeated",
+                    "replace": "cr:replace",
+                    "sc": "https://schema.org/",
+                    "separator": "cr:separator",
+                    "source": "cr:source",
+                    "subField": "cr:subField",
+                    "transform": "cr:transform",
+                },
+                "@type": "sc:Dataset",
+                "conformsTo": "http://mlcommons.org/croissant/1.1",
+                "@id": collection_url,
+                "identifier": es_id,
+                "name": col_name,
+                "description": col_desc,
+                "url": collection_url,
+                "license": "https://creativecommons.org/licenses/by/4.0/",
+                "inLanguage": "en",
+                "citeAs": f"{col_name}. Semantic Croissant Collection ({es_id}). {collection_url}",
+                "creator": {
+                    "@type": "sc:Organization",
+                    "name": "CODATA / Semantic Croissant",
+                    "url": base_origin,
+                },
+                "dateCreated": col_data.get("created_at"),
+                "dateModified": datetime.now(timezone.utc).isoformat(),
+                "hasPart": has_parts,
+                "distribution": all_distributions,
+                "recordSet": record_sets,
+            }
+
+            return Response(
+                content=json.dumps(croissant_col, indent=2, ensure_ascii=False).encode("utf-8"),
+                status_code=200,
+                media_type="application/ld+json; charset=utf-8",
+            )
+
+        async def api_collections_export_zip(request):
+            import hashlib
+            import io
+            import json
+            import re
+            import zipfile
+            from datetime import datetime, timezone
+            from urllib.parse import unquote
+            from starlette.responses import Response, JSONResponse
+
+            cid = request.path_params["id"]
+            m_client = get_minio_client()
+            try:
+                resp = m_client.get_object("collections", f"{cid}.json")
+                try:
+                    col_data = json.loads(resp.read().decode("utf-8"))
+                finally:
+                    resp.close()
+                    resp.release_conn()
+            except Exception:
+                return JSONResponse({"error": "Collection not found"}, status_code=404)
+
+            if col_data.get("is_private", False):
+                user = get_user_info_from_odrl(request)
+                if not check_user_access(col_data.get("owner"), user):
+                    return JSONResponse({"error": "Forbidden: You do not have access to this private collection"}, status_code=403)
+
+            col_name = col_data.get("name") or cid
+            safe_col_name = re.sub(r"[^A-Za-z0-9._-]+", "_", str(col_name)).strip("_")[:80] or cid
+            zip_filename = f"CDIF_Collection_{safe_col_name}.ZIP"
+
+            items = col_data.get("items") or []
+            zip_buffer = io.BytesIO()
+            datasets_manifest = []
+
+            def _extract_vault_obj(url_or_id: str):
+                if not url_or_id or not isinstance(url_or_id, str):
+                    return None
+                if "/vault/doc/" in url_or_id:
+                    part = url_or_id.split("/vault/doc/", 1)[1].split("?")[0].split("#")[0].strip("/")
+                    return part if "." in part else f"{part}.md"
+                if "/vault/" in url_or_id:
+                    return url_or_id.split("/vault/", 1)[1].split("?")[0].split("#")[0].strip("/")
+                if not url_or_id.startswith(("http://", "https://")):
+                    return url_or_id.strip("/")
+                return None
+
+            with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("collection.json", json.dumps(col_data, indent=2, ensure_ascii=False).encode("utf-8"))
+                try:
+                    a_resp = m_client.get_object("collections", f"{cid}_annotations.json")
+                    try:
+                        zf.writestr("annotations.json", a_resp.read())
+                    finally:
+                        a_resp.close()
+                        a_resp.release_conn()
+                except Exception:
+                    pass
+
+                for raw_doc_id in items:
+                    es_id = str(raw_doc_id).strip("/")
+                    for suf in (".md", ".jsonld", ".json"):
+                        if es_id.endswith(suf):
+                            es_id = es_id[:-len(suf)]
+                            break
+                    if not es_id or ".." in es_id:
+                        continue
+
+                    ds_added = set()
+                    ds_files = []
+
+                    def _add_ds_obj(obj_name: str):
+                        obj_name = unquote(obj_name).strip("/")
+                        if not obj_name or obj_name in ds_added:
+                            return False
+                        try:
+                            last_mod = None
+                            obj_meta = {}
+                            try:
+                                st = m_client.stat_object("vault", obj_name)
+                                if st.last_modified:
+                                    last_mod = st.last_modified.isoformat()
+                                if st.metadata:
+                                    obj_meta = {k.lower(): v for k, v in st.metadata.items()}
+                            except Exception:
+                                pass
+                            r_obj = m_client.get_object("vault", obj_name)
+                            try:
+                                data = r_obj.read()
+                            finally:
+                                r_obj.close()
+                                r_obj.release_conn()
+                            arc_path = f"{es_id}/{obj_name}"
+                            zf.writestr(arc_path, data)
+                            ds_added.add(obj_name)
+                            ds_files.append({
+                                "filename": arc_path,
+                                "size": len(data),
+                                "sha256": hashlib.sha256(data).hexdigest(),
+                                "lastModified": last_mod,
+                                "createdBy": obj_meta.get("x-amz-meta-creator") or obj_meta.get("x-amz-meta-author") or None,
+                            })
+                            return True
+                        except Exception:
+                            return False
+
+                    for prefix in (f"{es_id}.", f"{es_id}_"):
+                        try:
+                            for obj in m_client.list_objects("vault", prefix=prefix, recursive=True):
+                                _add_ds_obj(obj.object_name)
+                        except Exception:
+                            pass
+
+                    _add_ds_obj(f"{es_id}.md")
+                    _add_ds_obj(f"{es_id}.jsonld")
+
+                    jdata = None
+                    try:
+                        jr = m_client.get_object("vault", f"{es_id}.jsonld")
+                        try:
+                            jdata = json.loads(jr.read().decode("utf-8"))
+                        finally:
+                            jr.close()
+                            jr.release_conn()
+                    except Exception:
+                        jdata = None
+
+                    if isinstance(jdata, dict):
+                        for key in ("distribution", "fileObject", "fileSet", "hasPart", "isBasedOn"):
+                            val = jdata.get(key)
+                            if not val:
+                                continue
+                            if not isinstance(val, list):
+                                val = [val]
+                            for entry in val:
+                                if not isinstance(entry, dict):
+                                    continue
+                                ref = entry.get("contentUrl") or entry.get("url") or entry.get("@id") or ""
+                                v_obj = _extract_vault_obj(ref) or _extract_vault_obj(entry.get("name") or "")
+                                if v_obj:
+                                    _add_ds_obj(v_obj)
+
+                    datasets_manifest.append({
+                        "datasetId": es_id,
+                        "title": (jdata.get("name") if isinstance(jdata, dict) else None) or es_id,
+                        "files": ds_files,
+                    })
+
+                exported_by = None
+                try:
+                    u = get_user_info_from_odrl(request)
+                    if u:
+                        exported_by = {k: u.get(k) for k in ("name", "email", "did", "sub") if u.get(k)} or None
+                except Exception:
+                    pass
+
+                manifest = {
+                    "packageName": zip_filename,
+                    "collectionId": cid,
+                    "collectionName": col_name,
+                    "description": col_data.get("description", ""),
+                    "exportedAt": datetime.now(timezone.utc).isoformat(),
+                    "exportedBy": exported_by or "anonymous",
+                    "datasetCount": len(datasets_manifest),
+                    "datasets": datasets_manifest,
+                }
+                zf.writestr("CDIF_manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8"))
+
+            return Response(
+                content=zip_buffer.getvalue(),
+                media_type="application/zip",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{zip_filename}"',
+                    "Cache-Control": "no-store",
+                },
+            )
 
         async def api_collections_export_croissant(request):
             from starlette.responses import JSONResponse
@@ -16159,6 +17325,14 @@ Output a JSON object with:
                 Route("/api/collections/{id}", endpoint=api_collections_get_single, methods=["GET"]),
                 Route("/api/collections/{id}/resolved", endpoint=api_collections_get_resolved, methods=["GET"]),
                 Route("/api/collections/{id}/export", endpoint=api_collections_export_croissant, methods=["GET"]),
+                Route("/api/collections/{id}/export/zip", endpoint=api_collections_export_zip, methods=["GET"]),
+                Route("/api/collections/{id}/croissant.jsonld", endpoint=api_collections_croissant_full, methods=["GET"]),
+                Route("/api/collections/{id}/annotations", endpoint=api_collections_annotations_get, methods=["GET"]),
+                Route("/api/collections/{id}/datasets", endpoint=api_collections_add_datasets, methods=["POST"]),
+                Route("/api/collections/{id}/annotations", endpoint=api_collections_annotations_post, methods=["POST"]),
+                Route("/api/collections/{id}/annotations/analyze", endpoint=api_collections_annotations_analyze, methods=["POST"]),
+                Route("/api/collections/{id}/annotations/save", endpoint=api_collections_annotations_save_md, methods=["POST"]),
+                Route("/api/collections/{id}/annotations/{ann_id}", endpoint=api_collections_annotations_delete, methods=["DELETE"]),
                 Route("/api/collections/{id}/analyze", endpoint=api_collections_analyze, methods=["GET", "POST"]),
                 Route("/api/collections/{id}/variables", endpoint=api_collections_variables, methods=["GET"]),
                 Route("/api/collections/{id}/variables/refresh", endpoint=api_collections_variables_refresh, methods=["GET", "POST"]),
@@ -16166,6 +17340,7 @@ Output a JSON object with:
                 Route("/api/collections/{id}/ask", endpoint=api_collections_ask, methods=["POST"]),
                 Route("/api/collectionsindex/ask", endpoint=api_collections_index_ask, methods=["POST"]),
                 Route("/collections/{es_id}", endpoint=collection_es_doc_html),
+                Route("/annotations/{es_id}", endpoint=collection_annotations_html, methods=["GET"]),
                 Route("/collections/{es_id}/variables", endpoint=collection_es_doc_html),
                 Route("/collections/{es_id}/variables/", endpoint=collection_es_doc_html),
                 Route("/collections/{es_id}/varibles", endpoint=collection_es_doc_html),
