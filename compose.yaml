@@ -152,6 +152,7 @@ services:
       - ./credentials.json:/app/credentials.json:ro
       - ./nodes.conf:/app/nodes.conf:ro
       - ./profiles:/app/profiles:ro
+      - ./templates:/app/templates:ro
       - ./dumps:/app/dumps:ro
       - datamaps-work:/datamaps-work
     depends_on:
@@ -212,6 +213,7 @@ services:
       - ./credentials.json:/app/credentials.json:ro
       - ./nodes.conf:/app/nodes.conf:ro
       - ./profiles:/app/profiles:ro
+      - ./templates:/app/templates:ro
       - ./dumps:/app/dumps:ro
     depends_on:
       - api

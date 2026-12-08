@@ -10900,10 +10900,19 @@ Question: {question}
                     if user_info and user_info.get("did"):
                         owner = user_info["did"]
                         
+                raw_kw = data.get("keywords")
+                if isinstance(raw_kw, str):
+                    keywords = [k.strip() for k in raw_kw.split(",") if k.strip()]
+                elif isinstance(raw_kw, list):
+                    keywords = [str(k).strip() for k in raw_kw if str(k).strip()]
+                else:
+                    keywords = []
+
                 col_data = {
                     "id": cid,
                     "name": data.get("name"),
                     "description": data.get("description", ""),
+                    "keywords": keywords,
                     "link": data.get("link", ""),
                     "parent_id": data.get("parent_id", None),
                     "is_supercollection": data.get("is_supercollection", False),
@@ -14136,7 +14145,7 @@ Instructions:
             ollama_url = os.environ.get("OLLAMA_HOST", "")
             # Keep configured ollama_url
             pass
-            model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
+            model = (data.get("model") or "").strip() or os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
             ollama_token = os.environ.get("OLLAMA_TOKEN") or os.environ.get("OLLAMA_API_KEY") or "test-api-key-12345"
             req_headers = {"Authorization": f"Bearer {ollama_token}"} if ollama_token else {}
 
@@ -14313,12 +14322,14 @@ Instructions:
         
         
         async def process_text(request):
-            import os, tempfile, asyncio, re
+            import os, tempfile, asyncio, re, json, io
             from starlette.responses import JSONResponse
             
             try:
                 body = await request.json()
                 text = body.get("text")
+                col_id_param = body.get("col_id") or request.query_params.get("col_id")
+                new_col_name_param = body.get("new_col_name") or request.query_params.get("new_col_name")
                 if not text or not text.strip():
                     return JSONResponse({"detail": "Text cannot be empty"}, status_code=400)
                     
@@ -14422,6 +14433,8 @@ Instructions:
             
             callback = request.query_params.get("callback")
             direct_url = request.query_params.get("url")
+            col_id_param = request.query_params.get("col_id")
+            new_col_name_param = request.query_params.get("new_col_name")
             dataset_pid = request.query_params.get("datasetPid")
             site_url_param = request.query_params.get("siteUrl")
             vision_param = request.query_params.get("vision", "").lower() in ("true", "1", "yes")
@@ -15950,7 +15963,7 @@ Instructions:
             ollama_url = os.environ.get("OLLAMA_HOST", "")
             # Keep configured ollama_url
             pass
-            model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
+            model = (data.get("model") or "").strip() or os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
             ollama_token = os.environ.get("OLLAMA_TOKEN") or os.environ.get("OLLAMA_API_KEY") or "test-api-key-12345"
             req_headers = {"Authorization": f"Bearer {ollama_token}"} if ollama_token else {}
 
@@ -16329,7 +16342,7 @@ CDIF EXPORT VARIABLES CONTEXT:
             ollama_url = os.environ.get("OLLAMA_HOST", "")
             # Keep configured ollama_url
             pass
-            model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
+            model = (data.get("model") or "").strip() or os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
             ollama_token = os.environ.get("OLLAMA_TOKEN") or os.environ.get("OLLAMA_API_KEY") or "test-api-key-12345"
             req_headers = {"Authorization": f"Bearer {ollama_token}"} if ollama_token else {}
             
@@ -16609,7 +16622,7 @@ Output a JSON object with:
             ollama_url = os.environ.get("OLLAMA_HOST", "")
             # Keep configured ollama_url
             pass
-            model = os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
+            model = (data.get("model") or "").strip() or os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or OLLAMA_DEFAULT_MODEL
             ollama_token = os.environ.get("OLLAMA_TOKEN") or os.environ.get("OLLAMA_API_KEY") or "test-api-key-12345"
             req_headers = {"Authorization": f"Bearer {ollama_token}"} if ollama_token else {}
             
@@ -16642,6 +16655,8 @@ Output a JSON object with:
             from starlette.responses import JSONResponse
             
             direct_url = request.query_params.get("url")
+            col_id_param = request.query_params.get("col_id")
+            new_col_name_param = request.query_params.get("new_col_name")
             
             if not direct_url:
                 return JSONResponse({"detail": "Missing url parameter"}, status_code=400)

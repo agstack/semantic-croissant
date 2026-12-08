@@ -243,7 +243,7 @@
             border-color: #008855;
         }
 
-        /* Collection Hero Header with Horizontal KPI block matching variableindex */
+        /* Collection Hero Header */
         .collection-hero-bar {
             background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(37, 99, 235, 0.06) 50%, rgba(124, 58, 237, 0.04) 100%);
             border: 1px solid rgba(16, 185, 129, 0.2);
@@ -251,15 +251,14 @@
             padding: 12px 18px;
             margin-bottom: 18px;
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: space-between;
-            gap: 16px;
-            flex-wrap: nowrap;
-            overflow-x: auto;
+            gap: 20px;
+            flex-wrap: wrap;
         }
 
         .collection-info-wrap {
-            flex: 1 1 380px;
+            flex: 1 1 420px;
             min-width: 280px;
         }
 
@@ -287,45 +286,56 @@
         }
 
         .collection-desc-line {
-            font-size: 0.88rem;
+            font-size: 0.9rem;
             color: var(--text-color);
-            opacity: 0.9;
-            margin: 6px 0 0 0;
-            line-height: 1.4;
+            opacity: 0.92;
+            margin: 4px 0 0 0;
+            line-height: 1.5;
+            width: 100%;
+            text-align: left;
+            background: rgba(255, 255, 255, 0.55);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px 14px;
+            box-sizing: border-box;
         }
 
-        /* Right block of collection hero: View switcher on top right, KPI stat cards below */
+        [data-theme="dark"] .collection-desc-line {
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        /* Right block of collection hero: View switcher + Edit on top right, collection description below */
         .collection-hero-right {
             display: flex;
             flex-direction: column;
             align-items: flex-end;
             gap: 8px;
-            flex: 0 0 auto;
+            flex: 1 1 360px;
+            min-width: 280px;
         }
 
-        /* Horizontal KPI Stat Cards strictly on the same line */
+        /* Compact Horizontal KPI Stat Cards on the left */
         .stats-inline-bar {
             display: flex;
             align-items: center;
-            gap: 10px;
-            flex: 0 0 auto;
-            justify-content: flex-end;
-            flex-wrap: nowrap;
-            white-space: nowrap;
+            gap: 6px;
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            margin-top: 10px;
         }
 
         .stat-card {
             background: var(--bg-color, #ffffff);
             border: 1px solid var(--border-color, #e5e7eb);
-            border-radius: 8px;
-            padding: 6px 12px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            border-radius: 6px;
+            padding: 4px 8px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
             position: relative;
             overflow: hidden;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
             flex: 0 0 auto;
             white-space: nowrap;
         }
@@ -368,18 +378,18 @@
         }
 
         .stat-label {
-            font-size: 0.68rem;
+            font-size: 0.6rem;
             text-transform: uppercase;
             font-weight: 700;
             color: #6b7280;
-            letter-spacing: 0.03em;
+            letter-spacing: 0.02em;
             white-space: nowrap;
         }
 
         .stat-icon {
-            width: 26px;
-            height: 26px;
-            border-radius: 6px;
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -407,7 +417,7 @@
         }
 
         .stat-value {
-            font-size: 1.25rem;
+            font-size: 0.95rem;
             font-weight: 800;
             letter-spacing: -0.02em;
             line-height: 1.1;
@@ -415,7 +425,7 @@
         }
 
         .stat-sub {
-            font-size: 0.66rem;
+            font-size: 0.58rem;
             color: #6b7280;
             margin-top: 1px;
             white-space: nowrap;
@@ -852,30 +862,11 @@
                             <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                         </svg> Groups</a>
                 </nav>
-                <button class="theme-toggle"
-                    onclick="document.getElementById('add-text-modal').style.display='flex'; setTimeout(()=>document.getElementById('add-text-input').focus(), 50);"
-                    style="background-color: #008855; color: white; border: none; font-weight: 500;">Add text</button>
-                <button class="theme-toggle" onclick="openAddResourceModal()"
-                    style="background-color: #006bb3; color: white; border: none; font-weight: 500;">Add
-                    resource</button>
-                <button type="button" id="btn-import-collection-zip" class="theme-toggle"
-                    onclick="document.getElementById('import-collection-zip-input').click()"
-                    title="Import a dataset ZIP archive into this collection"
-                    style="background-color: #6d28d9; color: white; border: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;"><svg
-                        width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="17 8 12 3 7 8"></polyline>
-                        <line x1="12" y1="3" x2="12" y2="15"></line>
-                    </svg><span>Import</span></button>
-                <input type="file" id="import-collection-zip-input" accept=".zip,application/zip" style="display:none;"
-                    onchange="handleImportCollectionZip(this)">
                 <input type="text" id="global-search" placeholder="Search across all collections..."
                     style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); width: 280px; font-family: inherit; font-size: 14px;"
-                    onkeydown="if(event.key === 'Enter') window.location.href = '/?q=' + encodeURIComponent('Search Croissant datasets for: ' + this.value)">
-                <button class="theme-toggle" onclick="window.location.href='/'"
-                    style="background-color: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); font-weight: 500;">Back
-                    to App</button>
+                    onkeydown="if(event.key === 'Enter') runGlobalEsSearch()">
+                <button id="btn-global-find" class="theme-toggle" onclick="runGlobalEsSearch()"
+                    style="background-color: var(--accent-color); color: white; border: none; font-weight: 500;">Find</button>
             </div>
         </div>
     </div>
@@ -991,103 +982,7 @@
             breadcrumbHtml += `</div>`;
 
             let html = `
-                <!-- Compact Collection Header Row with Inline Horizontal KPI Cards (matching variableindex) -->
-                <div class="collection-hero-bar">
-                    <div class="collection-info-wrap">
-                        ${breadcrumbHtml}
-                        <h3 style="margin: 0; font-size: 1.4rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
-                            ${data.is_private ? '<span title="Private" style="font-size: 0.9em;">🔒</span> ' : ''}
-                            <span>${data.name || 'Unnamed Collection'}</span>
-                        </h3>
-                        <div class="collection-meta-line">
-                            <span><strong>ID:</strong> <code style="font-size: 0.76rem; background: rgba(0,0,0,0.05); padding: 1px 4px; border-radius: 3px;">${data.id}</code></span>
-                            <span>&bull;</span>
-                            <span><strong>Created:</strong> ${dateStr}</span>
-                            <span>&bull;</span>
-                            <span style="display: inline-flex; align-items: center; gap: 4px;">
-                                <strong>Link:</strong>
-                                <a href="/collections/${data.id}/variables" style="color: var(--accent-color); font-weight: 600; text-decoration: underline;" title="/collections/${data.id}/variables">/variables</a>
-                                <button type="button" onclick="navigator.clipboard.writeText('https://${window.location.host}/collections/${data.id}/variables'); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy', 1500);" style="padding: 1px 6px; font-size: 0.72rem; border: 1px solid var(--border-color); background: var(--button-bg); color: var(--text-color); border-radius: 4px; cursor: pointer;">Copy</button>
-                            </span>
-                        </div>
-                        ${data.description ? `<p class="collection-desc-line">${data.description}</p>` : ''}
-                        ${(data.keywords && data.keywords.length > 0) ? `
-                            <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center;">
-                                ${(Array.isArray(data.keywords) ? data.keywords : [data.keywords]).map(kw => `<span style="background: rgba(0,0,0,0.04); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 10px; padding: 1px 8px; font-size: 0.75rem; font-weight: 500;">🏷️ ${kw}</span>`).join('')}
-                            </div>
-                        ` : ''}
-                    </div>
-
-                    <!-- Right block: View switcher on top, horizontal KPI stat cards below -->
-                    <div class="collection-hero-right">
-                        <div class="view-switcher">
-                            <button id="btn-view-cards" class="view-btn active" onclick="switchCollectionView('cards')">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-                                List / Cards
-                            </button>
-                            <button id="btn-view-dashboard" class="view-btn" onclick="switchCollectionView('dashboard')">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-                                📊 Dashboard
-                            </button>
-                            <button id="btn-view-variables" class="view-btn" onclick="switchCollectionView('variables')">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/><circle cx="18" cy="17" r="2"/></svg>
-                                📋 Variables
-                            </button>
-                        </div>
-
-                        <!-- Horizontal KPI block strictly on the same level -->
-                        <div class="stats-inline-bar">
-                            <div class="stat-card stat-vars">
-                                <div class="stat-icon">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/><circle cx="18" cy="17" r="2"/></svg>
-                                </div>
-                                <div class="stat-info">
-                                    <span class="stat-label">Total Variables</span>
-                                    <span class="stat-value" id="dash-var-stat-total">...</span>
-                                    <span class="stat-sub">Collection variables</span>
-                                </div>
-                            </div>
-
-                            <div class="stat-card stat-files" id="dash-var-stat-files-card" onclick="openGeoLocationModal()" style="cursor: pointer;" title="Click to view all tabular files and find geolocations (countries and cities)">
-                                <div class="stat-icon">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                                </div>
-                                <div class="stat-info">
-                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
-                                        <span class="stat-label">Tabular Files</span>
-                                        <span style="font-size: 0.65rem; color: #10b981; font-weight: 700;">Geolocations</span>
-                                    </div>
-                                    <span class="stat-value" id="dash-var-stat-files">...</span>
-                                    <span class="stat-sub">CSV, STATA, Excel</span>
-                                </div>
-                            </div>
-
-                            <div class="stat-card stat-num">
-                                <div class="stat-icon">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg>
-                                </div>
-                                <div class="stat-info">
-                                    <span class="stat-label">Numeric Variables</span>
-                                    <span class="stat-value" id="dash-var-stat-numeric">...</span>
-                                    <span class="stat-sub">Integer, Float, Quant</span>
-                                </div>
-                            </div>
-
-                            <div class="stat-card stat-other">
-                                <div class="stat-icon">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
-                                </div>
-                                <div class="stat-info">
-                                    <span class="stat-label">Text / Other</span>
-                                    <span class="stat-value" id="dash-var-stat-other">...</span>
-                                    <span class="stat-sub">Categorical, ID, String</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 25px;">
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 15px;">
                     <button onclick="window.location.href='/collectionsindex'" style="padding: 6px 12px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">&larr; Back to Collections</button>
                     <button onclick="openEditModal()" style="padding: 6px 12px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer; margin-left: 5px;">Edit</button>
                     <button id="btn-export-col-zip" onclick="exportCroissant()" style="padding: 6px 12px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; margin-left: 5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;" title="Download all datasets in this collection as a ZIP archive">
@@ -1114,7 +1009,108 @@
                         <button onclick="updateParent()" style="padding: 6px 12px; background: var(--accent-color); color: white; border: none; border-radius: 4px; cursor: pointer;">Set Parent</button>
                     </div>
                 </div>
-                                <div id="qa-result" style="display: none; margin-bottom: 20px; padding: 16px 20px; background: var(--user-msg-bg); border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.95rem; color: var(--text-color); position: relative;">
+
+                <!-- Compact Collection Header Row with Inline Horizontal KPI Cards (matching variableindex) -->
+                <div class="collection-hero-bar">
+                    <div class="collection-info-wrap">
+                        ${breadcrumbHtml}
+                        <h3 style="margin: 0; font-size: 1.4rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+                            ${data.is_private ? '<span title="Private" style="font-size: 0.9em;">🔒</span> ' : ''}
+                            <span>${data.name || 'Unnamed Collection'}</span>
+                        </h3>
+                        <div class="collection-meta-line">
+                            <span><strong>ID:</strong> <code style="font-size: 0.76rem; background: rgba(0,0,0,0.05); padding: 1px 4px; border-radius: 3px;">${data.id}</code></span>
+                            <span>&bull;</span>
+                            <span><strong>Created:</strong> ${dateStr}</span>
+                            <span>&bull;</span>
+                            <span style="display: inline-flex; align-items: center; gap: 4px;">
+                                <strong>Link:</strong>
+                                <a href="/collections/${data.id}/variables" style="color: var(--accent-color); font-weight: 600; text-decoration: underline;" title="/collections/${data.id}/variables">/variables</a>
+                                <button type="button" onclick="navigator.clipboard.writeText('https://${window.location.host}/collections/${data.id}/variables'); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy', 1500);" style="padding: 1px 6px; font-size: 0.72rem; border: 1px solid var(--border-color); background: var(--button-bg); color: var(--text-color); border-radius: 4px; cursor: pointer;">Copy</button>
+                            </span>
+                        </div>
+                        <!-- Compact KPI stat cards on the left -->
+                        <div class="stats-inline-bar">
+                            <div class="stat-card stat-vars">
+                                <div class="stat-icon">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/><circle cx="18" cy="17" r="2"/></svg>
+                                </div>
+                                <div class="stat-info">
+                                    <span class="stat-label">Total Variables</span>
+                                    <span class="stat-value" id="dash-var-stat-total">...</span>
+                                    <span class="stat-sub">Collection variables</span>
+                                </div>
+                            </div>
+
+                            <div class="stat-card stat-files" id="dash-var-stat-files-card" onclick="openGeoLocationModal()" style="cursor: pointer;" title="Click to view all tabular files and find geolocations (countries and cities)">
+                                <div class="stat-icon">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                </div>
+                                <div class="stat-info">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
+                                        <span class="stat-label">Tabular Files</span>
+                                        <span style="font-size: 0.58rem; color: #10b981; font-weight: 700;">Geolocations</span>
+                                    </div>
+                                    <span class="stat-value" id="dash-var-stat-files">...</span>
+                                    <span class="stat-sub">CSV, STATA, Excel</span>
+                                </div>
+                            </div>
+
+                            <div class="stat-card stat-num">
+                                <div class="stat-icon">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg>
+                                </div>
+                                <div class="stat-info">
+                                    <span class="stat-label">Numeric Variables</span>
+                                    <span class="stat-value" id="dash-var-stat-numeric">...</span>
+                                    <span class="stat-sub">Integer, Float, Quant</span>
+                                </div>
+                            </div>
+
+                            <div class="stat-card stat-other">
+                                <div class="stat-icon">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
+                                </div>
+                                <div class="stat-info">
+                                    <span class="stat-label">Text / Other</span>
+                                    <span class="stat-value" id="dash-var-stat-other">...</span>
+                                    <span class="stat-sub">Categorical, ID, String</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right block: View switcher + Edit on top right, collection description below -->
+                    <div class="collection-hero-right">
+                        <div class="view-switcher">
+                            <button id="btn-view-cards" class="view-btn active" onclick="switchCollectionView('cards')">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                                List / Cards
+                            </button>
+                            <button id="btn-view-dashboard" class="view-btn" onclick="switchCollectionView('dashboard')">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                                📊 Dashboard
+                            </button>
+                            <button id="btn-view-variables" class="view-btn" onclick="switchCollectionView('variables')">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/><circle cx="18" cy="17" r="2"/></svg>
+                                📋 Variables
+                            </button>
+                            <button id="btn-hero-edit-collection" class="view-btn" onclick="openEditModal()" title="Edit collection name, description, and metadata">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                Edit
+                            </button>
+                        </div>
+
+                        ${data.description ? `<p class="collection-desc-line">${data.description}</p>` : ''}
+                        ${(data.keywords && data.keywords.length > 0) ? `
+                            <div style="width: 100%; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: flex-start;">
+                                ${(Array.isArray(data.keywords) ? data.keywords : [data.keywords]).map(kw => `<span style="background: rgba(0,0,0,0.04); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 10px; padding: 2px 8px; font-size: 0.75rem; font-weight: 500;">🏷️ ${kw}</span>`).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+
+                <div id="qa-result" style="display: none; margin-bottom: 20px; padding: 16px 20px; background: var(--user-msg-bg); border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.95rem; color: var(--text-color); position: relative;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; gap: 10px; flex-wrap: wrap;">
                         <strong style="color: var(--accent-color); display: flex; align-items: center; gap: 6px;">
                             <span>🤖 AI Answer</span>
@@ -1428,15 +1424,26 @@
 
             if (subCollections && subCollections.length > 0) {
                 html += '<h3 style="border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-top: 30px;">Subcollections</h3>';
-                html += '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; font-family: Arial, sans-serif; margin-bottom: 30px;">';
+                html += '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 20px; font-family: inherit; margin-bottom: 30px;">';
                 subCollections.forEach(sub => {
-                    let shortDesc = sub.description || '';
-                    if (shortDesc.length > 150) shortDesc = shortDesc.substring(0, 147) + '...';
+                    const descText = (sub.description || '').trim();
+                    const itemCount = Array.isArray(sub.items) ? sub.items.length : 0;
+                    const kwList = Array.isArray(sub.keywords) ? sub.keywords : (typeof sub.keywords === 'string' && sub.keywords.trim() ? sub.keywords.split(',').map(k => k.trim()).filter(Boolean) : []);
                     html += `
-                        <div class="doc-card" style="background: #eef2f5;">
+                        <div class="doc-card" style="background: var(--panel-bg); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-color); border-radius: 10px; padding: 18px 22px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
                             <div>
-                                <h4 class="doc-card-title"><a href="/collections/${sub.id}" style="color: #0000cc; font-family: serif; text-decoration: none; font-size: 1.2rem;">📁 ${sub.name}</a></h4>
-                                ${shortDesc ? `<p class="doc-card-desc">${shortDesc}</p>` : ''}
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px;">
+                                    <h4 class="doc-card-title" style="padding-right: 0; margin: 0; font-size: 1.2rem; line-height: 1.3;">
+                                        <a href="/collections/${sub.id}" style="color: var(--accent-color); text-decoration: none; font-weight: 700;">📁 ${sub.name}</a>
+                                    </h4>
+                                    <span style="flex-shrink: 0; font-size: 0.78rem; color: #6b7280; background: var(--header-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 2px 9px; font-weight: 600;">${itemCount} ${itemCount === 1 ? 'item' : 'items'}</span>
+                                </div>
+                                ${descText ? `<p class="doc-card-desc" style="font-size: 0.94rem; line-height: 1.55; color: var(--text-color); opacity: 0.9; margin: 0 0 10px 0;">${descText}</p>` : '<p class="doc-card-desc" style="font-size: 0.88rem; font-style: italic; opacity: 0.55; margin: 0 0 10px 0;">No description provided.</p>'}
+                                ${kwList.length > 0 ? `
+                                    <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px;">
+                                        ${kwList.map(kw => `<span style="background: rgba(0,0,0,0.04); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 10px; padding: 2px 8px; font-size: 0.74rem; font-weight: 500;">🏷️ ${kw}</span>`).join('')}
+                                    </div>
+                                ` : ''}
                             </div>
                         </div>
                     `;
@@ -1446,8 +1453,31 @@
 
             html += `
                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-top: 30px; margin-bottom: 15px; flex-wrap: wrap; gap: 15px;">
-                    <h3 style="margin: 0;">Data Cards in Collection</h3>
-                    <form id="ask-col-form" onsubmit="handleAskSubmit(event)" style="display: flex; gap: 10px; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <h3 style="margin: 0;">Data Cards in Collection</h3>
+                        <button class="theme-toggle" onclick="openAddSubcollectionModal()"
+                            style="background-color: #0d9488; color: white; border: none; font-weight: 500;">Add collection</button>
+                        <button class="theme-toggle" onclick="openAddTextModal()"
+                            style="background-color: #008855; color: white; border: none; font-weight: 500;">Add text</button>
+                        <button class="theme-toggle" onclick="openAddResourceModal()"
+                            style="background-color: #006bb3; color: white; border: none; font-weight: 500;">Add resource</button>
+                        <button type="button" id="btn-import-collection-zip" class="theme-toggle"
+                            onclick="document.getElementById('import-collection-zip-input').click()"
+                            title="Import a dataset ZIP archive into this collection"
+                            style="background-color: #6d28d9; color: white; border: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;"><svg
+                                width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                                stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg><span>Import</span></button>
+                        <input type="file" id="import-collection-zip-input" accept=".zip,application/zip" style="display:none;"
+                            onchange="handleImportCollectionZip(this)">
+                    </div>
+                    <form id="ask-col-form" onsubmit="handleAskSubmit(event)" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <select id="col-ask-model" title="Select AI model" style="padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); font-size: 13px; max-width: 200px;">
+                            <option value="gemma4:31b-cloud" selected>gemma4:31b-cloud</option>
+                        </select>
                         <input type="text" id="col-ask-input" placeholder="Ask question about datasets in this collection..." style="padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); width: 350px; font-size: 14px;">
                         <button type="submit" id="col-ask-btn" style="padding: 8px 15px; background: #008855; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 500;">Ask</button>
                     </form>
@@ -1488,6 +1518,7 @@
 
             html += '</div></div>';
             container.innerHTML = html;
+            loadColAskModels();
 
             loadParentsForJoin(data.id, data.parent_id);
 
@@ -3819,40 +3850,60 @@
     <!-- Collection Annotations Modal -->
     <div id="col-annotations-modal" onclick="if(event.target === this) this.style.display='none';"
         style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:10002; justify-content:center; align-items:center;">
-        <div style="background:var(--bg-color); padding:24px; border-radius:8px; border:1px solid var(--border-color); max-width:680px; width:94%; max-height:88vh; overflow-y:auto; color:var(--text-color); box-shadow:0 8px 24px rgba(0,0,0,0.2);">
+        <div
+            style="background:var(--bg-color); padding:24px; border-radius:8px; border:1px solid var(--border-color); max-width:680px; width:94%; max-height:88vh; overflow-y:auto; color:var(--text-color); box-shadow:0 8px 24px rgba(0,0,0,0.2);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
                 <div style="display:flex; align-items:center; gap:10px;">
                     <h2 style="margin:0; font-size:1.2rem;">📝 Collection Annotations</h2>
-                    <a id="col-ann-fullpage-link" href="#" target="_blank" style="font-size:0.8rem; color:var(--accent-color); text-decoration:none; font-weight:600;">Open Full Page ↗</a>
+                    <a id="col-ann-fullpage-link" href="#" target="_blank"
+                        style="font-size:0.8rem; color:var(--accent-color); text-decoration:none; font-weight:600;">Open
+                        Full Page ↗</a>
                 </div>
-                <button type="button" onclick="document.getElementById('col-annotations-modal').style.display='none'" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--text-color);">&times;</button>
+                <button type="button" onclick="document.getElementById('col-annotations-modal').style.display='none'"
+                    style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--text-color);">&times;</button>
             </div>
-            <div style="margin-bottom:14px; padding:10px; background:var(--header-bg); border:1px solid var(--border-color); border-radius:6px; font-size:0.82rem;">
+            <div
+                style="margin-bottom:14px; padding:10px; background:var(--header-bg); border:1px solid var(--border-color); border-radius:6px; font-size:0.82rem;">
                 <strong>API Endpoint for AI Models:</strong>
                 <div style="display:flex; gap:8px; margin-top:6px;">
-                    <input type="text" id="col-ann-api-url" readonly style="flex:1; padding:6px 8px; background:var(--bg-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; font-family:monospace; font-size:0.78rem;">
-                    <button type="button" class="theme-toggle" onclick="navigator.clipboard.writeText(document.getElementById('col-ann-api-url').value); alert('API URL copied!');">Copy</button>
+                    <input type="text" id="col-ann-api-url" readonly
+                        style="flex:1; padding:6px 8px; background:var(--bg-color); color:var(--text-color); border:1px solid var(--border-color); border-radius:4px; font-family:monospace; font-size:0.78rem;">
+                    <button type="button" class="theme-toggle"
+                        onclick="navigator.clipboard.writeText(document.getElementById('col-ann-api-url').value); alert('API URL copied!');">Copy</button>
                 </div>
             </div>
-            <div style="margin-bottom:16px; padding:14px; border:1px solid var(--border-color); border-radius:6px; background:var(--header-bg);">
+            <div
+                style="margin-bottom:16px; padding:14px; border:1px solid var(--border-color); border-radius:6px; background:var(--header-bg);">
                 <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-                    <input type="text" id="col-ann-title" placeholder="Title (e.g. Unproven or speculative)" style="flex:2; min-width:180px; padding:7px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color);">
-                    <select id="col-ann-category" style="flex:1; min-width:150px; padding:7px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color);">
+                    <input type="text" id="col-ann-title" placeholder="Title (e.g. Unproven or speculative)"
+                        style="flex:2; min-width:180px; padding:7px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color);">
+                    <select id="col-ann-category"
+                        style="flex:1; min-width:150px; padding:7px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color);">
                         <option value="all" selected>All</option>
                         <option value="unproven">Unproven or speculative</option>
                         <option value="note">Note</option>
                         <option value="verified">Verified</option>
                         <option value="warning">Warning / Caveat</option>
                     </select>
-                    <select id="col-ann-model" style="flex:1; min-width:150px; padding:7px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color);">
+                    <select id="col-ann-model"
+                        style="flex:1; min-width:150px; padding:7px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color);">
                         <option value="">Loading models...</option>
                     </select>
                 </div>
-                <textarea id="col-ann-text" rows="5" placeholder="Enter annotation details, or optional custom instructions before clicking Analyze..." style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color); font-family:inherit; margin-bottom:8px;"></textarea>
+                <textarea id="col-ann-text" rows="5"
+                    placeholder="Enter annotation details, or optional custom instructions before clicking Analyze..."
+                    style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--border-color); border-radius:4px; background:var(--bg-color); color:var(--text-color); font-family:inherit; margin-bottom:8px;"></textarea>
                 <div style="display:flex; justify-content:flex-end; gap:8px;">
-                    <button type="button" id="btn-save-md-col-ann" onclick="saveCollectionAnnotationsMarkdown()" style="padding:7px 14px; background:#059669; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;" title="Save all collection annotations as a Markdown file in the Vault">💾 Save</button>
-                    <button type="button" id="btn-analyze-col-ann" onclick="analyzeCollectionAnnotations()" style="padding:7px 16px; background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;" title="Run the selected AI model across all documents in this collection to extract matching statements">⚡ Analyze</button>
-                    <button type="button" id="btn-save-col-ann" onclick="saveCollectionAnnotation()" style="padding:7px 16px; background:#d97706; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">Add Annotation</button>
+                    <button type="button" id="btn-save-md-col-ann" onclick="saveCollectionAnnotationsMarkdown()"
+                        style="padding:7px 14px; background:#059669; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;"
+                        title="Save all collection annotations as a Markdown file in the Vault">💾 Save</button>
+                    <button type="button" id="btn-analyze-col-ann" onclick="analyzeCollectionAnnotations()"
+                        style="padding:7px 16px; background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;"
+                        title="Run the selected AI model across all documents in this collection to extract matching statements">⚡
+                        Analyze</button>
+                    <button type="button" id="btn-save-col-ann" onclick="saveCollectionAnnotation()"
+                        style="padding:7px 16px; background:#d97706; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">Add
+                        Annotation</button>
                 </div>
             </div>
             <div id="col-annotations-list" style="display:flex; flex-direction:column; gap:10px;"></div>
@@ -3921,33 +3972,7 @@
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
                 <button onclick="document.getElementById('add-text-modal').style.display='none'"
                     class="theme-toggle">Cancel</button>
-                <button id="add-text-submit" onclick="
-                    var btn = this;
-                    var text = document.getElementById('add-text-input').value;
-                    if(!text) return;
-                    btn.disabled = true;
-                    btn.innerText = 'Processing... (takes ~2 mins)';
-                    document.getElementById('add-text-error').style.display = 'none';
-                    fetch('/api/text/process', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ text: text })
-                    })
-                    .then(r => r.json().then(data => ({ok: r.ok, data})))
-                    .then(res => {
-                        if(res.ok && res.data.redirect_url) {
-                            window.location.href = res.data.redirect_url;
-                        } else {
-                            throw new Error(res.data.detail || 'Failed to process text');
-                        }
-                    })
-                    .catch(e => {
-                        btn.disabled = false;
-                        btn.innerText = 'Ingest';
-                        document.getElementById('add-text-error').innerText = e.message;
-                        document.getElementById('add-text-error').style.display = 'block';
-                    });
-                "
+                <button id="add-text-submit" onclick="submitAddText()"
                     style="background-color: #008855; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: 500;">Ingest</button>
             </div>
         </div>
@@ -4028,6 +4053,63 @@
         </div>
     </div>
 
+
+    <!-- Elasticsearch Global Search Results Modal -->
+    <div id="es-search-results-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10002; justify-content: center; align-items: center;"
+        onclick="if(event.target === this) this.style.display='none'">
+        <div
+            style="background: var(--bg-color); padding: 20px 24px; border-radius: 10px; width: 820px; max-width: 92%; max-height: 85vh; display: flex; flex-direction: column; border: 1px solid var(--border-color); box-shadow: 0 12px 32px rgba(0,0,0,0.2);">
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 14px;">
+                <h3 id="es-search-modal-title" style="margin: 0; color: var(--text-color);">Search Results</h3>
+                <button onclick="document.getElementById('es-search-results-modal').style.display='none'"
+                    style="background: transparent; border: none; font-size: 1.5rem; line-height: 1; color: var(--text-color); cursor: pointer; padding: 0 6px;">&times;</button>
+            </div>
+            <div id="es-search-results-body" style="overflow-y: auto; flex: 1; min-height: 120px;"></div>
+        </div>
+    </div>
+
+    <!-- Add Subcollection Modal -->
+    <div id="add-subcollection-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001; justify-content: center; align-items: center;">
+        <div
+            style="background: var(--bg-color); padding: 20px; border-radius: 8px; width: 500px; max-width: 90%; border: 1px solid var(--border-color);">
+            <h3 style="margin-top: 0; color: var(--text-color);">Create Subcollection</h3>
+            <div style="margin-bottom: 15px;">
+                <label
+                    style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Name</label>
+                <input type="text" id="new-subcol-name" placeholder="Subcollection name..."
+                    style="width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color);">
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label
+                    style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Description</label>
+                <textarea id="new-subcol-desc" rows="3" placeholder="Brief description of this subcollection..."
+                    style="width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color); font-family: inherit;"></textarea>
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Keywords
+                    (comma-separated)</label>
+                <input type="text" id="new-subcol-keywords" placeholder="e.g. climate, adaptation, flood risk"
+                    style="width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-color); color: var(--text-color);">
+            </div>
+            <div style="margin-bottom: 15px; display: flex; gap: 20px; align-items: center;">
+                <label style="display: flex; align-items: center; gap: 6px; color: var(--text-color); cursor: pointer;">
+                    <input type="checkbox" id="new-subcol-private"> Private
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; color: var(--text-color); cursor: pointer;">
+                    <input type="checkbox" id="new-subcol-super"> Supercollection
+                </label>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button onclick="document.getElementById('add-subcollection-modal').style.display='none'"
+                    style="padding: 8px 16px; background: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">Cancel</button>
+                <button id="new-subcol-save-btn" onclick="saveNewSubcollection()"
+                    style="padding: 8px 16px; background: #0d9488; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 500;">Create</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Edit Collection Modal -->
     <div id="edit-collection-modal"
@@ -4351,6 +4433,220 @@
                     (!document.documentElement.hasAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
                 document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
             });
+        }
+
+        async function runGlobalEsSearch() {
+            const input = document.getElementById('global-search');
+            const query = (input ? input.value.trim() : '') || '*';
+            const modal = document.getElementById('es-search-results-modal');
+            const titleEl = document.getElementById('es-search-modal-title');
+            const bodyEl = document.getElementById('es-search-results-body');
+            const btn = document.getElementById('btn-global-find');
+
+            if (titleEl) titleEl.innerText = query === '*' ? 'All Materials (Elasticsearch)' : `Search Results for "${query}"`;
+            if (bodyEl) bodyEl.innerHTML = '<p style="color: #6b7280; padding: 12px 0;">Searching Elasticsearch...</p>';
+            if (modal) modal.style.display = 'flex';
+            if (btn) { btn.disabled = true; btn.innerText = 'Searching...'; }
+
+            try {
+                const [esRes, colsRes] = await Promise.all([
+                    fetch('/gateway/v1/tools/execute', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            name: 'elasticsearch_fulltext_search',
+                            arguments: { q: query, format: 'vault_list', limit: 20 }
+                        })
+                    }),
+                    fetch('/api/collections').catch(() => null)
+                ]);
+
+                // 1. Filter matching collections & subcollections
+                let matchedColsHtml = '';
+                if (colsRes && colsRes.ok) {
+                    const colsData = await colsRes.json().catch(() => ({}));
+                    const allCols = colsData.collections || (Array.isArray(colsData) ? colsData : []);
+                    const qLower = query.toLowerCase();
+                    const matchedCols = allCols.filter(c => {
+                        if (query === '*') return true;
+                        const name = (c.name || '').toLowerCase();
+                        const desc = (c.description || '').toLowerCase();
+                        const kw = Array.isArray(c.keywords) ? c.keywords.join(' ').toLowerCase() : String(c.keywords || '').toLowerCase();
+                        return name.includes(qLower) || desc.includes(qLower) || kw.includes(qLower);
+                    });
+
+                    if (matchedCols.length > 0) {
+                        matchedColsHtml = `
+                            <div style="margin-bottom: 18px;">
+                                <h4 style="margin: 0 0 10px 0; font-size: 0.95rem; color: var(--text-color); border-bottom: 1px solid var(--border-color); padding-bottom: 6px;">📁 Collections & Subcollections (${matchedCols.length})</h4>
+                                <div style="display: flex; flex-direction: column; gap: 10px;">
+                                    ${matchedCols.map(c => {
+                            const isSub = !!c.parent_id;
+                            const desc = (c.description || '').trim();
+                            const shortDesc = desc.length > 260 ? desc.substring(0, 257) + '...' : desc;
+                            return `
+                                            <div style="border: 1px solid var(--border-color); border-left: 4px solid var(--accent-color); border-radius: 8px; padding: 12px 14px; background: var(--panel-bg);">
+                                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px;">
+                                                    <a href="/collections/${c.id}" style="color: var(--accent-color); font-weight: 700; font-size: 1rem; text-decoration: none;">📁 ${c.name || 'Unnamed Collection'}</a>
+                                                    <span style="font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; background: var(--header-bg); border: 1px solid var(--border-color); color: #6b7280; font-weight: 600;">${isSub ? 'Subcollection' : 'Collection'}</span>
+                                                </div>
+                                                ${shortDesc ? `<p style="margin: 0; font-size: 0.88rem; color: var(--text-color); opacity: 0.88; line-height: 1.45;">${shortDesc}</p>` : ''}
+                                            </div>
+                                        `;
+                        }).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+
+                // 2. Materials / datasets from Elasticsearch
+                let htmlContent = '';
+                if (esRes.ok) {
+                    const data = await esRes.json();
+                    if (Array.isArray(data) && data.length > 0 && data[0].text) {
+                        htmlContent = data[0].text;
+                    } else if (data && data.text) {
+                        htmlContent = data.text;
+                    } else if (typeof data === 'string') {
+                        htmlContent = data;
+                    }
+                }
+
+                const isNoDatasetsMsg = !htmlContent || htmlContent.toLowerCase().includes('no datasets found');
+                let finalHtml = matchedColsHtml;
+                if (!isNoDatasetsMsg) {
+                    finalHtml += `
+                        <div>
+                            <h4 style="margin: 0 0 10px 0; font-size: 0.95rem; color: var(--text-color); border-bottom: 1px solid var(--border-color); padding-bottom: 6px;">📄 Materials & Datasets</h4>
+                            ${htmlContent}
+                        </div>
+                    `;
+                } else if (!matchedColsHtml) {
+                    finalHtml = htmlContent || '<p style="color: #6b7280; font-style: italic;">No matching collections or materials found.</p>';
+                }
+                bodyEl.innerHTML = finalHtml;
+            } catch (e) {
+                bodyEl.innerHTML = `<p style="color: #d93025;">Error searching Elasticsearch: ${e.message || e}</p>`;
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = 'Find'; }
+            }
+        }
+
+        function openAddTextModal() {
+            const modal = document.getElementById('add-text-modal');
+            const input = document.getElementById('add-text-input');
+            const err = document.getElementById('add-text-error');
+            const btn = document.getElementById('add-text-submit');
+            if (err) { err.style.display = 'none'; err.innerText = ''; }
+            if (btn) { btn.disabled = false; btn.innerText = 'Ingest'; }
+            if (modal) modal.style.display = 'flex';
+            if (input) setTimeout(() => input.focus(), 50);
+        }
+
+        async function submitAddText() {
+            const btn = document.getElementById('add-text-submit');
+            const input = document.getElementById('add-text-input');
+            const err = document.getElementById('add-text-error');
+            const text = input ? input.value.trim() : '';
+            if (!text) return;
+
+            btn.disabled = true;
+            btn.innerText = 'Processing... (takes ~2 mins)';
+            if (err) err.style.display = 'none';
+
+            try {
+                const r = await fetch('/api/text/process', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text })
+                });
+                const data = await r.json();
+                if (!r.ok || !data.redirect_url) {
+                    throw new Error(data.detail || data.error || 'Failed to process text');
+                }
+
+                // Attach the newly ingested document to the current collection/subcollection
+                const docId = decodeURIComponent(data.redirect_url.split('/vault/doc/').pop().split('?')[0]);
+                if (colId && docId) {
+                    const addRes = await fetch('/api/collections/' + encodeURIComponent(colId) + '/add', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ docId: docId })
+                    });
+                    if (!addRes.ok) {
+                        const addErr = await addRes.json().catch(() => ({}));
+                        throw new Error(addErr.error || 'Text ingested, but failed to attach to collection');
+                    }
+                    document.getElementById('add-text-modal').style.display = 'none';
+                    input.value = '';
+                    btn.disabled = false;
+                    btn.innerText = 'Ingest';
+                    await loadCollection();
+                } else {
+                    window.location.href = data.redirect_url;
+                }
+            } catch (e) {
+                btn.disabled = false;
+                btn.innerText = 'Ingest';
+                if (err) {
+                    err.innerText = e.message || String(e);
+                    err.style.display = 'block';
+                }
+            }
+        }
+
+        function openAddSubcollectionModal() {
+            document.getElementById('new-subcol-name').value = '';
+            document.getElementById('new-subcol-desc').value = '';
+            document.getElementById('new-subcol-keywords').value = '';
+            document.getElementById('new-subcol-private').checked = false;
+            document.getElementById('new-subcol-super').checked = false;
+            document.getElementById('add-subcollection-modal').style.display = 'flex';
+            setTimeout(() => document.getElementById('new-subcol-name').focus(), 50);
+        }
+
+        async function saveNewSubcollection() {
+            const name = document.getElementById('new-subcol-name').value.trim();
+            if (!name) {
+                alert('Please enter a name for the subcollection.');
+                return;
+            }
+            const btn = document.getElementById('new-subcol-save-btn');
+            btn.disabled = true;
+            btn.innerText = 'Creating...';
+
+            const payload = {
+                name: name,
+                description: document.getElementById('new-subcol-desc').value.trim(),
+                keywords: document.getElementById('new-subcol-keywords').value.trim(),
+                parent_id: colId,
+                is_private: document.getElementById('new-subcol-private').checked,
+                is_supercollection: document.getElementById('new-subcol-super').checked
+            };
+
+            try {
+                const res = await fetch('/api/collections', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    document.getElementById('add-subcollection-modal').style.display = 'none';
+                    btn.disabled = false;
+                    btn.innerText = 'Create';
+                    await loadCollection();
+                } else {
+                    alert('Error: ' + (result.error || 'Failed to create subcollection'));
+                    btn.disabled = false;
+                    btn.innerText = 'Create';
+                }
+            } catch (e) {
+                alert('Error creating subcollection: ' + e);
+                btn.disabled = false;
+                btn.innerText = 'Create';
+            }
         }
 
         function openEditModal() {
@@ -5027,10 +5323,32 @@
             btn.innerText = 'Execute';
         }
 
+        async function loadColAskModels() {
+            const sel = document.getElementById('col-ask-model');
+            if (!sel || sel.dataset.loaded === '1') return;
+            const defaultModel = 'gemma4:31b-cloud';
+            try {
+                const res = await fetch('/vault/models');
+                const data = await res.json();
+                const models = data.data || data.models || [];
+                const names = models.map(m => (typeof m === 'string') ? m : (m.id || m.name || m.model || '')).filter(Boolean);
+                if (!names.includes(defaultModel)) {
+                    names.unshift(defaultModel);
+                }
+                sel.innerHTML = names.map(name => `<option value="${name}"${name === defaultModel ? ' selected' : ''}>${name}</option>`).join('');
+                sel.value = defaultModel;
+                sel.dataset.loaded = '1';
+            } catch (e) {
+                sel.innerHTML = `<option value="${defaultModel}" selected>${defaultModel}</option>`;
+            }
+        }
+
         async function handleAskSubmit(event) {
             event.preventDefault();
             const form = event.target;
             const queryInput = form.querySelector('input').value;
+            const modelSelect = document.getElementById('col-ask-model');
+            const selectedModel = modelSelect ? modelSelect.value : 'gemma4:31b-cloud';
             const btn = form.querySelector('button');
 
             btn.disabled = true;
@@ -5043,7 +5361,7 @@
                 const res = await fetch('/api/collections/' + colId + '/ask', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ query: queryInput })
+                    body: JSON.stringify({ query: queryInput, model: selectedModel })
                 });
 
                 const rawText = await res.text();

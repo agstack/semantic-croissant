@@ -3315,7 +3315,7 @@
 
                 document.getElementById('loading').style.display = 'none';
                 contentDiv.style.display = 'block';
-                document.getElementById('page-footer').style.display = 'block';
+                document.getElementById('page-footer').style.display = 'flex';
 
             } catch (err) {
                 document.getElementById('loading').innerHTML = `
@@ -4370,7 +4370,7 @@
             style="text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;">
             {{VAULT_FOOTER_HTML}}
         </div>
-        <div style="position: absolute; right: 20px; display: flex; gap: 10px; align-items: center;">
+        <div style="position: absolute; right: 20px; top: 50%; transform: translateY(-50%); display: flex; gap: 10px; align-items: center;">
             <button class="theme-toggle"
                 onclick="document.getElementById('share-url-input').value = window.location.origin + '/vault/print/' + getDocId(); document.getElementById('share-modal').style.display='flex'">Share</button>
             <button class="theme-toggle" id="theme-toggle">Toggle Theme</button>

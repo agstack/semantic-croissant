@@ -1057,9 +1057,31 @@ def render_html_template(file_path: str, request=None, auth_status=None):
     logo_html = f'<a href="/" style="display:flex; align-items:center; justify-content:center; text-decoration:none; padding: 10px;"><img src="{logo_url}" style="max-width: 100%; max-height: 100%; object-fit: contain;" alt="Logo" /></a>' if logo_url else ""
     
     footer_html = os.environ.get("VAULT_FOOTER_HTML", """            <span>Ghostwriter 2.0 UI | Semantic Croissant engine with CDIF playbook 1.1</span>""")
-    
+    footer_template_path = os.environ.get("VAULT_FOOTER_TEMPLATE", "").strip()
+    if footer_template_path:
+        for candidate in (footer_template_path, os.path.join("/app", footer_template_path)):
+            if os.path.isfile(candidate):
+                with open(candidate, 'r', encoding='utf-8') as tf:
+                    footer_html = tf.read()
+                break
+
+    header_html = ""
+    header_template_path = os.environ.get("VAULT_HEADER_TEMPLATE", "").strip()
+    if header_template_path:
+        for candidate in (header_template_path, os.path.join("/app", header_template_path)):
+            if os.path.isfile(candidate):
+                with open(candidate, 'r', encoding='utf-8') as tf:
+                    header_html = tf.read()
+                break
+
     html = html.replace('{{VAULT_LOGO_HTML}}', logo_html)
     html = html.replace('{{VAULT_FOOTER_HTML}}', footer_html)
+    if header_html:
+        if '{{VAULT_HEADER_HTML}}' in html:
+            html = html.replace('{{VAULT_HEADER_HTML}}', header_html)
+        else:
+            import re as _re
+            html = _re.sub(r'(<body\b[^>]*>)', r'\1\n' + header_html, html, count=1, flags=_re.IGNORECASE)
     
     palefire_display = "flex" if check_palefire_enabled() else "none"
     html = html.replace('{{PALEFIRE_DISPLAY}}', palefire_display)
