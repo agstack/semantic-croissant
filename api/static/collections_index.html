@@ -118,8 +118,8 @@
                 </nav>
                 <button class="theme-toggle" onclick="document.getElementById('add-text-modal').style.display='flex'; setTimeout(()=>document.getElementById('add-text-input').focus(), 50);" style="background-color: #008855; color: white; border: none; font-weight: 500;">Add text</button>
                 <button class="theme-toggle" onclick="openAddResourceModal()" style="background-color: #006bb3; color: white; border: none; font-weight: 500;">Add resource</button>
-                <input type="text" id="global-search" placeholder="Search across all collections..." style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); width: 300px; font-family: inherit; font-size: 14px;" onkeydown="if(event.key === 'Enter') window.location.href = '/?q=' + encodeURIComponent('Search Croissant datasets for: ' + this.value)">
-                <button class="theme-toggle" onclick="window.location.href='/'" style="background-color: var(--button-bg); color: var(--text-color); border: 1px solid var(--border-color); font-weight: 500;">Back to App</button>
+                <input type="text" id="global-search" placeholder="Search across all collections..." style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); width: 300px; font-family: inherit; font-size: 14px;" onkeydown="if(event.key === 'Enter') runGlobalEsSearch()">
+                <button id="btn-global-find" class="theme-toggle" onclick="runGlobalEsSearch()" style="background-color: var(--accent-color); color: white; border: none; font-weight: 500;">Find</button>
             </div>
         </div>
     </div>
@@ -879,7 +879,118 @@
             </div>
         </div>
     </div>
+    <!-- Elasticsearch Global Search Results Modal -->
+    <div id="es-search-results-modal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10002; justify-content: center; align-items: center;"
+        onclick="if(event.target === this) this.style.display='none'">
+        <div
+            style="background: var(--bg-color); padding: 20px 24px; border-radius: 10px; width: 820px; max-width: 92%; max-height: 85vh; display: flex; flex-direction: column; border: 1px solid var(--border-color); box-shadow: 0 12px 32px rgba(0,0,0,0.2);">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 14px;">
+                <h3 id="es-search-modal-title" style="margin: 0; color: var(--text-color);">Search Results</h3>
+                <button onclick="document.getElementById('es-search-results-modal').style.display='none'"
+                    style="background: transparent; border: none; font-size: 1.5rem; line-height: 1; color: var(--text-color); cursor: pointer; padding: 0 6px;">&times;</button>
+            </div>
+            <div id="es-search-results-body" style="overflow-y: auto; flex: 1; min-height: 120px;"></div>
+        </div>
+    </div>
+
     <script>
+        async function runGlobalEsSearch() {
+            const input = document.getElementById('global-search');
+            const query = (input ? input.value.trim() : '') || '*';
+            const modal = document.getElementById('es-search-results-modal');
+            const titleEl = document.getElementById('es-search-modal-title');
+            const bodyEl = document.getElementById('es-search-results-body');
+            const btn = document.getElementById('btn-global-find');
+
+            if (titleEl) titleEl.innerText = query === '*' ? 'All Materials (Elasticsearch)' : `Search Results for "${query}"`;
+            if (bodyEl) bodyEl.innerHTML = '<p style="color: #6b7280; padding: 12px 0;">Searching Elasticsearch...</p>';
+            if (modal) modal.style.display = 'flex';
+            if (btn) { btn.disabled = true; btn.innerText = 'Searching...'; }
+
+            try {
+                const [esRes, colsRes] = await Promise.all([
+                    fetch('/gateway/v1/tools/execute', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            name: 'elasticsearch_fulltext_search',
+                            arguments: { q: query, format: 'vault_list', limit: 20 }
+                        })
+                    }),
+                    fetch('/api/collections').catch(() => null)
+                ]);
+
+                let matchedColsHtml = '';
+                if (colsRes && colsRes.ok) {
+                    const colsData = await colsRes.json().catch(() => ({}));
+                    const allCols = colsData.collections || (Array.isArray(colsData) ? colsData : []);
+                    const qLower = query.toLowerCase();
+                    const matchedCols = allCols.filter(c => {
+                        if (query === '*') return true;
+                        const name = (c.name || '').toLowerCase();
+                        const desc = (c.description || '').toLowerCase();
+                        const kw = Array.isArray(c.keywords) ? c.keywords.join(' ').toLowerCase() : String(c.keywords || '').toLowerCase();
+                        return name.includes(qLower) || desc.includes(qLower) || kw.includes(qLower);
+                    });
+
+                    if (matchedCols.length > 0) {
+                        matchedColsHtml = `
+                            <div style="margin-bottom: 18px;">
+                                <h4 style="margin: 0 0 10px 0; font-size: 0.95rem; color: var(--text-color); border-bottom: 1px solid var(--border-color); padding-bottom: 6px;">📁 Collections & Subcollections (${matchedCols.length})</h4>
+                                <div style="display: flex; flex-direction: column; gap: 10px;">
+                                    ${matchedCols.map(c => {
+                                        const isSub = !!c.parent_id;
+                                        const desc = (c.description || '').trim();
+                                        const shortDesc = desc.length > 260 ? desc.substring(0, 257) + '...' : desc;
+                                        return `
+                                            <div style="border: 1px solid var(--border-color); border-left: 4px solid var(--accent-color); border-radius: 8px; padding: 12px 14px; background: var(--panel-bg);">
+                                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px;">
+                                                    <a href="/collections/${c.id}" style="color: var(--accent-color); font-weight: 700; font-size: 1rem; text-decoration: none;">📁 ${c.name || 'Unnamed Collection'}</a>
+                                                    <span style="font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; background: var(--header-bg); border: 1px solid var(--border-color); color: #6b7280; font-weight: 600;">${isSub ? 'Subcollection' : 'Collection'}</span>
+                                                </div>
+                                                ${shortDesc ? `<p style="margin: 0; font-size: 0.88rem; color: var(--text-color); opacity: 0.88; line-height: 1.45;">${shortDesc}</p>` : ''}
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+
+                let htmlContent = '';
+                if (esRes.ok) {
+                    const data = await esRes.json();
+                    if (Array.isArray(data) && data.length > 0 && data[0].text) {
+                        htmlContent = data[0].text;
+                    } else if (data && data.text) {
+                        htmlContent = data.text;
+                    } else if (typeof data === 'string') {
+                        htmlContent = data;
+                    }
+                }
+
+                const isNoDatasetsMsg = !htmlContent || htmlContent.toLowerCase().includes('no datasets found');
+                let finalHtml = matchedColsHtml;
+                if (!isNoDatasetsMsg) {
+                    finalHtml += `
+                        <div>
+                            <h4 style="margin: 0 0 10px 0; font-size: 0.95rem; color: var(--text-color); border-bottom: 1px solid var(--border-color); padding-bottom: 6px;">📄 Materials & Datasets</h4>
+                            ${htmlContent}
+                        </div>
+                    `;
+                } else if (!matchedColsHtml) {
+                    finalHtml = htmlContent || '<p style="color: #6b7280; font-style: italic;">No matching collections or materials found.</p>';
+                }
+                bodyEl.innerHTML = finalHtml;
+            } catch (e) {
+                bodyEl.innerHTML = `<p style="color: #d93025;">Error searching Elasticsearch: ${e.message || e}</p>`;
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = 'Find'; }
+            }
+        }
+
         const toggleBtn = document.getElementById('theme-toggle');
         if (toggleBtn) {
             toggleBtn.addEventListener('click', () => {
