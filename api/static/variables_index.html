@@ -1681,7 +1681,7 @@
 
                 let exportButtons = '<span style="color: var(--text-muted);">—</span>';
                 let resolvedCdifUrl = (v.cdif_export_url || '').trim();
-                if (resolvedCdifUrl && !resolvedCdifUrl.includes('/export?')) {
+                if (resolvedCdifUrl && !resolvedCdifUrl.includes('/export?') && !resolvedCdifUrl.includes('_cdif.jsonld')) {
                     if (v.file_url && v.dataset_url) {
                         resolvedCdifUrl = `/export?ds=${encodeURIComponent(v.dataset_url)}&file=${encodeURIComponent(v.file_url)}`;
                     } else if (v.file_url) {

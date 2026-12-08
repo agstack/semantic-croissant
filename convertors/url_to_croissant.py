@@ -1674,6 +1674,14 @@ def convert_to_croissant(url, is_slice=False, traverse=False, reingest=False, us
     croissant_filename = os.path.basename(f"{safe_name}.jsonld")
     import requests
     citation_text = url
+    if isinstance(citation_text, str) and (citation_text.startswith("/tmp/") or os.path.isfile(citation_text)):
+        for _ln in (markdown_data or "").splitlines():
+            _s = _ln.strip()
+            if _s.startswith("#"):
+                _derived = _s.lstrip("#").strip()
+                if _derived:
+                    citation_text = _derived
+                break
     if dataverse_original_jsonld:
         try:
             creators = dataverse_original_jsonld.get('creator', [])
@@ -2791,6 +2799,21 @@ def convert_to_croissant(url, is_slice=False, traverse=False, reingest=False, us
                     secure=minio_url.startswith("https")
                 )
                 
+                # Ensure JSON-LD has a clean human-readable title (never a /tmp/ temp file path)
+                try:
+                    _jobj = json.loads(output)
+                    _jname = str(_jobj.get("name") or "").strip()
+                    if not _jname or _jname.startswith("/tmp/") or (re.match(r"^tmp[a-z0-9_]+\.md$", os.path.basename(_jname), re.I)):
+                        _jdesc = str(_jobj.get("description") or "").strip()
+                        if _jdesc:
+                            _clean_title = _jdesc.split(".")[0].strip()
+                            if len(_clean_title) > 90:
+                                _clean_title = _clean_title[:87].rstrip() + "..."
+                            _jobj["name"] = _clean_title
+                            output = json.dumps(_jobj, indent=2, ensure_ascii=False)
+                except Exception:
+                    pass
+
                 # Upload JSON-LD
                 vault_jsonld_filename = croissant_filename
                 jsonld_bytes = output.encode('utf-8')

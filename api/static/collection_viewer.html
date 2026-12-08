@@ -978,7 +978,7 @@
                 breadcrumbHtml += `<a href="/collections/${p.id}" style="color: var(--accent-color); text-decoration: none;">${p.name || 'Unnamed'}</a>`;
             });
             breadcrumbHtml += `<span style="color: var(--border-color);">/</span>`;
-            breadcrumbHtml += `<span style="color: var(--text-color); font-weight: bold;">${data.name || 'Unnamed'}</span>`;
+            breadcrumbHtml += `<span style="color: var(--text-color); font-weight: bold;">${data.is_private ? '🔒 ' : ''}${data.name || 'Unnamed'}</span>`;
             breadcrumbHtml += `</div>`;
 
             let html = `
@@ -1014,10 +1014,6 @@
                 <div class="collection-hero-bar">
                     <div class="collection-info-wrap">
                         ${breadcrumbHtml}
-                        <h3 style="margin: 0; font-size: 1.4rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
-                            ${data.is_private ? '<span title="Private" style="font-size: 0.9em;">🔒</span> ' : ''}
-                            <span>${data.name || 'Unnamed Collection'}</span>
-                        </h3>
                         <div class="collection-meta-line">
                             <span><strong>ID:</strong> <code style="font-size: 0.76rem; background: rgba(0,0,0,0.05); padding: 1px 4px; border-radius: 3px;">${data.id}</code></span>
                             <span>&bull;</span>
@@ -1567,9 +1563,11 @@
                 }
 
                 let showText = true;
-                if (text) {
-                    showText = title.toLowerCase().includes(textLower) ||
-                        (card.querySelector('.doc-card-desc') && card.querySelector('.doc-card-desc').textContent.toLowerCase().includes(textLower));
+                if (text && text.trim()) {
+                    const descText = card.querySelector('.doc-card-desc') ? card.querySelector('.doc-card-desc').textContent : '';
+                    const combined = (title + ' ' + descText).toLowerCase();
+                    const terms = textLower.trim().split(/\s+/).filter(Boolean);
+                    showText = terms.every(t => combined.includes(t));
                 }
 
                 if (showAlpha && showText) {
@@ -2051,7 +2049,7 @@
 
                 let exportButtons = '<span style="color: #9ca3af;">—</span>';
                 let resolvedCdifUrl = (v.cdif_export_url || '').trim();
-                if (resolvedCdifUrl && !resolvedCdifUrl.includes('/export?')) {
+                if (resolvedCdifUrl && !resolvedCdifUrl.includes('/export?') && !resolvedCdifUrl.includes('_cdif.jsonld')) {
                     if (v.file_url && v.dataset_url) {
                         resolvedCdifUrl = `/export?ds=${encodeURIComponent(v.dataset_url)}&file=${encodeURIComponent(v.file_url)}`;
                     } else if (v.file_url) {
@@ -4461,18 +4459,19 @@
                     fetch('/api/collections').catch(() => null)
                 ]);
 
-                // 1. Filter matching collections & subcollections
+                // 1. Filter matching collections & subcollections (multi-word token match)
+                const queryTerms = query === '*' ? [] : query.toLowerCase().trim().split(/\s+/).filter(Boolean);
                 let matchedColsHtml = '';
                 if (colsRes && colsRes.ok) {
                     const colsData = await colsRes.json().catch(() => ({}));
                     const allCols = colsData.collections || (Array.isArray(colsData) ? colsData : []);
-                    const qLower = query.toLowerCase();
                     const matchedCols = allCols.filter(c => {
                         if (query === '*') return true;
                         const name = (c.name || '').toLowerCase();
                         const desc = (c.description || '').toLowerCase();
                         const kw = Array.isArray(c.keywords) ? c.keywords.join(' ').toLowerCase() : String(c.keywords || '').toLowerCase();
-                        return name.includes(qLower) || desc.includes(qLower) || kw.includes(qLower);
+                        const combined = `${name} ${desc} ${kw}`;
+                        return queryTerms.every(t => combined.includes(t));
                     });
 
                     if (matchedCols.length > 0) {
@@ -4500,6 +4499,35 @@
                     }
                 }
 
+                // 1b. Also match resolved items in the current collection
+                let matchedLocalItemsHtml = '';
+                const localItems = (currentCollectionData && Array.isArray(currentCollectionData.resolved_items)) ? currentCollectionData.resolved_items : [];
+                if (localItems.length > 0 && query !== '*') {
+                    const matchedItems = localItems.filter(doc => {
+                        const combined = `${doc.name || ''} ${doc.description || ''} ${doc.id || ''}`.toLowerCase();
+                        return queryTerms.every(t => combined.includes(t));
+                    });
+                    if (matchedItems.length > 0) {
+                        matchedLocalItemsHtml = `
+                            <div style="margin-bottom: 18px;">
+                                <h4 style="margin: 0 0 10px 0; font-size: 0.95rem; color: var(--text-color); border-bottom: 1px solid var(--border-color); padding-bottom: 6px;">📌 Matching Items in This Collection (${matchedItems.length})</h4>
+                                <div style="display: flex; flex-direction: column; gap: 10px;">
+                                    ${matchedItems.map(doc => {
+                            const desc = (doc.description || '').trim();
+                            const shortDesc = desc.length > 260 ? desc.substring(0, 257) + '...' : desc;
+                            return `
+                                            <div style="border: 1px solid var(--border-color); border-left: 4px solid #10b981; border-radius: 8px; padding: 12px 14px; background: var(--panel-bg);">
+                                                <a href="/vault/doc/${doc.id}" style="color: var(--accent-color); font-weight: 700; font-size: 1rem; text-decoration: none;">📄 ${doc.name || doc.id}</a>
+                                                ${shortDesc ? `<p style="margin: 4px 0 0 0; font-size: 0.88rem; color: var(--text-color); opacity: 0.88; line-height: 1.45;">${shortDesc}</p>` : ''}
+                                            </div>
+                                        `;
+                        }).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+
                 // 2. Materials / datasets from Elasticsearch
                 let htmlContent = '';
                 if (esRes.ok) {
@@ -4514,15 +4542,15 @@
                 }
 
                 const isNoDatasetsMsg = !htmlContent || htmlContent.toLowerCase().includes('no datasets found');
-                let finalHtml = matchedColsHtml;
+                let finalHtml = matchedColsHtml + matchedLocalItemsHtml;
                 if (!isNoDatasetsMsg) {
                     finalHtml += `
                         <div>
-                            <h4 style="margin: 0 0 10px 0; font-size: 0.95rem; color: var(--text-color); border-bottom: 1px solid var(--border-color); padding-bottom: 6px;">📄 Materials & Datasets</h4>
+                            <h4 style="margin: 0 0 10px 0; font-size: 0.95rem; color: var(--text-color); border-bottom: 1px solid var(--border-color); padding-bottom: 6px;">📄 Materials & Datasets (Elasticsearch)</h4>
                             ${htmlContent}
                         </div>
                     `;
-                } else if (!matchedColsHtml) {
+                } else if (!finalHtml) {
                     finalHtml = htmlContent || '<p style="color: #6b7280; font-style: italic;">No matching collections or materials found.</p>';
                 }
                 bodyEl.innerHTML = finalHtml;

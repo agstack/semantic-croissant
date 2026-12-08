@@ -260,7 +260,12 @@ def normalize_cdif_export_url(raw_cdif_url: str, base_host: str = "", file_url: 
     """
     import urllib.parse
     b_host = (base_host or f"https://{MCP_DOMAIN}").rstrip("/")
+    if b_host in ("https://localhost", "http://localhost", "https://127.0.0.1", "http://127.0.0.1"):
+        b_host = ""
     raw = (raw_cdif_url or "").strip()
+    if raw and "/vault/doc/raw/" in raw and raw.endswith("_cdif.jsonld"):
+        rel_path = "/vault/doc/raw/" + raw.split("/vault/doc/raw/", 1)[-1]
+        return f"{b_host}{rel_path}"
     if raw and "/export?" in raw:
         qs_part = raw.split("/export?", 1)[-1]
         return f"{b_host}/export?{qs_part}"
@@ -11259,9 +11264,11 @@ Question: {question}
                         if obj.object_name.endswith(".json"):
                             try:
                                 c_resp = m_client.get_object("collections", obj.object_name)
-                                all_cols.append(json.loads(c_resp.read().decode("utf-8")))
+                                _parsed_col = json.loads(c_resp.read().decode("utf-8"))
                                 c_resp.close()
                                 c_resp.release_conn()
+                                if isinstance(_parsed_col, dict):
+                                    all_cols.append(_parsed_col)
                             except Exception:
                                 pass
                     
@@ -12589,9 +12596,11 @@ Question: {question}
                         if obj.object_name.endswith(".json"):
                             try:
                                 c_resp = m_client.get_object("collections", obj.object_name)
-                                all_cols.append(json.loads(c_resp.read().decode("utf-8")))
+                                _parsed_col = json.loads(c_resp.read().decode("utf-8"))
                                 c_resp.close()
                                 c_resp.release_conn()
+                                if isinstance(_parsed_col, dict):
+                                    all_cols.append(_parsed_col)
                             except Exception:
                                 pass
                     descendants = set([cid])
@@ -12652,10 +12661,22 @@ Question: {question}
                         except Exception:
                             pass
                     
+                    _req_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").strip()
+                    _req_proto = (request.headers.get("x-forwarded-proto") or ("https" if _req_host and not _req_host.startswith("localhost") else "http")).strip()
+                    _public_host = f"{_req_proto}://{_req_host}".rstrip("/") if _req_host and not _req_host.startswith(("localhost", "127.0.0.1")) else HOST
+
                     doc_data = src or doc_jsonld or {}
                     doc_name = doc_data.get("name") or f"Material {doc_id}"
+                    if isinstance(doc_name, str) and doc_name.startswith("/tmp/"):
+                        doc_name = (doc_data.get("description") or f"Material {doc_id}").split(".")[0].strip()[:90]
                     doc_desc = doc_data.get("description") or f"Collection material {doc_id}"
-                    doc_url = doc_data.get("url") or doc_data.get("_source_url") or f"{HOST}/vault/doc/{doc_id}"
+                    raw_doc_url = str(doc_data.get("url") or doc_data.get("_source_url") or "").strip()
+                    if not raw_doc_url or raw_doc_url.startswith("/tmp/") or not raw_doc_url.startswith(("http://", "https://")):
+                        doc_url = f"{_public_host}/vault/doc/{doc_id}"
+                    else:
+                        doc_url = raw_doc_url
+                        for _loc_p in ("http://localhost:7070", "https://localhost:7070", "http://127.0.0.1:7070", "https://localhost", "http://localhost"):
+                            doc_url = doc_url.replace(_loc_p, _public_host)
                     doc_keywords = doc_data.get("keywords") or []
                     if isinstance(doc_keywords, str):
                         doc_keywords = [k.strip() for k in doc_keywords.split(",") if k.strip()]
@@ -12713,8 +12734,16 @@ Question: {question}
                 cdif_records = {}
                 try:
                     es_url_cdif = os.environ.get("ELASTICSEARCH_URL", "http://elasticsearch:9200").rstrip("/")
+                    _desc_list = list(descendants) if 'descendants' in locals() else [cid]
+                    cdif_should = [
+                        {"terms": {"collection_id": _desc_list}},
+                        {"terms": {"collection_id.keyword": _desc_list}}
+                    ]
+                    if items:
+                        cdif_should.append({"terms": {"dataset_id": items}})
+                        cdif_should.append({"terms": {"dataset_id.keyword": items}})
                     cdif_payload = {
-                        "query": {"term": {"collection_id": cid}},
+                        "query": {"bool": {"should": cdif_should, "minimum_should_match": 1}},
                         "size": 1000,
                         "_source": [
                             "dataset_id", "file_name", "file_url", "dataset_url", "cdif_export_url",
@@ -12724,7 +12753,8 @@ Question: {question}
                             "cdif_jsonld.DDICDIModels.physicalDataType",
                             "cdif_jsonld.DDICDIModels.dct:description",
                             "cdif_jsonld.DDICDIModels.definition",
-                            "cdif_jsonld.DDICDIModels.schema:unitText"
+                            "cdif_jsonld.DDICDIModels.schema:unitText",
+                            "cdif_jsonld.schema:variableMeasured"
                         ]
                     }
                     async with httpx.AsyncClient(timeout=30.0) as client:
@@ -12796,6 +12826,51 @@ Question: {question}
                                             field_obj["unitText"] = unit
                                         
                                         cdif_records[file_key].append(field_obj)
+
+                                # Also extract schema:variableMeasured (CDIF 1.1 / NetCDF-JSON)
+                                vm_list = c_src.get("cdif_jsonld", {}).get("schema:variableMeasured", [])
+                                if isinstance(vm_list, list) and vm_list:
+                                    if file_key not in cdif_file_map:
+                                        _pub_furl = c_furl
+                                        if _pub_furl and _pub_furl.startswith("/"):
+                                            _pub_furl = f"{_public_host}{_pub_furl}"
+                                        cdif_file_map[file_key] = {
+                                            "file_name": c_fname,
+                                            "file_url": _pub_furl or f"{_public_host}/vault/doc/raw/{c_did}",
+                                            "dataset_url": c_durl,
+                                            "dataset_id": c_did,
+                                            "cdif_export_url": c_export
+                                        }
+                                        cdif_records[file_key] = []
+                                    for vm in vm_list:
+                                        if not isinstance(vm, dict):
+                                            continue
+                                        v_name = str(vm.get("schema:name") or vm.get("name") or "").strip()
+                                        if not v_name:
+                                            continue
+                                        p_type = str(vm.get("cdif:physicalDataType") or "xsd:string").lower()
+                                        if "int" in p_type:
+                                            cr_dt = "sc:Integer"
+                                        elif "float" in p_type or "double" in p_type or "decimal" in p_type:
+                                            cr_dt = "sc:Float"
+                                        elif "bool" in p_type:
+                                            cr_dt = "sc:Boolean"
+                                        else:
+                                            cr_dt = "sc:Text"
+                                        f_obj = {
+                                            "@type": "cr:Field",
+                                            "@id": f"field/{c_did}/{v_name}",
+                                            "name": v_name,
+                                            "description": str(vm.get("schema:description") or v_name),
+                                            "dataType": cr_dt,
+                                            "source": {
+                                                "fileObject": {"@id": f"file-{file_key}"},
+                                                "extract": {"column": v_name}
+                                            }
+                                        }
+                                        if vm.get("schema:unitText"):
+                                            f_obj["unitText"] = vm.get("schema:unitText")
+                                        cdif_records[file_key].append(f_obj)
                 except Exception as cdif_fetch_err:
                     print(f"Warning: error loading cdif variables for Croissant export: {cdif_fetch_err}", file=sys.stderr)
 
@@ -12843,14 +12918,43 @@ Question: {question}
                 col_desc = col_data.get("description") or f"Croissant dataset collection {cid}"
                 created_date = col_data.get("created_at")
 
+                col_keywords = col_data.get("keywords") or []
+                if isinstance(col_keywords, str):
+                    col_keywords = [k.strip() for k in col_keywords.split(",") if k.strip()]
+                _conforms_uris = [
+                    "https://w3id.org/cdif/core/1.1",
+                    "https://w3id.org/cdif/discovery/1.1",
+                    "https://w3id.org/cdif/data_description/1.1",
+                    "https://w3id.org/cdif/manifest/1.1",
+                    "https://w3id.org/cdif/provenance/1.1",
+                    "http://mlcommons.org/croissant/1.1"
+                ]
+                _all_var_measured = []
+                for _rs in record_sets:
+                    for _fld in _rs.get("field", []):
+                        _all_var_measured.append({
+                            "@type": ["cdi:InstanceVariable", "schema:PropertyValue"],
+                            "@id": _fld.get("@id", ""),
+                            "schema:name": _fld.get("name", ""),
+                            "schema:description": _fld.get("description", ""),
+                            "cdif:physicalDataType": _fld.get("dataType", "sc:Text"),
+                            "schema:unitText": _fld.get("unitText", "")
+                        })
+
                 croissant_doc = {
                     "@context": {
-                        "@vocab": "https://schema.org/",
-                        "schema": "https://schema.org/",
-                        "sc": "https://schema.org/",
+                        "@vocab": "http://schema.org/",
+                        "schema": "http://schema.org/",
+                        "sc": "http://schema.org/",
                         "cr": "http://mlcommons.org/croissant/",
+                        "cdif": "https://w3id.org/cdif/",
+                        "cdi": "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/",
+                        "dcat": "http://www.w3.org/ns/dcat#",
+                        "prov": "http://www.w3.org/ns/prov#",
                         "odrl": "http://www.w3.org/ns/odrl/2/",
                         "dct": "http://purl.org/dc/terms/",
+                        "dcterms": "http://purl.org/dc/terms/",
+                        "xsd": "http://www.w3.org/2001/XMLSchema#",
                         "conformsTo": "dct:conformsTo",
                         "distribution": "cr:distribution",
                         "recordSet": "cr:recordSet",
@@ -12860,13 +12964,49 @@ Question: {question}
                     "@type": ["schema:Dataset", "cr:Dataset"],
                     "@id": f"{HOST}/collections/{cid}",
                     "name": col_name,
+                    "schema:name": col_name,
                     "description": col_desc,
+                    "schema:description": col_desc,
                     "url": f"{HOST}/collections/{cid}",
-                    "conformsTo": "http://mlcommons.org/croissant/1.1",
+                    "schema:url": f"{HOST}/collections/{cid}",
+                    "schema:identifier": {
+                        "@type": "schema:PropertyValue",
+                        "schema:propertyID": "CollectionID",
+                        "schema:value": cid
+                    },
+                    "conformsTo": _conforms_uris,
+                    "dct:conformsTo": _conforms_uris,
                     "license": "https://creativecommons.org/licenses/by/4.0/",
+                    "schema:license": "https://creativecommons.org/licenses/by/4.0/",
+                    "schema:dateModified": (created_date or "")[:10] or "2026-12-08",
+                    "schema:subjectOf": {
+                        "@id": f"{HOST}/api/collections/{cid}/export",
+                        "@type": ["schema:Dataset", "dcat:CatalogRecord"],
+                        "schema:additionalType": ["dcat:CatalogRecord"],
+                        "schema:about": {"@id": f"{HOST}/collections/{cid}"},
+                        "dcterms:conformsTo": [{"@id": u} for u in _conforms_uris]
+                    },
                     "distribution": distributions,
                     "hasPart": has_parts
                 }
+                if col_keywords:
+                    croissant_doc["keywords"] = col_keywords
+                    croissant_doc["schema:keywords"] = col_keywords
+                if _all_var_measured:
+                    croissant_doc["schema:variableMeasured"] = _all_var_measured
+                    croissant_doc["cdif:dataDescription"] = {
+                        "@type": ["cdi:PhysicalDataSet", "cdi:DimensionalDataStructure"],
+                        "@id": f"{HOST}/collections/{cid}#data_structure",
+                        "schema:name": f"{col_name} Data Structure",
+                        "cdi:variableCount": len(_all_var_measured)
+                    }
+                croissant_doc["prov:wasGeneratedBy"] = [
+                    {
+                        "@type": ["prov:Activity", "schema:Action"],
+                        "@id": f"{HOST}/collections/{cid}#provenance",
+                        "schema:name": f"Collection curation and CDIF/Croissant export for {col_name}"
+                    }
+                ]
                 if record_sets:
                     croissant_doc["recordSet"] = record_sets
                 if created_date:
@@ -12878,6 +13018,15 @@ Question: {question}
                 }
                 if request.query_params.get("download") == "1":
                     headers["Content-Disposition"] = f'attachment; filename="collection-{cid}-croissant.jsonld"'
+                _exp_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").strip()
+                _exp_proto = (request.headers.get("x-forwarded-proto") or ("https" if _exp_host and not _exp_host.startswith("localhost") else "http")).strip()
+                _exp_origin = f"{_exp_proto}://{_exp_host}".rstrip("/") if _exp_host and not _exp_host.startswith(("localhost", "127.0.0.1")) else ""
+                if _exp_origin:
+                    _cd_str = json.dumps(croissant_doc, ensure_ascii=False)
+                    for _lp in ("http://localhost:7070", "https://localhost:7070", "http://127.0.0.1:7070", "https://localhost", "http://localhost"):
+                        _cd_str = _cd_str.replace(_lp, _exp_origin)
+                    croissant_doc = json.loads(_cd_str)
+
                 return JSONResponse(croissant_doc, headers=headers)
             except Exception as e:
                 import traceback
@@ -13010,6 +13159,31 @@ Question: {question}
                             "content_size": d.get("contentSize") or d.get("size")
                         })
 
+                # Also detect NetCDF/HDF5 JSON metadata schemas embedded in vault/{doc_id}.md
+                try:
+                    md_resp = m_client.get_object("vault", f"{doc_id}.md")
+                    md_text = md_resp.read().decode("utf-8", errors="ignore")
+                    md_resp.close()
+                    md_resp.release_conn()
+                    json_start = md_text.find("{")
+                    json_end = md_text.rfind("}")
+                    if json_start != -1 and json_end > json_start:
+                        parsed_nc = json.loads(md_text[json_start:json_end + 1])
+                        if isinstance(parsed_nc, dict) and isinstance(parsed_nc.get("variables"), dict) and len(parsed_nc["variables"]) > 0:
+                            doc_title = (src.get("name") or src.get("title") or doc_id) if isinstance(src, dict) else doc_id
+                            files_to_process.append({
+                                "source_type": "netcdf_json_schema",
+                                "dataset_id": doc_id,
+                                "dataset_title": doc_title,
+                                "dataset_url": f"/vault/doc/{doc_id}",
+                                "file_name": f"{doc_id}.nc.json",
+                                "file_url": f"/vault/doc/raw/{doc_id}",
+                                "format": "netcdf-json",
+                                "schema_json": parsed_nc
+                            })
+                except Exception:
+                    pass
+
             results = []
             sem = asyncio.Semaphore(int(os.environ.get("MAX_ANALYZE_CONCURRENCY", 2)))
 
@@ -13019,6 +13193,278 @@ Question: {question}
                     d_url = f_item["dataset_url"]
                     f_name = f_item["file_name"]
                     t_file_start = time.time()
+
+                    # Direct Croissant 1.1 + CDIF Core 1.1 + Data Description 1.1 + Provenance 1.1 extraction
+                    if f_item.get("source_type") == "netcdf_json_schema":
+                        import io
+                        nc_schema = f_item.get("schema_json", {})
+                        nc_vars = nc_schema.get("variables", {})
+                        nc_dims = nc_schema.get("dimensions", {})
+                        doc_id_nc = f_item.get("dataset_id", "")
+                        doc_title_nc = f_item.get("dataset_title") or doc_id_nc
+                        cdif_export_url = f"/vault/doc/raw/{doc_id_nc}_cdif.jsonld"
+
+                        def _map_nc_dtype(dtype_str):
+                            dt = str(dtype_str or "").lower()
+                            if "float" in dt or "double" in dt:
+                                return "xsd:double"
+                            if "int" in dt or "short" in dt or "long" in dt:
+                                return "xsd:integer"
+                            if "bool" in dt:
+                                return "xsd:boolean"
+                            return "xsd:string"
+
+                        var_measured = []
+                        cr_fields = []
+                        for v_name, v_info in nc_vars.items():
+                            if not isinstance(v_info, dict):
+                                continue
+                            v_attrs = v_info.get("attributes") if isinstance(v_info.get("attributes"), dict) else {}
+                            v_dtype = v_info.get("dtype", "unspecified")
+                            v_dims = v_info.get("dimensions") or []
+                            v_shape = v_info.get("shape") or []
+                            v_unit = str(v_attrs.get("units") or v_attrs.get("unit") or "")
+                            v_long = str(v_attrs.get("long_name") or v_attrs.get("standard_name") or v_attrs.get("description") or "").strip()
+                            dim_summary = f"dtype={v_dtype}, dimensions={v_dims}, shape={v_shape}"
+                            v_desc = f"{v_long} ({dim_summary})" if v_long else dim_summary
+                            mapped_dt = _map_nc_dtype(v_dtype)
+                            var_measured.append({
+                                "@id": f"#{v_name}",
+                                "@type": ["cdi:InstanceVariable", "schema:PropertyValue"],
+                                "schema:name": v_name,
+                                "schema:description": v_desc,
+                                "cdif:physicalDataType": mapped_dt,
+                                "schema:unitText": v_unit
+                            })
+                            f_entry = {
+                                "@type": "cr:Field",
+                                "@id": f"#{doc_id_nc}/{v_name}",
+                                "name": v_name,
+                                "description": v_desc,
+                                "dataType": mapped_dt,
+                                "cdif:dimensions": v_dims,
+                                "cdif:shape": v_shape
+                            }
+                            if v_unit:
+                                f_entry["schema:unitText"] = v_unit
+                            cr_fields.append(f_entry)
+
+                        base_croissant = {}
+                        try:
+                            _cr_resp = m_client.get_object("vault", f"{doc_id_nc}.jsonld")
+                            _cr_parsed = json.loads(_cr_resp.read().decode("utf-8"))
+                            _cr_resp.close()
+                            _cr_resp.release_conn()
+                            if isinstance(_cr_parsed, dict):
+                                base_croissant = _cr_parsed
+                        except Exception:
+                            pass
+
+                        base_ctx = base_croissant.get("@context") if isinstance(base_croissant.get("@context"), dict) else {}
+                        merged_ctx = {
+                            "@language": "en",
+                            "@vocab": "http://schema.org/",
+                            "cr": "http://mlcommons.org/croissant/",
+                            "dct": "http://purl.org/dc/terms/",
+                            "dcterms": "http://purl.org/dc/terms/",
+                            "dcat": "http://www.w3.org/ns/dcat#",
+                            "sc": "http://schema.org/",
+                            "schema": "http://schema.org/",
+                            "cdif": "https://w3id.org/cdif/",
+                            "cdi": "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/",
+                            "prov": "http://www.w3.org/ns/prov#",
+                            "xsd": "http://www.w3.org/2001/XMLSchema#",
+                            "dataType": {"@id": "cr:dataType", "@type": "@vocab"},
+                            "field": "cr:field",
+                            "recordSet": "cr:recordSet",
+                            "source": "cr:source",
+                            "conformsTo": "dct:conformsTo"
+                        }
+                        merged_ctx.update(base_ctx)
+                        merged_ctx["@vocab"] = "http://schema.org/"
+                        merged_ctx["schema"] = "http://schema.org/"
+                        merged_ctx["sc"] = "http://schema.org/"
+                        merged_ctx["cdif"] = "https://w3id.org/cdif/"
+                        merged_ctx["cdi"] = "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/"
+
+                        cdif_jsonld = dict(base_croissant)
+                        cdif_jsonld["@context"] = merged_ctx
+                        cdif_jsonld["@id"] = f"/vault/doc/{doc_id_nc}"
+                        cdif_jsonld["@type"] = ["schema:Dataset", "sc:Dataset"]
+                        cdif_jsonld["dct:conformsTo"] = [
+                            "https://w3id.org/cdif/core/1.1",
+                            "https://w3id.org/cdif/data_description/1.1",
+                            "https://w3id.org/cdif/provenance/1.1",
+                            "http://mlcommons.org/croissant/1.1"
+                        ]
+                        cdif_jsonld["name"] = base_croissant.get("name") or doc_title_nc
+                        cdif_jsonld["schema:name"] = cdif_jsonld["name"]
+                        cdif_jsonld["schema:description"] = base_croissant.get("description") or cdif_jsonld["name"]
+                        cdif_jsonld["schema:identifier"] = {
+                            "@type": "schema:PropertyValue",
+                            "schema:propertyID": "VaultDocumentID",
+                            "schema:value": doc_id_nc
+                        }
+                        cdif_jsonld["schema:dateModified"] = datetime.datetime.utcnow().strftime("%Y-%m-%d")
+                        cdif_jsonld["schema:license"] = base_croissant.get("license") or "https://creativecommons.org/licenses/by/4.0/"
+                        cdif_jsonld["url"] = base_croissant.get("url") or d_url
+                        cdif_jsonld["schema:url"] = d_url
+                        cdif_jsonld["schema:subjectOf"] = {
+                            "@id": f"/vault/doc/raw/{doc_id_nc}_cdif.jsonld",
+                            "@type": ["schema:Dataset", "dcat:CatalogRecord"],
+                            "schema:additionalType": ["dcat:CatalogRecord"],
+                            "schema:about": {"@id": f"/vault/doc/{doc_id_nc}"},
+                            "dcterms:conformsTo": [
+                                {"@id": "https://w3id.org/cdif/core/1.1"},
+                                {"@id": "https://w3id.org/cdif/data_description/1.1"},
+                                {"@id": "https://w3id.org/cdif/provenance/1.1"},
+                                {"@id": "http://mlcommons.org/croissant/1.1"}
+                            ]
+                        }
+                        cdif_jsonld["schema:variableMeasured"] = var_measured
+                        cdif_jsonld["cdif:dimensions"] = nc_dims
+
+                        _unmapped = cdif_jsonld.pop("unmappedFields", None) or []
+                        _prov_kv = {}
+                        if isinstance(_unmapped, list):
+                            for _entry in _unmapped:
+                                if isinstance(_entry, dict):
+                                    for _k, _v in _entry.items():
+                                        if _v is not None and str(_v).strip():
+                                            _prov_kv[str(_k)] = _v
+                        elif isinstance(_unmapped, dict):
+                            for _k, _v in _unmapped.items():
+                                if _v is not None and str(_v).strip():
+                                    _prov_kv[str(_k)] = _v
+                        _nc_global_attrs = nc_schema.get("attributes") if isinstance(nc_schema.get("attributes"), dict) else {}
+                        for _k, _v in _nc_global_attrs.items():
+                            if _k not in _prov_kv and _v is not None and str(_v).strip():
+                                _prov_kv[str(_k)] = _v
+                        if _prov_kv:
+                            _prov_activity = {
+                                "@type": ["prov:Activity", "schema:Action"],
+                                "@id": f"#{doc_id_nc}_provenance",
+                                "schema:name": f"Provenance for {cdif_jsonld['name']}"
+                            }
+                            _agents = []
+                            for _agent_key in ("institution", "credit", "source", "creator", "publisher"):
+                                if _agent_key in _prov_kv:
+                                    _agents.append({
+                                        "@type": ["prov:Agent", "schema:Organization"],
+                                        "schema:name": str(_prov_kv[_agent_key]),
+                                        "prov:role": _agent_key
+                                    })
+                            if _agents:
+                                _prov_activity["prov:wasAssociatedWith"] = _agents
+                            if "references" in _prov_kv:
+                                _prov_activity["schema:url"] = str(_prov_kv["references"])
+                            if "Conventions" in _prov_kv:
+                                _prov_activity["dct:conformsTo"] = str(_prov_kv["Conventions"])
+                            _prov_activity["schema:additionalProperty"] = [
+                                {"@type": "schema:PropertyValue", "schema:name": _k, "schema:value": _v}
+                                for _k, _v in _prov_kv.items()
+                            ]
+                            cdif_jsonld["prov:wasGeneratedBy"] = [_prov_activity]
+
+                        physical_mappings = []
+                        for _idx, _vm in enumerate(var_measured):
+                            _vname = _vm["schema:name"]
+                            _vinfo = nc_vars.get(_vname, {}) if isinstance(nc_vars, dict) else {}
+                            physical_mappings.append({
+                                "@type": "cdi:PhysicalSegmentLayout",
+                                "@id": f"#mapping_{_vname}",
+                                "cdi:index": _idx,
+                                "cdi:formats_InstanceVariable": {"@id": f"#{_vname}"},
+                                "cdi:physicalDataType": _vm["cdif:physicalDataType"],
+                                "cdi:nativeDataType": _vinfo.get("dtype", "unspecified"),
+                                "cdi:dimensions": _vinfo.get("dimensions") or [],
+                                "cdi:shape": _vinfo.get("shape") or [],
+                                "schema:unitText": _vm.get("schema:unitText", "")
+                            })
+
+                        cdif_jsonld["cdif:dataDescription"] = {
+                            "@type": ["cdi:PhysicalDataSet", "cdi:DimensionalDataStructure"],
+                            "@id": f"#{doc_id_nc}_data_description",
+                            "schema:name": f"{cdif_jsonld['name']} Data Description",
+                            "schema:encodingFormat": "application/x-netcdf",
+                            "cdi:dimensions": nc_dims,
+                            "cdi:variableCount": len(var_measured),
+                            "cdif:hasPhysicalMapping": physical_mappings
+                        }
+                        cdif_jsonld["schema:distribution"] = [
+                            {
+                                "@type": ["schema:DataDownload", "cdi:StructuredDataSet"],
+                                "@id": f"#{doc_id_nc}_distribution",
+                                "schema:name": f_name,
+                                "schema:contentUrl": f_url,
+                                "schema:encodingFormat": "application/x-netcdf",
+                                "cdif:hasPhysicalMapping": physical_mappings,
+                                "schema:hasPart": [
+                                    {"@id": f"#{doc_id_nc}_data_description", "@type": "schema:DigitalDocument", "schema:name": f"{f_name} schema"}
+                                ]
+                            }
+                        ]
+                        cdif_jsonld["recordSet"] = [
+                            {
+                                "@type": "cr:RecordSet",
+                                "@id": f"#{doc_id_nc}_variables",
+                                "name": f"{cdif_jsonld['name']} Variables",
+                                "description": f"NetCDF/HDF5 variables extracted from {doc_id_nc}",
+                                "field": cr_fields
+                            }
+                        ]
+
+                        _req_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").strip()
+                        _req_proto = (request.headers.get("x-forwarded-proto") or ("https" if _req_host and not _req_host.startswith("localhost") else "http")).strip()
+                        _public_origin = f"{_req_proto}://{_req_host}".rstrip("/") if _req_host and not _req_host.startswith(("localhost", "127.0.0.1")) else ""
+                        if _public_origin:
+                            _raw_cdif_str = json.dumps(cdif_jsonld, ensure_ascii=False)
+                            for _loc_prefix in ("http://localhost:7070", "https://localhost:7070", "http://127.0.0.1:7070", "https://localhost", "http://localhost"):
+                                _raw_cdif_str = _raw_cdif_str.replace(_loc_prefix, _public_origin)
+                            cdif_jsonld = json.loads(_raw_cdif_str)
+                            if isinstance(cdif_jsonld.get("url"), str) and cdif_jsonld["url"].startswith("/"):
+                                cdif_jsonld["url"] = f"{_public_origin}{cdif_jsonld['url']}"
+                            if isinstance(cdif_jsonld.get("schema:url"), str) and cdif_jsonld["schema:url"].startswith("/"):
+                                cdif_jsonld["schema:url"] = f"{_public_origin}{cdif_jsonld['schema:url']}"
+                            for _sd in cdif_jsonld.get("schema:distribution", []):
+                                if isinstance(_sd, dict) and isinstance(_sd.get("schema:contentUrl"), str) and _sd["schema:contentUrl"].startswith("/"):
+                                    _sd["schema:contentUrl"] = f"{_public_origin}{_sd['schema:contentUrl']}"
+
+                        try:
+                            cdif_bytes = json.dumps(cdif_jsonld, indent=2, ensure_ascii=False).encode("utf-8")
+                            m_client.put_object("vault", f"{doc_id_nc}_cdif.jsonld", io.BytesIO(cdif_bytes), len(cdif_bytes), content_type="application/ld+json")
+                        except Exception as e_minio:
+                            print(f"Warning: could not save {doc_id_nc}_cdif.jsonld to MinIO: {e_minio}")
+
+                        doc_cache_id = hashlib.sha256((f_url + (d_url or "")).encode("utf-8")).hexdigest()[:24]
+                        cdif_es_doc = {
+                            "collection_id": [cid],
+                            "dataset_id": doc_id_nc,
+                            "dataset_url": d_url,
+                            "title": cdif_jsonld["name"],
+                            "file_name": f_name,
+                            "file_url": f_url,
+                            "cdif_export_url": cdif_export_url,
+                            "cdif_jsonld": cdif_jsonld,
+                            "models_count": len(var_measured),
+                            "indexed_at": datetime.datetime.utcnow().isoformat() + "Z"
+                        }
+                        try:
+                            await http_client.put(f"{es_url}/cdif/_doc/{doc_cache_id}?refresh=true", json=cdif_es_doc)
+                        except Exception as e_es:
+                            print(f"Warning: could not index NetCDF CDIF doc {doc_cache_id}: {e_es}")
+
+                        return {
+                            "status": "success",
+                            "source": "netcdf_json_schema",
+                            "dataset_id": doc_id_nc,
+                            "file_name": f_name,
+                            "file_url": f_url,
+                            "dataset_url": d_url,
+                            "cdif_export_url": cdif_export_url,
+                            "models_count": len(var_measured),
+                            "time_taken_seconds": round(time.time() - t_file_start, 2)
+                        }
                     
                     # Target CDIF export URL on our local service
                     params = [("file", f_url)]
@@ -13326,9 +13772,46 @@ Question: {question}
                         except Exception:
                             pass
 
-                    should_clauses = [{"term": {"collection_id": cid}}]
-                    if col_items:
-                        should_clauses.append({"terms": {"dataset_id": col_items}})
+                    # Include descendant subcollections and their items
+                    descendant_cids = [cid]
+                    all_col_items = list(col_items) if col_items else []
+                    try:
+                        _mc_sub = get_minio_client()
+                        _all_cols_sub = []
+                        for _obj in _mc_sub.list_objects("collections"):
+                            if _obj.object_name.endswith(".json"):
+                                try:
+                                    _cr = _mc_sub.get_object("collections", _obj.object_name)
+                                    _parsed_c = json.loads(_cr.read().decode("utf-8"))
+                                    _cr.close()
+                                    _cr.release_conn()
+                                    if isinstance(_parsed_c, dict):
+                                        _all_cols_sub.append(_parsed_c)
+                                except Exception:
+                                    pass
+                        _desc_set = set(descendant_cids)
+                        _added = True
+                        while _added:
+                            _added = False
+                            for _c in _all_cols_sub:
+                                if _c.get("id") not in _desc_set and _c.get("parent_id") in _desc_set:
+                                    _desc_set.add(_c.get("id"))
+                                    _added = True
+                        descendant_cids = list(_desc_set)
+                        for _c in _all_cols_sub:
+                            if _c.get("id") in _desc_set:
+                                all_col_items.extend(_c.get("items") or [])
+                        all_col_items = list(dict.fromkeys(all_col_items))
+                    except Exception:
+                        pass
+
+                    should_clauses = [
+                        {"terms": {"collection_id": descendant_cids}},
+                        {"terms": {"collection_id.keyword": descendant_cids}}
+                    ]
+                    if all_col_items:
+                        should_clauses.append({"terms": {"dataset_id": all_col_items}})
+                        should_clauses.append({"terms": {"dataset_id.keyword": all_col_items}})
 
                     payload = {
                         "query": {
@@ -13650,9 +14133,46 @@ Question: {question}
                     if not target_es and es_candidates:
                         target_es = es_candidates[0]
 
-                    should_clauses = [{"term": {"collection_id": cid}}]
-                    if col_items:
-                        should_clauses.append({"terms": {"dataset_id": col_items}})
+                    # Include descendant subcollections and their items
+                    descendant_cids = [cid]
+                    all_col_items = list(col_items) if col_items else []
+                    try:
+                        _mc_sub = get_minio_client()
+                        _all_cols_sub = []
+                        for _obj in _mc_sub.list_objects("collections"):
+                            if _obj.object_name.endswith(".json"):
+                                try:
+                                    _cr = _mc_sub.get_object("collections", _obj.object_name)
+                                    _parsed_c = json.loads(_cr.read().decode("utf-8"))
+                                    _cr.close()
+                                    _cr.release_conn()
+                                    if isinstance(_parsed_c, dict):
+                                        _all_cols_sub.append(_parsed_c)
+                                except Exception:
+                                    pass
+                        _desc_set = set(descendant_cids)
+                        _added = True
+                        while _added:
+                            _added = False
+                            for _c in _all_cols_sub:
+                                if _c.get("id") not in _desc_set and _c.get("parent_id") in _desc_set:
+                                    _desc_set.add(_c.get("id"))
+                                    _added = True
+                        descendant_cids = list(_desc_set)
+                        for _c in _all_cols_sub:
+                            if _c.get("id") in _desc_set:
+                                all_col_items.extend(_c.get("items") or [])
+                        all_col_items = list(dict.fromkeys(all_col_items))
+                    except Exception:
+                        pass
+
+                    should_clauses = [
+                        {"terms": {"collection_id": descendant_cids}},
+                        {"terms": {"collection_id.keyword": descendant_cids}}
+                    ]
+                    if all_col_items:
+                        should_clauses.append({"terms": {"dataset_id": all_col_items}})
+                        should_clauses.append({"terms": {"dataset_id.keyword": all_col_items}})
 
                     payload = {
                         "query": {
@@ -13999,9 +14519,46 @@ Question: {question}
                     if not target_es and es_candidates:
                         target_es = es_candidates[0]
 
-                    should_clauses = [{"term": {"collection_id": cid}}]
-                    if col_items:
-                        should_clauses.append({"terms": {"dataset_id": col_items}})
+                    # Include descendant subcollections and their items
+                    descendant_cids = [cid]
+                    all_col_items = list(col_items) if col_items else []
+                    try:
+                        _mc_sub = get_minio_client()
+                        _all_cols_sub = []
+                        for _obj in _mc_sub.list_objects("collections"):
+                            if _obj.object_name.endswith(".json"):
+                                try:
+                                    _cr = _mc_sub.get_object("collections", _obj.object_name)
+                                    _parsed_c = json.loads(_cr.read().decode("utf-8"))
+                                    _cr.close()
+                                    _cr.release_conn()
+                                    if isinstance(_parsed_c, dict):
+                                        _all_cols_sub.append(_parsed_c)
+                                except Exception:
+                                    pass
+                        _desc_set = set(descendant_cids)
+                        _added = True
+                        while _added:
+                            _added = False
+                            for _c in _all_cols_sub:
+                                if _c.get("id") not in _desc_set and _c.get("parent_id") in _desc_set:
+                                    _desc_set.add(_c.get("id"))
+                                    _added = True
+                        descendant_cids = list(_desc_set)
+                        for _c in _all_cols_sub:
+                            if _c.get("id") in _desc_set:
+                                all_col_items.extend(_c.get("items") or [])
+                        all_col_items = list(dict.fromkeys(all_col_items))
+                    except Exception:
+                        pass
+
+                    should_clauses = [
+                        {"terms": {"collection_id": descendant_cids}},
+                        {"terms": {"collection_id.keyword": descendant_cids}}
+                    ]
+                    if all_col_items:
+                        should_clauses.append({"terms": {"dataset_id": all_col_items}})
+                        should_clauses.append({"terms": {"dataset_id.keyword": all_col_items}})
 
                     payload = {
                         "query": {
