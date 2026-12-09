@@ -12417,8 +12417,8 @@ Question: {question}
             except Exception:
                 return JSONResponse({"error": "Collection not found"}, status_code=404)
 
+            user = get_user_info_from_odrl(request)
             if col_data.get("is_private", False):
-                user = get_user_info_from_odrl(request)
                 if not check_user_access(col_data.get("owner"), user):
                     return JSONResponse({"error": "Forbidden: You do not have access to this private collection"}, status_code=403)
 
@@ -12426,9 +12426,32 @@ Question: {question}
             safe_col_name = re.sub(r"[^A-Za-z0-9._-]+", "_", str(col_name)).strip("_")[:80] or cid
             zip_filename = f"CDIF_Collection_{safe_col_name}.ZIP"
 
-            items = col_data.get("items") or []
+            # Discover all descendant subcollections from MinIO 'collections' bucket
+            children_by_parent = {}
+            try:
+                for col_obj in m_client.list_objects("collections", recursive=True):
+                    oname = getattr(col_obj, "object_name", "") or ""
+                    if not oname.endswith(".json") or oname.endswith("_annotations.json"):
+                        continue
+                    try:
+                        c_resp = m_client.get_object("collections", oname)
+                        try:
+                            c_json = json.loads(c_resp.read().decode("utf-8"))
+                        finally:
+                            c_resp.close()
+                            c_resp.release_conn()
+                        pid = c_json.get("parent_id")
+                        if pid:
+                            children_by_parent.setdefault(pid, []).append(c_json)
+                    except Exception:
+                        continue
+            except Exception:
+                pass
+
             zip_buffer = io.BytesIO()
             datasets_manifest = []
+            subcollections_manifest = []
+            visited_cids = set()
 
             def _extract_vault_obj(url_or_id: str):
                 if not url_or_id or not isinstance(url_or_id, str):
@@ -12442,19 +12465,26 @@ Question: {question}
                     return url_or_id.strip("/")
                 return None
 
-            with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
-                zf.writestr("collection.json", json.dumps(col_data, indent=2, ensure_ascii=False).encode("utf-8"))
+            def _export_collection_recursive(zf, c_data, path_prefix=""):
+                c_id = c_data.get("id") or ""
+                if not c_id or c_id in visited_cids:
+                    return
+                visited_cids.add(c_id)
+
+                c_name = c_data.get("name") or c_id
+                zf.writestr(f"{path_prefix}collection.json", json.dumps(c_data, indent=2, ensure_ascii=False).encode("utf-8"))
                 try:
-                    a_resp = m_client.get_object("collections", f"{cid}_annotations.json")
+                    a_resp = m_client.get_object("collections", f"{c_id}_annotations.json")
                     try:
-                        zf.writestr("annotations.json", a_resp.read())
+                        zf.writestr(f"{path_prefix}annotations.json", a_resp.read())
                     finally:
                         a_resp.close()
                         a_resp.release_conn()
                 except Exception:
                     pass
 
-                for raw_doc_id in items:
+                c_items = c_data.get("items") or []
+                for raw_doc_id in c_items:
                     es_id = str(raw_doc_id).strip("/")
                     for suf in (".md", ".jsonld", ".json"):
                         if es_id.endswith(suf):
@@ -12487,7 +12517,7 @@ Question: {question}
                             finally:
                                 r_obj.close()
                                 r_obj.release_conn()
-                            arc_path = f"{es_id}/{obj_name}"
+                            arc_path = f"{path_prefix}{es_id}/{obj_name}"
                             zf.writestr(arc_path, data)
                             ds_added.add(obj_name)
                             ds_files.append({
@@ -12540,14 +12570,36 @@ Question: {question}
                     datasets_manifest.append({
                         "datasetId": es_id,
                         "title": (jdata.get("name") if isinstance(jdata, dict) else None) or es_id,
+                        "collectionId": c_id,
+                        "collectionName": c_name,
                         "files": ds_files,
                     })
 
+                for child in sorted(children_by_parent.get(c_id, []), key=lambda x: (x.get("name") or x.get("id") or "").lower()):
+                    if child.get("is_private", False) and not check_user_access(child.get("owner"), user):
+                        continue
+                    ch_id = child.get("id") or ""
+                    if not ch_id or ch_id in visited_cids:
+                        continue
+                    ch_name = child.get("name") or ch_id
+                    safe_ch = re.sub(r"[^A-Za-z0-9._-]+", "_", str(ch_name)).strip("_")[:60] or ch_id
+                    ch_prefix = f"{path_prefix}subcollections/{safe_ch}_{ch_id[:8]}/"
+                    subcollections_manifest.append({
+                        "collectionId": ch_id,
+                        "collectionName": ch_name,
+                        "parentId": c_id,
+                        "path": ch_prefix,
+                        "itemCount": len(child.get("items") or []),
+                    })
+                    _export_collection_recursive(zf, child, ch_prefix)
+
+            with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+                _export_collection_recursive(zf, col_data, "")
+
                 exported_by = None
                 try:
-                    u = get_user_info_from_odrl(request)
-                    if u:
-                        exported_by = {k: u.get(k) for k in ("name", "email", "did", "sub") if u.get(k)} or None
+                    if user:
+                        exported_by = {k: user.get(k) for k in ("name", "email", "did", "sub") if user.get(k)} or None
                 except Exception:
                     pass
 
@@ -12558,6 +12610,8 @@ Question: {question}
                     "description": col_data.get("description", ""),
                     "exportedAt": datetime.now(timezone.utc).isoformat(),
                     "exportedBy": exported_by or "anonymous",
+                    "subcollectionCount": len(subcollections_manifest),
+                    "subcollections": subcollections_manifest,
                     "datasetCount": len(datasets_manifest),
                     "datasets": datasets_manifest,
                 }
