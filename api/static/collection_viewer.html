@@ -5586,7 +5586,7 @@
         }
         async function openDataversePublishModal() {
             let modal = document.getElementById('dataverse-publish-modal');
-            const savedUrl = localStorage.getItem('dataverse_url') || 'https://data.climate-adapt4eosc.eu';
+            const savedUrl = localStorage.getItem('dataverse_url') || 'https://demo.dataverse.org';
             const savedToken = localStorage.getItem('dataverse_token') || '';
             if (!modal) {
                 modal = document.createElement('div');
@@ -5602,7 +5602,7 @@
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                                 <div>
                                     <label for="dv-input-url" style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">DATAVERSE_URL</label>
-                                    <input id="dv-input-url" type="url" placeholder="https://data.climate-adapt4eosc.eu" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
+                                    <input id="dv-input-url" type="url" placeholder="https://demo.dataverse.org" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
                                 </div>
                                 <div>
                                     <label for="dv-input-token" style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">DATAVERSE_TOKEN</label>

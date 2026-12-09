@@ -846,7 +846,7 @@ def sync_collection_to_dataverse(
                     persistent_id=pid,
                     filename=cdif_fname,
                     content=json.dumps(cdif_doc, indent=2).encode("utf-8"),
-                    description=f"CDIF 1.1 JSON-LD metadata for {fname}",
+                    description=f"CDIF 1.1 variables metadata for {fname}",
                     categories=["Metadata", "CDIF 1.1"],
                 )
                 print(f"      Uploaded {cdif_fname} (CDIF 1.1)")
@@ -1072,7 +1072,7 @@ def publish_single_dataset_to_dataverse(
                     persistent_id=pid,
                     filename=cdif_fname,
                     content=json.dumps(cdif_doc, indent=2).encode("utf-8"),
-                    description=f"CDIF 1.1 JSON-LD metadata for {fname}",
+                    description=f"CDIF 1.1 variables metadata for {fname}",
                     categories=["Metadata", "CDIF 1.1"],
                 )
                 uploaded_files.append(cdif_fname)
@@ -1150,7 +1150,7 @@ def publish_single_dataset_to_dataverse(
                     persistent_id=pid,
                     filename=cdif_fname,
                     content=json.dumps(cdif_doc, indent=2).encode("utf-8"),
-                    description=f"CDIF 1.1 JSON-LD metadata for {fname}",
+                    description=f"CDIF 1.1 variables metadata for {fname}",
                     categories=["Metadata", "CDIF 1.1"],
                 )
                 uploaded_files.append(cdif_fname)
