@@ -13026,6 +13026,9 @@ Question: {question}
                     for _lp in ("http://localhost:7070", "https://localhost:7070", "http://127.0.0.1:7070", "https://localhost", "http://localhost"):
                         _cd_str = _cd_str.replace(_lp, _exp_origin)
                     croissant_doc = json.loads(_cd_str)
+                    for _dist in croissant_doc.get("distribution", []):
+                        if isinstance(_dist, dict) and isinstance(_dist.get("contentUrl"), str) and _dist["contentUrl"].startswith("/"):
+                            _dist["contentUrl"] = f"{_exp_origin}{_dist['contentUrl']}"
 
                 return JSONResponse(croissant_doc, headers=headers)
             except Exception as e:
@@ -13915,11 +13918,13 @@ Question: {question}
                                         pms = d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping") or []
                                         if isinstance(pms, list):
                                             for pm in pms:
-                                                v_ref = pm.get("cdif:formats_InstanceVariable", {})
+                                                v_ref = pm.get("cdi:formats_InstanceVariable") or pm.get("cdif:formats_InstanceVariable") or pm.get("formats_InstanceVariable") or {}
                                                 v_id = v_ref.get("@id") if isinstance(v_ref, dict) else str(v_ref)
                                                 if v_id:
                                                     matched_var_ids.add(v_id)
                                                     matched_var_ids.add(v_id.lstrip("#"))
+                                if not matched_var_ids:
+                                    matched_var_ids = None
 
                         models = cdif_json.get("DDICDIModels", [])
                         var_meas = cdif_json.get("schema:variableMeasured") or cdif_json.get("variableMeasured") or []
@@ -14360,11 +14365,13 @@ Question: {question}
                                         pms = d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping") or []
                                         if isinstance(pms, list):
                                             for pm in pms:
-                                                v_ref = pm.get("cdif:formats_InstanceVariable", {})
+                                                v_ref = pm.get("cdi:formats_InstanceVariable") or pm.get("cdif:formats_InstanceVariable") or pm.get("formats_InstanceVariable") or {}
                                                 v_id = v_ref.get("@id") if isinstance(v_ref, dict) else str(v_ref)
                                                 if v_id:
                                                     matched_var_ids.add(v_id)
                                                     matched_var_ids.add(v_id.lstrip("#"))
+                                if not matched_var_ids:
+                                    matched_var_ids = None
 
                         models = cdif_json.get("DDICDIModels", [])
                         var_meas = cdif_json.get("schema:variableMeasured") or cdif_json.get("variableMeasured") or []
@@ -15698,11 +15705,13 @@ Instructions:
                                         pms = d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping") or []
                                         if isinstance(pms, list):
                                             for pm in pms:
-                                                v_ref = pm.get("cdif:formats_InstanceVariable", {})
+                                                v_ref = pm.get("cdi:formats_InstanceVariable") or pm.get("cdif:formats_InstanceVariable") or pm.get("formats_InstanceVariable") or {}
                                                 v_id = v_ref.get("@id") if isinstance(v_ref, dict) else str(v_ref)
                                                 if v_id:
                                                     matched_var_ids.add(v_id)
                                                     matched_var_ids.add(v_id.lstrip("#"))
+                                if not matched_var_ids:
+                                    matched_var_ids = None
 
                         models = cdif_json.get("DDICDIModels", [])
                         var_meas = cdif_json.get("schema:variableMeasured") or cdif_json.get("variableMeasured") or []
@@ -16062,11 +16071,13 @@ Instructions:
                                         pms = d.get("cdif:hasPhysicalMapping") or d.get("hasPhysicalMapping") or []
                                         if isinstance(pms, list):
                                             for pm in pms:
-                                                v_ref = pm.get("cdif:formats_InstanceVariable", {})
+                                                v_ref = pm.get("cdi:formats_InstanceVariable") or pm.get("cdif:formats_InstanceVariable") or pm.get("formats_InstanceVariable") or {}
                                                 v_id = v_ref.get("@id") if isinstance(v_ref, dict) else str(v_ref)
                                                 if v_id:
                                                     matched_var_ids.add(v_id)
                                                     matched_var_ids.add(v_id.lstrip("#"))
+                                if not matched_var_ids:
+                                    matched_var_ids = None
 
                         # Compute missing tokens for this document header if query specified
                         missing_tokens = None
@@ -16696,6 +16707,7 @@ CDIF EXPORT VARIABLES CONTEXT:
             model_name = body.get("model") or os.environ.get("OLLAMA_DEFAULT_MODEL") or os.environ.get("MODEL") or os.environ.get("MODEL_NAME") or os.environ.get("OLLAMA_DEFAULT_MODEL", "gemma4:e2b")
             variables = body.get("variables", [])
             cdif_export_url = body.get("cdif_export_url") or ""
+            collection_id = (body.get("collection_id") or "").strip()
 
             if not markdown_content:
                 return JSONResponse({"status": "error", "message": "No markdown content provided to save."}, status_code=400)
@@ -16737,6 +16749,10 @@ CDIF EXPORT VARIABLES CONTEXT:
             content_hash_seed = (full_markdown + cdif_export_url).encode("utf-8")
             doc_id = hashlib.sha256(content_hash_seed).hexdigest()[:16]
 
+            # Derive public domain from request headers (avoid hardcoded localhost)
+            _req_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+            _public_domain = _req_host if (_req_host and not _req_host.startswith(("localhost", "127.0.0.1", "mcp:"))) else MCP_DOMAIN
+
             # Build distributions list for JSON-LD and Markdown table
             distribution_list = [
                 {
@@ -16744,7 +16760,7 @@ CDIF EXPORT VARIABLES CONTEXT:
                     "name": f"{doc_id}.md",
                     "title": title,
                     "description": f"Analysis & Scientific Explanation Markdown for {title}",
-                    "contentUrl": f"https://{MCP_DOMAIN}/vault/{doc_id}.md",
+                    "contentUrl": f"https://{_public_domain}/vault/{doc_id}.md",
                     "encodingFormat": "text/markdown"
                 },
                 {
@@ -16857,7 +16873,27 @@ CDIF EXPORT VARIABLES CONTEXT:
                 )
 
                 vault_text = vault_res[0].text if vault_res and len(vault_res) > 0 else ""
-                vault_url = f"https://{MCP_DOMAIN}/vault/doc/{doc_id}"
+                vault_url = f"https://{_public_domain}/vault/doc/{doc_id}"
+
+                # If saved from a collection, also attach the new Vault doc to that collection
+                if collection_id:
+                    try:
+                        import io as _io
+                        m_client = get_minio_client()
+                        col_resp = m_client.get_object("collections", f"{collection_id}.json")
+                        col_data = json.loads(col_resp.read().decode("utf-8"))
+                        col_resp.close()
+                        col_resp.release_conn()
+                        if "items" not in col_data or not isinstance(col_data["items"], list):
+                            col_data["items"] = []
+                        if doc_id not in col_data["items"]:
+                            col_data["items"].append(doc_id)
+                            col_bytes = json.dumps(col_data).encode("utf-8")
+                            m_client.put_object("collections", f"{collection_id}.json", _io.BytesIO(col_bytes), len(col_bytes), content_type="application/json")
+                            async with httpx.AsyncClient(timeout=10.0) as _es_client:
+                                await _es_client.put(f"http://elasticsearch:9200/collections/_doc/{collection_id}", json=col_data)
+                    except Exception as col_err:
+                        print(f"Warning: saved to Vault ({doc_id}) but failed to add to collection {collection_id}: {col_err}", file=sys.stderr)
 
                 return JSONResponse({
                     "status": "success",
@@ -16865,6 +16901,7 @@ CDIF EXPORT VARIABLES CONTEXT:
                     "title": title,
                     "vault_url": vault_url,
                     "cdif_export_url": cdif_export_url,
+                    "collection_id": collection_id or None,
                     "message": f"Document successfully saved to Vault under ID {doc_id}."
                 })
             except Exception as save_err:

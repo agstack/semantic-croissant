@@ -2447,7 +2447,8 @@
                         filter: queryStr || `Collection: ${colName}`,
                         model: selectedModel,
                         cdif_export_url: exportUrl,
-                        variables: vars
+                        variables: vars,
+                        collection_id: colId
                     })
                 });
 
@@ -2456,7 +2457,7 @@
                 }
 
                 const data = await res.json();
-                if (data.status === 'ok') {
+                if (data.status === 'ok' || data.status === 'success') {
                     if (alertBox) {
                         alertBox.innerHTML = `
                             <strong>Saved to Vault!</strong> Document ID: <code>${escapeHtml(data.doc_id)}</code>. 
@@ -2466,7 +2467,7 @@
                         alertBox.style.display = 'block';
                     }
                 } else {
-                    throw new Error(data.error || 'Failed to save to vault');
+                    throw new Error(data.error || data.message || 'Failed to save to vault');
                 }
             } catch (err) {
                 if (alertBox) {

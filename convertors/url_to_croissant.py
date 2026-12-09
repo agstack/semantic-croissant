@@ -978,6 +978,51 @@ def fetch_url_markdown(url, traverse=False, use_computer_vision=False):
                 except Exception as e_cv:
                     print(f"Warning: HTML Computer Vision image extraction failed: {e_cv}")
 
+            if parsed_base.hostname and parsed_base.hostname.lower().endswith(".github.io"):
+                try:
+                    _gh_host = parsed_base.hostname.lower()
+                    _gh_owner = _gh_host[:-len(".github.io")]
+                    _gh_parts = [p for p in parsed_base.path.strip('/').split('/') if p]
+                    _gh_repo = _gh_parts[0] if _gh_parts else _gh_host
+                    _gh_title = (page_meta.get("headline") or page_meta.get("name") or _gh_repo) if isinstance(page_meta, dict) else _gh_repo
+                    _gh_desc = (page_meta.get("description") or "") if isinstance(page_meta, dict) else ""
+
+                    # Fetch README.md from backing GitHub repo, or generate from page metadata/content
+                    _gh_readme_bytes = None
+                    for _rm_cand in ("README.md", "README.rst", "README.txt", "README", "readme.md"):
+                        try:
+                            _cand_res = scraper.get(f"https://raw.githubusercontent.com/{_gh_owner}/{_gh_repo}/HEAD/{_rm_cand}", timeout=15)
+                            if _cand_res.status_code == 200 and _cand_res.text.strip():
+                                _gh_readme_bytes = _cand_res.content
+                                break
+                        except Exception:
+                            pass
+                    if not _gh_readme_bytes:
+                        _rm_fallback = f"# {_gh_title}\n\n**URL:** {url}\n**Repository:** https://github.com/{_gh_owner}/{_gh_repo}\n\n"
+                        if _gh_desc:
+                            _rm_fallback += f"## Description\n\n{_gh_desc}\n"
+                        else:
+                            _rm_fallback += f"## Overview\n\n{markdown_content[:2000]}\n"
+                        _gh_readme_bytes = _rm_fallback.encode("utf-8")
+                    globals()['GLOBAL_GITHUB_RAW_README'] = _gh_readme_bytes
+
+                    # Fetch AGENTS.md from backing GitHub repo, or generate from scraped page content
+                    _gh_agents_bytes = None
+                    for _ag_cand in ("AGENTS.md", "Agents.md", "agents.md"):
+                        try:
+                            _cand_res = scraper.get(f"https://raw.githubusercontent.com/{_gh_owner}/{_gh_repo}/HEAD/{_ag_cand}", timeout=15)
+                            if _cand_res.status_code == 200 and _cand_res.text.strip():
+                                _gh_agents_bytes = _cand_res.content
+                                break
+                        except Exception:
+                            pass
+                    if not _gh_agents_bytes:
+                        _ag_fallback = f"# {_gh_title} — Agents Guide\n\n**Source URL:** {url}\n**Repository:** https://github.com/{_gh_owner}/{_gh_repo}\n\n## Content\n\n{markdown_content}\n"
+                        _gh_agents_bytes = _ag_fallback.encode("utf-8")
+                    globals()['GLOBAL_GITHUB_RAW_AGENTS'] = _gh_agents_bytes
+                except Exception as e_ghio:
+                    print(f"Warning: Failed to prepare README.md/Agents.md for .github.io page: {e_ghio}")
+
             return markdown_content, {"contentUrl": url}, sibling_pages, page_meta
         else:
             print("No main or body content could be extracted.")
@@ -1874,6 +1919,16 @@ def convert_to_croissant(url, is_slice=False, traverse=False, reingest=False, us
                 except Exception as e_rm_up:
                     print(f"Warning: Failed to upload raw GitHub README.md: {e_rm_up}")
 
+            if 'GLOBAL_GITHUB_RAW_AGENTS' in globals() and globals()['GLOBAL_GITHUB_RAW_AGENTS']:
+                try:
+                    _ag_bytes = globals()['GLOBAL_GITHUB_RAW_AGENTS']
+                    _ag_fn = f"{os.path.basename(safe_name)}_Agents.md"
+                    client.put_object("vault", _ag_fn, io.BytesIO(_ag_bytes), len(_ag_bytes), content_type="text/markdown")
+                    globals()['GLOBAL_GITHUB_AGENTS_FILE'] = _ag_fn
+                    print(f"Uploaded GitHub Agents.md as {_ag_fn} to vault.")
+                except Exception as e_ag_up:
+                    print(f"Warning: Failed to upload GitHub Agents.md: {e_ag_up}")
+
             if 'GLOBAL_YOUTUBE_README' in globals() and globals()['GLOBAL_YOUTUBE_README']:
                 try:
                     _ytr_b = globals()['GLOBAL_YOUTUBE_README']
@@ -2562,6 +2617,18 @@ def convert_to_croissant(url, is_slice=False, traverse=False, reingest=False, us
                                 "name": "README.md",
                                 "description": "Original GitHub README.md",
                                 "contentUrl": f"{_bhost}/vault/{_rm_fn}",
+                                "encodingFormat": "text/markdown",
+                            })
+                            _out_obj["distribution"] = _cur_d
+                    if 'GLOBAL_GITHUB_AGENTS_FILE' in globals() and globals()['GLOBAL_GITHUB_AGENTS_FILE']:
+                        _ag_fn = globals()['GLOBAL_GITHUB_AGENTS_FILE']
+                        if not any(isinstance(d, dict) and d.get("@id") == _ag_fn for d in _cur_d):
+                            _cur_d.append({
+                                "@type": "cr:FileObject",
+                                "@id": _ag_fn,
+                                "name": "Agents.md",
+                                "description": "GitHub / GitHub Pages Agents.md",
+                                "contentUrl": f"{_bhost}/vault/{_ag_fn}",
                                 "encodingFormat": "text/markdown",
                             })
                             _out_obj["distribution"] = _cur_d
