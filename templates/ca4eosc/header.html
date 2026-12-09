@@ -1,0 +1,285 @@
+<style>
+    :root {
+        --ca4eosc-header-height: 56px;
+    }
+
+    body {
+        padding-top: var(--ca4eosc-header-height) !important;
+        box-sizing: border-box !important;
+    }
+
+    .ca4eosc-top-header {
+        position: fixed !important;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--ca4eosc-header-height);
+        background: #ffffff;
+        border-bottom: 2px solid #0b4f6c;
+        padding: 0 20px;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        width: 100%;
+        box-sizing: border-box;
+        z-index: 10001;
+        display: flex;
+        align-items: center;
+    }
+
+    .ca4eosc-top-header-inner {
+        max-width: 1400px;
+        width: 100%;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .ca4eosc-top-header nav {
+        display: flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 14px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+
+    .ca4eosc-top-header nav a {
+        color: #0b4f6c;
+        text-decoration: none;
+    }
+
+    .ca4eosc-top-header nav a:hover {
+        text-decoration: underline;
+    }
+
+    .header {
+        top: var(--ca4eosc-header-height) !important;
+        height: 56px !important;
+        border-bottom: none !important;
+    }
+
+    .header>div:first-child {
+        display: none !important;
+    }
+
+    .header>div:nth-child(2) {
+        position: relative !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        padding-left: 20px !important;
+        width: 100% !important;
+        gap: 12px !important;
+    }
+
+    .header>div:nth-child(2)>div:first-child {
+        order: 2 !important;
+        flex-shrink: 0 !important;
+    }
+
+    .header>div:nth-child(2)>div:last-child {
+        order: 1 !important;
+        flex: 1 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 8px !important;
+    }
+
+    .header nav.top-nav-bar {
+        position: static !important;
+        order: 1 !important;
+        margin-right: auto !important;
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+        gap: 8px !important;
+        flex-shrink: 0 !important;
+    }
+
+    .header .nav-pill {
+        border: 1px solid #111111 !important;
+        background: #ffffff !important;
+        color: #111111 !important;
+        border-radius: 14px !important;
+        padding: 4px 12px !important;
+    }
+
+    .header .nav-pill:hover,
+    .header .nav-pill.active {
+        border-color: #111111 !important;
+        background: #111111 !important;
+        color: #ffffff !important;
+    }
+
+    .header #global-search {
+        position: static !important;
+        transform: none !important;
+        order: 2 !important;
+        width: 280px !important;
+        max-width: 28vw !important;
+    }
+
+    .header>div:nth-child(2)>div:last-child>button {
+        order: 3 !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+    }
+
+    .header>div:nth-child(2)>div:last-child>button:last-of-type {
+        margin-right: auto !important;
+    }
+
+    .main-container {
+        margin-top: 56px !important;
+        height: calc(100vh - 56px - var(--ca4eosc-header-height)) !important;
+    }
+
+    #collections-container {
+        margin-top: 56px !important;
+        padding-top: 12px !important;
+    }
+
+    .main-container .content {
+        padding-top: 12px !important;
+    }
+
+    .main-container .content .markdown-body {
+        padding-top: 12px !important;
+    }
+
+    /* Dark theme support across all pages */
+    :root[data-theme="dark"] {
+        --bg-color: #121417 !important;
+        --text-color: #e8eaed !important;
+        --sidebar-bg: #1a1d21 !important;
+        --panel-bg: #1e2228 !important;
+        --header-bg: #1a1d21 !important;
+        --border-color: #2f353d !important;
+        --button-bg: #252a31 !important;
+        --accent-color: #66b2ff !important;
+        --user-msg-bg: #1e3a5f !important;
+        --ai-msg-bg: #1e2228 !important;
+        --card-bg: #1e2228 !important;
+    }
+
+    :root[data-theme="dark"] body {
+        background-color: #121417 !important;
+        color: #e8eaed !important;
+    }
+
+    :root[data-theme="dark"] .ca4eosc-top-header {
+        background: #14181d !important;
+        border-bottom-color: #2b6cb0 !important;
+    }
+
+    :root[data-theme="dark"] .ca4eosc-top-header nav a {
+        color: #90cdf4 !important;
+    }
+
+    :root[data-theme="dark"] .header {
+        background: #1a1d21 !important;
+        color: #e8eaed !important;
+    }
+
+    :root[data-theme="dark"] .header .nav-pill {
+        border-color: #e8eaed !important;
+        background: #1a1d21 !important;
+        color: #e8eaed !important;
+    }
+
+    :root[data-theme="dark"] .header .nav-pill:hover,
+    :root[data-theme="dark"] .header .nav-pill.active {
+        border-color: #ffffff !important;
+        background: #ffffff !important;
+        color: #111111 !important;
+    }
+
+    :root[data-theme="dark"] .header #global-search {
+        background: #121417 !important;
+        color: #e8eaed !important;
+        border-color: #3c434d !important;
+    }
+
+    :root[data-theme="dark"] footer {
+        background-color: #1a1d21 !important;
+        color: #b0b7c0 !important;
+        border-top-color: #2f353d !important;
+    }
+
+    :root[data-theme="dark"] .collections-header h2,
+    :root[data-theme="dark"] .header-bar h1,
+    :root[data-theme="dark"] .sidebar h2 {
+        color: #e8eaed !important;
+    }
+</style>
+<script>
+    (function () {
+        const STORAGE_KEY = 'vault-theme';
+        function applyTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            try { localStorage.setItem(STORAGE_KEY, theme); } catch (e) { }
+            const btn = document.getElementById('theme-toggle');
+            if (btn) btn.textContent = theme === 'dark' ? 'Light Mode' : 'Dark Mode';
+        }
+        const saved = (function () {
+            try { return localStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
+        })();
+        if (saved === 'dark' || saved === 'light') {
+            document.documentElement.setAttribute('data-theme', saved);
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            const current = document.documentElement.getAttribute('data-theme') ||
+                (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            const btn = document.getElementById('theme-toggle');
+            if (btn) {
+                btn.textContent = current === 'dark' ? 'Light Mode' : 'Dark Mode';
+            }
+        });
+        document.addEventListener('click', function (e) {
+            const btn = e.target && e.target.closest ? e.target.closest('#theme-toggle') : null;
+            if (!btn) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark' ||
+                (!document.documentElement.hasAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            applyTheme(isDark ? 'light' : 'dark');
+        }, true);
+    })();
+</script>
+<div class="ca4eosc-top-header">
+    <div class="ca4eosc-top-header-inner">
+        <a href="https://climate-adapt4eosc.eu/" target="_blank" rel="noopener noreferrer"
+            style="display:inline-flex; align-items:center; text-decoration:none; flex-shrink:0;">
+            <img src="https://climate-adapt4eosc.eu/wp-content/uploads/2025/01/logo-climateadapteosc-2x.png"
+                alt="Climate-Adapt4EOSC Logo" style="max-height:36px; width:auto; height:auto; display:block;" />
+        </a>
+        <nav aria-label="Climate-Adapt4EOSC Navigation">
+            <a href="https://climate-adapt4eosc.eu/about-climateadapt-4eosc/" target="_blank"
+                rel="noopener noreferrer">About</a>
+            <a href="https://climate-adapt4eosc.eu/4-services/" target="_blank" rel="noopener noreferrer">Services</a>
+            <a href="https://climate-adapt4eosc.eu/3-use-cases/" target="_blank" rel="noopener noreferrer">Use Cases</a>
+            <a href="https://climate-adapt4eosc.eu/consortium/" target="_blank" rel="noopener noreferrer">Consortium</a>
+            <a href="https://climate-adapt4eosc.eu/network/" target="_blank" rel="noopener noreferrer">Network</a>
+            <a href="https://climate-adapt4eosc.eu/ca4eosc-interactive/" target="_blank"
+                rel="noopener noreferrer">CA4EOSC Interactive</a>
+            <a href="https://climate-adapt4eosc.eu/news/" target="_blank" rel="noopener noreferrer">News</a>
+            <a href="https://climate-adapt4eosc.eu/tools-materials/" target="_blank" rel="noopener noreferrer">Tools
+                &amp; Materials</a>
+            <a href="https://climate-adapt4eosc.eu/climateadaptevents/" target="_blank"
+                rel="noopener noreferrer">Events</a>
+            <a href="https://climate-adapt4eosc.eu/contact/" target="_blank" rel="noopener noreferrer">Contact</a>
+            <span
+                style="display:inline-flex; align-items:center; gap:8px; margin-left:4px; padding-left:10px; border-left:1px solid #d0dce2;">
+                <a href="https://www.linkedin.com/company/eosc-climate-adapt-4/" target="_blank"
+                    rel="noopener noreferrer" title="LinkedIn" style="font-size:0.8rem;">LinkedIn</a>
+                <a href="https://www.youtube.com/@Climate-Adapt4EOSC" target="_blank" rel="noopener noreferrer"
+                    title="YouTube" style="font-size:0.8rem;">YouTube</a>
+            </span>
+        </nav>
+    </div>
+</div>

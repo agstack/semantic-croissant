@@ -1057,9 +1057,31 @@ def render_html_template(file_path: str, request=None, auth_status=None):
     logo_html = f'<a href="/" style="display:flex; align-items:center; justify-content:center; text-decoration:none; padding: 10px;"><img src="{logo_url}" style="max-width: 100%; max-height: 100%; object-fit: contain;" alt="Logo" /></a>' if logo_url else ""
     
     footer_html = os.environ.get("VAULT_FOOTER_HTML", """            <span>Ghostwriter 2.0 UI | Semantic Croissant engine with CDIF playbook 1.1</span>""")
-    
+    footer_template_path = os.environ.get("VAULT_FOOTER_TEMPLATE", "").strip()
+    if footer_template_path:
+        for candidate in (footer_template_path, os.path.join("/app", footer_template_path)):
+            if os.path.isfile(candidate):
+                with open(candidate, 'r', encoding='utf-8') as tf:
+                    footer_html = tf.read()
+                break
+
+    header_html = ""
+    header_template_path = os.environ.get("VAULT_HEADER_TEMPLATE", "").strip()
+    if header_template_path:
+        for candidate in (header_template_path, os.path.join("/app", header_template_path)):
+            if os.path.isfile(candidate):
+                with open(candidate, 'r', encoding='utf-8') as tf:
+                    header_html = tf.read()
+                break
+
     html = html.replace('{{VAULT_LOGO_HTML}}', logo_html)
     html = html.replace('{{VAULT_FOOTER_HTML}}', footer_html)
+    if header_html:
+        if '{{VAULT_HEADER_HTML}}' in html:
+            html = html.replace('{{VAULT_HEADER_HTML}}', header_html)
+        else:
+            import re as _re
+            html = _re.sub(r'(<body\b[^>]*>)', r'\1\n' + header_html, html, count=1, flags=_re.IGNORECASE)
     
     palefire_display = "flex" if check_palefire_enabled() else "none"
     html = html.replace('{{PALEFIRE_DISPLAY}}', palefire_display)
@@ -1247,6 +1269,62 @@ async def proxy_vault_doc_raw(es_id: str, request: Request):
         return Response(content=resp.content, status_code=resp.status_code,
                         media_type=resp.headers.get("content-type", "text/markdown"))
 
+@app.post("/vault/doc/faq/{es_id}")
+async def proxy_vault_doc_faq(es_id: str, request: Request):
+    import httpx
+    from fastapi import Response
+    headers = {"Content-Type": "application/json"}
+    cookie = request.headers.get("cookie")
+    if cookie:
+        headers["cookie"] = cookie
+    body = await request.body()
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        resp = await client.post(f"http://mcp:7070/vault/doc/faq/{es_id}", content=body, headers=headers)
+        return Response(
+            content=resp.content,
+            status_code=resp.status_code,
+            media_type=resp.headers.get("content-type", "application/json"),
+        )
+
+@app.post("/vault/doc/import")
+async def proxy_vault_doc_import(request: Request):
+    import httpx
+    from fastapi import Response
+    headers = {}
+    if "content-type" in request.headers:
+        headers["Content-Type"] = request.headers["content-type"]
+    cookie = request.headers.get("cookie")
+    if cookie:
+        headers["cookie"] = cookie
+    body = await request.body()
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        resp = await client.post("http://mcp:7070/vault/doc/import", content=body, headers=headers)
+        return Response(
+            content=resp.content,
+            status_code=resp.status_code,
+            media_type=resp.headers.get("content-type", "application/json"),
+        )
+
+@app.get("/vault/doc/export/{es_id}")
+async def proxy_vault_doc_export(es_id: str, request: Request):
+    import httpx
+    from fastapi import Response
+    headers = {}
+    cookie = request.headers.get("cookie")
+    if cookie:
+        headers["cookie"] = cookie
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        resp = await client.get(f"http://mcp:7070/vault/doc/export/{es_id}", headers=headers)
+        resp_headers = {}
+        if "content-disposition" in resp.headers:
+            resp_headers["Content-Disposition"] = resp.headers["content-disposition"]
+        return Response(
+            content=resp.content,
+            status_code=resp.status_code,
+            media_type=resp.headers.get("content-type", "application/zip"),
+            headers=resp_headers,
+        )
+
 @app.post("/vault/doc/update/{es_id}")
 async def proxy_vault_doc_update(es_id: str, request: Request):
     import httpx
@@ -1274,12 +1352,45 @@ async def view_vault_doc(filename: str, request: Request):
     if is_bot or "application/json" in accept or "application/ld+json" in accept or "text/markdown" in accept or "go-http-client" in user_agent or "node-fetch" in user_agent or "axios" in user_agent:
         import httpx
         from fastapi import Response
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=15.0) as client:
             if "json" in accept:
                 resp = await client.get(f"http://mcp:7070/vault/{doc_id}.jsonld")
                 return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "application/json"))
             else:
+                clean_id = doc_id
+                for suf in (".md", ".jsonld", ".json"):
+                    if clean_id.endswith(suf):
+                        clean_id = clean_id[:-len(suf)]
+                        break
                 resp = await client.get(f"http://mcp:7070/vault/doc/raw/{doc_id}")
+                body_text = resp.text if resp.status_code == 200 else ""
+                # For AI/bot clients, inline the actual markdown and companion files (Agents.md, FAQ.md)
+                # so tools like Claude web_fetch get the full transcript without needing secondary fetches.
+                if is_bot and resp.status_code == 200:
+                    parts = []
+                    if body_text.lstrip().startswith("<div"):
+                        try:
+                            md_r = await client.get(f"http://mcp:7070/vault/{clean_id}.md")
+                            if md_r.status_code == 200 and not md_r.text.lstrip().startswith("<div"):
+                                parts.append(md_r.text)
+                            else:
+                                parts.append(body_text)
+                        except Exception:
+                            parts.append(body_text)
+                    else:
+                        parts.append(body_text)
+
+                    for comp_suffix, comp_label in (("_Agents.md", "Transcript / Agents.md"), ("_FAQ.md", "FAQ.md")):
+                        try:
+                            cr = await client.get(f"http://mcp:7070/vault/{clean_id}{comp_suffix}")
+                            if cr.status_code == 200 and cr.text.strip():
+                                parts.append(f"\n\n---\n\n## {comp_label}\n\n{cr.text.strip()}")
+                        except Exception:
+                            pass
+
+                    combined = "\n".join(parts).encode("utf-8")
+                    return Response(content=combined, status_code=200, media_type="text/markdown; charset=utf-8")
+
                 return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "text/markdown"))
             
     import os
@@ -2226,6 +2337,18 @@ async def ollama_gateway(request: Request, path: str = "", x_api_key: str = Head
         await client.aclose()
         raise HTTPException(status_code=502, detail=f"Bad Gateway: Error communicating with backend ({str(e)})")
 
+@app.get("/annotations/{es_id}")
+async def proxy_collection_annotations_page(es_id: str, request: Request):
+    import httpx
+    from fastapi import Response
+    headers = {}
+    for h in ("cookie", "user-agent", "accept"):
+        if h in request.headers:
+            headers[h] = request.headers[h]
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        resp = await client.get(f"http://mcp:7070/annotations/{es_id}", headers=headers)
+        return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "text/html"))
+
 @app.get("/collections/{es_id}")
 async def view_collections(es_id: str, request: Request):
     import httpx
@@ -2348,6 +2471,132 @@ async def api_variableindex_proxy(path: str, request: Request):
             return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "application/json"))
         except Exception as e:
             raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/collections/{col_id}/dataverse/diff")
+async def api_collection_dataverse_diff(
+    col_id: str,
+    request: Request,
+    recursive: bool = True,
+    parent: str = "root",
+    dataverse_url: str = "",
+    dataverse_token: str = "",
+):
+    """Compare a Semantic Croissant collection (and subcollections) against Dataverse."""
+    import asyncio
+    from fastapi import HTTPException
+    from convertors.dataverse import (
+        DataverseClient,
+        diff_collection_with_dataverse,
+        fetch_collection,
+        load_config,
+    )
+
+    cfg = load_config()
+    dv_url = (dataverse_url or request.headers.get("X-Dataverse-Url") or cfg.get("DATAVERSE") or "").strip()
+    dv_token = (dataverse_token or request.headers.get("X-Dataverse-Token") or cfg.get("DATAVERSE_TOKEN") or "").strip()
+    if not dv_url or not dv_token:
+        raise HTTPException(status_code=400, detail="DATAVERSE_URL and DATAVERSE_TOKEN are required")
+
+    base_url = "http://mcp:7070" if os.path.exists("/.dockerenv") else str(request.base_url).rstrip("/")
+
+    def _run():
+        collection = fetch_collection(base_url, col_id)
+        client = DataverseClient(dv_url, dv_token)
+        return diff_collection_with_dataverse(
+            client=client,
+            base_url=base_url,
+            collection=collection,
+            parent_alias=parent,
+            recursive=recursive,
+        )
+
+    try:
+        return await asyncio.to_thread(_run)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Dataverse diff failed: {e}")
+
+
+@app.post("/api/collections/{col_id}/dataverse/publish")
+async def api_collection_dataverse_publish(
+    col_id: str,
+    request: Request,
+    recursive: bool = True,
+    parent: str = "root",
+):
+    """Sync and publish a Semantic Croissant collection (and subcollections) to Dataverse."""
+    import asyncio
+    import contextlib
+    import io
+    from fastapi import HTTPException
+    from convertors.dataverse import (
+        DataverseClient,
+        diff_collection_with_dataverse,
+        fetch_collection,
+        load_config,
+        sync_collection_to_dataverse,
+    )
+
+    body_data = {}
+    try:
+        body_data = await request.json()
+    except Exception:
+        body_data = {}
+
+    cfg = load_config()
+    dv_url = (
+        body_data.get("dataverse_url")
+        or request.headers.get("X-Dataverse-Url")
+        or cfg.get("DATAVERSE")
+        or ""
+    ).strip()
+    dv_token = (
+        body_data.get("dataverse_token")
+        or request.headers.get("X-Dataverse-Token")
+        or cfg.get("DATAVERSE_TOKEN")
+        or ""
+    ).strip()
+    if not dv_url or not dv_token:
+        raise HTTPException(status_code=400, detail="DATAVERSE_URL and DATAVERSE_TOKEN are required")
+
+    contact_email = cfg.get("DATAVERSE_CONTACT_EMAIL", "info@codata.org")
+    affiliation = cfg.get("DATAVERSE_AFFILIATION", "ClimateAdapt4EOSC")
+    base_url = "http://mcp:7070" if os.path.exists("/.dockerenv") else str(request.base_url).rstrip("/")
+
+    def _run():
+        collection = fetch_collection(base_url, col_id)
+        client = DataverseClient(dv_url, dv_token)
+        log_buf = io.StringIO()
+        with contextlib.redirect_stdout(log_buf):
+            sync_collection_to_dataverse(
+                client=client,
+                base_url=base_url,
+                collection=collection,
+                parent_alias=parent,
+                contact_email=contact_email,
+                affiliation=affiliation,
+                recursive=recursive,
+                publish_collections=True,
+                publish_datasets=True,
+                dry_run=False,
+            )
+        after_diff = diff_collection_with_dataverse(
+            client=client,
+            base_url=base_url,
+            collection=collection,
+            parent_alias=parent,
+            recursive=recursive,
+        )
+        return {
+            "status": "success",
+            "log": log_buf.getvalue(),
+            "diff": after_diff,
+        }
+
+    try:
+        return await asyncio.to_thread(_run)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Dataverse publish failed: {e}")
+
 
 @app.api_route("/api/collections/{path:path}", methods=["GET", "POST", "PUT", "DELETE"])
 async def api_collections_sub_proxy(path: str, request: Request):
