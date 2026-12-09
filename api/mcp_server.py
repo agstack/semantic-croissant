@@ -8473,10 +8473,12 @@ Question: {question}
                                 if isinstance(item, dict):
                                     item.setdefault("cr", "http://mlcommons.org/croissant/")
                                     item.setdefault("cdif", "https://w3id.org/cdif/core/1.1/")
+                                    item.setdefault("cdi", "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/")
                                     break
                         elif isinstance(ctx, dict):
                             ctx.setdefault("cr", "http://mlcommons.org/croissant/")
                             ctx.setdefault("cdif", "https://w3id.org/cdif/core/1.1/")
+                            ctx.setdefault("cdi", "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/")
                         conforms = parsed_obj.get("dct:conformsTo")
                         if isinstance(conforms, str):
                             conforms = [conforms]
@@ -8485,11 +8487,87 @@ Question: {question}
                         for std_uri in (
                             "https://ddialliance.org/Specification/DDI-CDI/1.0/",
                             "https://w3id.org/cdif/core/1.1",
+                            "https://w3id.org/cdif/discovery/1.1",
+                            "https://w3id.org/cdif/data_description/1.1",
+                            "https://w3id.org/cdif/data_structure/1.1",
+                            "https://w3id.org/cdif/provenance/1.1",
+                            "https://w3id.org/cdif/manifest/1.1",
                             "http://mlcommons.org/croissant/1.0",
                         ):
                             if std_uri not in conforms:
                                 conforms.append(std_uri)
                         parsed_obj["dct:conformsTo"] = conforms
+
+                        # Core Metadata (schema:name, schema:identifier, schema:dateModified, schema:description, schema:license)
+                        from datetime import datetime, timezone
+                        now_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+                        if not parsed_obj.get("schema:name") and parsed_obj.get("dct:title"):
+                            parsed_obj["schema:name"] = parsed_obj["dct:title"]
+                        if not parsed_obj.get("schema:identifier"):
+                            parsed_obj["schema:identifier"] = parsed_obj.get("dct:identifier") or parsed_obj.get("@id") or ""
+                        if not parsed_obj.get("schema:description") and parsed_obj.get("dct:description"):
+                            parsed_obj["schema:description"] = parsed_obj["dct:description"]
+                        if not parsed_obj.get("schema:license") and parsed_obj.get("dct:license"):
+                            parsed_obj["schema:license"] = parsed_obj["dct:license"]
+                        if not parsed_obj.get("schema:dateModified"):
+                            parsed_obj["schema:dateModified"] = now_iso
+
+                        # Distribution & Manifest (schema:distribution + schema:hasPart)
+                        derived = parsed_obj.get("prov:wasDerivedFrom")
+                        file_content_url = derived.get("@id") if isinstance(derived, dict) else (str(derived) if derived else "")
+                        if not parsed_obj.get("schema:distribution") and file_content_url:
+                            dist_obj = {
+                                "@type": "schema:DataDownload",
+                                "@id": file_content_url,
+                                "schema:name": parsed_obj.get("schema:name") or out_filename,
+                                "schema:contentUrl": file_content_url,
+                                "schema:encodingFormat": "text/tab-separated-values",
+                                "schema:hasPart": [
+                                    {
+                                        "@type": "schema:DigitalDocument",
+                                        "@id": file_content_url,
+                                        "schema:name": parsed_obj.get("schema:name") or out_filename,
+                                    }
+                                ],
+                            }
+                            if parsed_obj.get("schema:contentSize"):
+                                dist_obj["schema:contentSize"] = parsed_obj["schema:contentSize"]
+                            parsed_obj["schema:distribution"] = [dist_obj]
+
+                        # Data Description & Discovery (schema:variableMeasured with cdi:InstanceVariable)
+                        if not parsed_obj.get("schema:variableMeasured") and isinstance(parsed_obj.get("DDICDIModels"), list):
+                            var_list = []
+                            for m in parsed_obj["DDICDIModels"]:
+                                if not isinstance(m, dict):
+                                    continue
+                                mtype = m.get("@type") or ""
+                                if mtype == "InstanceVariable" or (isinstance(mtype, list) and "InstanceVariable" in mtype):
+                                    vname = m.get("name") or m.get("displayLabel") or m.get("@id") or ""
+                                    if isinstance(vname, dict):
+                                        vname = vname.get("content") or vname.get("value") or str(vname)
+                                    elif isinstance(vname, list) and vname:
+                                        first = vname[0]
+                                        vname = first.get("content", str(first)) if isinstance(first, dict) else str(first)
+                                    v_entry = {
+                                        "@id": m.get("@id") or f"#var-{len(var_list)}",
+                                        "@type": ["schema:PropertyValue", "cdi:InstanceVariable"],
+                                        "schema:name": str(vname),
+                                    }
+                                    if m.get("physicalDataType"):
+                                        v_entry["cdi:hasPhysicalDataType"] = m["physicalDataType"]
+                                    var_list.append(v_entry)
+                            if var_list:
+                                parsed_obj["schema:variableMeasured"] = var_list
+
+                        # Provenance & Activity (prov:wasGeneratedBy with prov:Activity + schema:Action)
+                        if not parsed_obj.get("prov:wasGeneratedBy"):
+                            parsed_obj["prov:wasGeneratedBy"] = {
+                                "@id": "#cdif-export-activity",
+                                "@type": ["prov:Activity", "schema:Action"],
+                                "schema:name": "CDIF 1.1 / DDI-CDI Automated Metadata Extraction",
+                                "prov:endedAtTime": now_iso,
+                            }
+
                         text_body = json.dumps(parsed_obj, indent=2)
                     content_bytes = text_body.encode("utf-8")
                 except Exception:
