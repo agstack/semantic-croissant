@@ -13464,24 +13464,37 @@ Question: {question}
             except Exception:
                 pass
 
-            es_url = os.environ.get("ELASTICSEARCH_URL", "http://elasticsearch:9200").rstrip("/")
+            es_nodes = get_elasticsearch_lookup_urls()
+            es_url = es_nodes[0] if es_nodes else os.environ.get("ELASTICSEARCH_URL", "http://elasticsearch:9200").rstrip("/")
             es_docs = {}
             if items:
                 async with httpx.AsyncClient(timeout=30.0) as client:
                     chunk_size = 500
                     for i in range(0, len(items), chunk_size):
                         chunk = items[i:i + chunk_size]
-                        payload = {
-                            "query": {"terms": {"_id": chunk}},
-                            "size": len(chunk),
-                            "_source": True
-                        }
-                        docs_resp = await client.post(f"{es_url}/*,-.*,-collections,-history,-groups,-cdif/_search", json=payload)
-                        if docs_resp.status_code == 200:
-                            for h in docs_resp.json().get("hits", {}).get("hits", []):
-                                doc_id_val = h.get("_id")
-                                if doc_id_val not in es_docs:
-                                    es_docs[doc_id_val] = h.get("_source", {})
+                        remaining = [doc_id_val for doc_id_val in chunk if doc_id_val not in es_docs]
+                        for cand_es_url in es_nodes:
+                            if not cand_es_url or not remaining:
+                                continue
+                            payload = {
+                                "query": {"terms": {"_id": remaining}},
+                                "size": len(remaining),
+                                "_source": True
+                            }
+                            try:
+                                docs_resp = await client.post(
+                                    f"{cand_es_url}/*,-.*,-collections,-history,-groups,-cdif/_search",
+                                    json=payload,
+                                    timeout=15.0
+                                )
+                                if docs_resp.status_code == 200:
+                                    for h in docs_resp.json().get("hits", {}).get("hits", []):
+                                        doc_id_val = h.get("_id")
+                                        if doc_id_val and doc_id_val not in es_docs:
+                                            es_docs[doc_id_val] = h.get("_source", {})
+                                    remaining = [doc_id_val for doc_id_val in remaining if doc_id_val not in es_docs]
+                            except Exception:
+                                continue
 
             # Gather all tabular files from distributions
             tabular_exts = {
@@ -13855,42 +13868,54 @@ Question: {question}
 
                     doc_cache_id = hashlib.sha256((f_url + (d_url or "")).encode("utf-8")).hexdigest()[:24]
 
-                    # 1. Check if already cached in Elasticsearch 'cdif' index
-                    try:
-                        r_es_cache = await http_client.get(f"{es_url}/cdif/_doc/{doc_cache_id}")
-                        if r_es_cache.status_code == 200:
-                            cached_es = r_es_cache.json().get("_source", {})
-                            # Ensure this collection is associated with the cached CDIF document
-                            try:
-                                update_script = {
-                                    "script": {
-                                        "source": (
-                                            "if (ctx._source.collection_id == null) { ctx._source.collection_id = [params.cid]; } "
-                                            "else if (ctx._source.collection_id instanceof String) { "
-                                            "  if (ctx._source.collection_id != params.cid) { ctx._source.collection_id = [ctx._source.collection_id, params.cid]; } "
-                                            "  else { ctx._source.collection_id = [ctx._source.collection_id]; } "
-                                            "} else if (!ctx._source.collection_id.contains(params.cid)) { ctx._source.collection_id.add(params.cid); }"
-                                        ),
-                                        "params": {"cid": cid}
+                    # 1. Check if already cached in Elasticsearch 'cdif' index across candidate nodes
+                    for cand_es in es_nodes:
+                        if not cand_es:
+                            continue
+                        try:
+                            r_es_cache = await http_client.get(f"{cand_es}/cdif/_doc/{doc_cache_id}", timeout=10.0)
+                            if r_es_cache.status_code == 200:
+                                cached_es = r_es_cache.json().get("_source", {})
+                                # Ensure this collection is associated with the cached CDIF document
+                                try:
+                                    update_script = {
+                                        "script": {
+                                            "source": (
+                                                "if (ctx._source.collection_id == null) { ctx._source.collection_id = [params.cid]; } "
+                                                "else if (ctx._source.collection_id instanceof String) { "
+                                                "  if (ctx._source.collection_id != params.cid) { ctx._source.collection_id = [ctx._source.collection_id, params.cid]; } "
+                                                "  else { ctx._source.collection_id = [ctx._source.collection_id]; } "
+                                                "} else if (!ctx._source.collection_id.contains(params.cid)) { ctx._source.collection_id.add(params.cid); }"
+                                            ),
+                                            "params": {"cid": cid}
+                                        }
                                     }
-                                }
-                                await http_client.post(f"{es_url}/cdif/_update/{doc_cache_id}", json=update_script)
-                            except Exception as es_up_err:
-                                print(f"Warning: could not update collection_id for cached cdif doc {doc_cache_id}: {es_up_err}")
+                                    await http_client.post(f"{cand_es}/cdif/_update/{doc_cache_id}", json=update_script, timeout=10.0)
+                                except Exception as es_up_err:
+                                    print(f"Warning: could not update collection_id for cached cdif doc {doc_cache_id}: {es_up_err}")
 
-                            return {
-                                "status": "cached",
-                                "source": "elasticsearch",
-                                "dataset_id": f_item.get("dataset_id"),
-                                "file_name": f_name,
-                                "file_url": f_url,
-                                "dataset_url": d_url,
-                                "cdif_export_url": canonical_export_url,
-                                "models_count": cached_es.get("models_count", 0),
-                                "time_taken_seconds": round(time.time() - t_file_start, 2)
-                            }
-                    except Exception:
-                        pass
+                                cached_models_count = cached_es.get("models_count", 0)
+                                if not cached_models_count and isinstance(cached_es.get("cdif_jsonld"), dict):
+                                    _cj = cached_es["cdif_jsonld"]
+                                    cached_models_count = (
+                                        len(_cj.get("DDICDIModels", []))
+                                        if _cj.get("DDICDIModels")
+                                        else len(_cj.get("schema:variableMeasured", []) or _cj.get("variableMeasured", []))
+                                    )
+
+                                return {
+                                    "status": "cached",
+                                    "source": "elasticsearch",
+                                    "dataset_id": f_item.get("dataset_id"),
+                                    "file_name": f_name,
+                                    "file_url": f_url,
+                                    "dataset_url": d_url,
+                                    "cdif_export_url": canonical_export_url,
+                                    "models_count": cached_models_count,
+                                    "time_taken_seconds": round(time.time() - t_file_start, 2)
+                                }
+                        except Exception:
+                            continue
 
                     # 2. Invoke CDIF export endpoint
                     try:
@@ -14117,7 +14142,11 @@ Question: {question}
             _GLOBAL_COLLECTION_CACHE_UPDATING.add(cid)
             import httpx, json, sys, time
             try:
-                es_candidates = [es_url] if es_url else get_elasticsearch_lookup_urls()
+                lookup_urls = get_elasticsearch_lookup_urls()
+                if es_url:
+                    es_candidates = [es_url] + [u for u in lookup_urls if u != es_url]
+                else:
+                    es_candidates = lookup_urls
                 target_es = None
                 raw_hits = []
                 col_items = []
@@ -14225,7 +14254,7 @@ Question: {question}
                     raw_hits = []
                     for cand_url in cdif_cands:
                         try:
-                            resp = await client.post(f"{cand_url}/cdif/_search", json=payload, timeout=20.0)
+                            resp = await client.post(f"{cand_url}/cdif/_search", json=payload, timeout=60.0)
                             if resp.status_code == 200:
                                 cand_hits = resp.json().get("hits", {}).get("hits", [])
                                 if cand_hits:
@@ -14419,8 +14448,15 @@ Question: {question}
                         "is_updating": False,
                         "updated_at": int(time.time())
                     }
-                    if target_es:
-                        await client.put(f"{target_es}/cache/_doc/collection_variables_{cid}", json=cache_doc)
+                    cache_write_targets = []
+                    for _u in [target_es, es_candidates[0] if es_candidates else None]:
+                        if _u and _u not in cache_write_targets:
+                            cache_write_targets.append(_u)
+                    for _w_es in cache_write_targets:
+                        try:
+                            await client.put(f"{_w_es}/cache/_doc/collection_variables_{cid}", json=cache_doc, timeout=15.0)
+                        except Exception:
+                            pass
             except Exception as e:
                 print(f"[CollectionVariablesCache] Error updating collection {cid} variables cache: {e}", file=sys.stderr)
             finally:
@@ -14456,6 +14492,7 @@ Question: {question}
 
             # 1. Fast Cache Hit from Elasticsearch 'cache' index across candidate nodes
             if offset == 0:
+                best_cache_hit = None
                 for es_url in es_candidates:
                     if not es_url:
                         continue
@@ -14464,32 +14501,42 @@ Question: {question}
                             cache_res = await cache_client.get(f"{es_url}/cache/_doc/collection_variables_{cid}")
                             if cache_res.status_code == 200:
                                 c_data = cache_res.json().get("_source", {})
-                                cached_vars = c_data.get("first_100_variables", [])
-                                if limit is not None:
-                                    cached_vars = cached_vars[:limit]
-                                num_val = c_data.get("numeric_variables", c_data.get("total_numeric", 0))
-                                other_val = c_data.get("text_other_variables", c_data.get("total_other", 0))
-                                
-                                # Trigger background refresh if stale (> 5 minutes) or requested
-                                if time.time() - c_data.get("updated_at", 0) > 300:
-                                    asyncio.create_task(update_collection_variables_cache(cid, es_url))
-
-                                return JSONResponse({
-                                    "collection_id": cid,
-                                    "total_files": c_data.get("total_files", 0),
-                                    "total_variables": c_data.get("total_variables", len(cached_vars)),
-                                    "total_numeric": num_val,
-                                    "total_other": other_val,
-                                    "numeric_variables": num_val,
-                                    "text_other_variables": other_val,
-                                    "variables": cached_vars,
-                                    "files": c_data.get("files", []),
-                                    "has_more": c_data.get("total_variables", 0) > len(cached_vars),
-                                    "cached": True,
-                                    "is_updating": c_data.get("is_updating", False)
-                                })
+                                tot_v = c_data.get("total_variables", 0) or len(c_data.get("first_100_variables", []))
+                                tot_f = c_data.get("total_files", 0) or len(c_data.get("files", []))
+                                if tot_v > 0 or tot_f > 0:
+                                    best_cache_hit = (es_url, c_data)
+                                    break
+                                if best_cache_hit is None:
+                                    best_cache_hit = (es_url, c_data)
                     except Exception as cache_err:
                         pass
+
+                if best_cache_hit is not None:
+                    _, c_data = best_cache_hit
+                    cached_vars = c_data.get("first_100_variables", [])
+                    if limit is not None:
+                        cached_vars = cached_vars[:limit]
+                    num_val = c_data.get("numeric_variables", c_data.get("total_numeric", 0))
+                    other_val = c_data.get("text_other_variables", c_data.get("total_other", 0))
+
+                    # Trigger background refresh if stale (> 5 minutes) — scan all lookup nodes
+                    if time.time() - c_data.get("updated_at", 0) > 300:
+                        asyncio.create_task(update_collection_variables_cache(cid))
+
+                    return JSONResponse({
+                        "collection_id": cid,
+                        "total_files": c_data.get("total_files", 0),
+                        "total_variables": c_data.get("total_variables", len(cached_vars)),
+                        "total_numeric": num_val,
+                        "total_other": other_val,
+                        "numeric_variables": num_val,
+                        "text_other_variables": other_val,
+                        "variables": cached_vars,
+                        "files": c_data.get("files", []),
+                        "has_more": c_data.get("total_variables", 0) > len(cached_vars),
+                        "cached": True,
+                        "is_updating": c_data.get("is_updating", False)
+                    })
 
             try:
                 # Query ES 'cdif' index for this collection with selective fields
@@ -14587,7 +14634,7 @@ Question: {question}
                     raw_hits = []
                     for cand_url in cdif_cands:
                         try:
-                            resp = await client.post(f"{cand_url}/cdif/_search", json=payload, timeout=20.0)
+                            resp = await client.post(f"{cand_url}/cdif/_search", json=payload, timeout=60.0)
                             if resp.status_code == 200:
                                 cand_hits = resp.json().get("hits", {}).get("hits", [])
                                 if cand_hits:
