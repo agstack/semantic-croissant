@@ -5395,6 +5395,194 @@ def main(port: int, transport: str) -> int:
     global _GLOBAL_COLLECTION_CACHE_UPDATING, _GLOBAL_VARIABLES_CACHE_UPDATING
     if not get_odrl_token():
         print("WARNING: ~/.odrl/authorize not found. Please create it using odrl-cli or authenticate on the front page.", flush=True, file=sys.stderr)
+        async def api_vault_dataverse_publish(request):
+            from starlette.responses import JSONResponse
+            doc_id = request.path_params.get("id", "")
+            try:
+                from convertors.dataverse import (
+                    DataverseClient,
+                    load_config,
+                    parse_dataverse_url,
+                    publish_single_dataset_to_dataverse,
+                )
+                body_data = {}
+                try:
+                    body_data = await request.json()
+                except Exception:
+                    body_data = {}
+
+                cfg = load_config()
+                raw_dv_url = (
+                    body_data.get("dataverse_url")
+                    or request.headers.get("X-Dataverse-Url")
+                    or cfg.get("DATAVERSE")
+                    or ""
+                ).strip()
+                dv_url, target_alias = parse_dataverse_url(raw_dv_url, default_parent="root")
+                dv_token = (
+                    body_data.get("dataverse_token")
+                    or request.headers.get("X-Dataverse-Token")
+                    or cfg.get("DATAVERSE_TOKEN")
+                    or ""
+                ).strip()
+                if not dv_url or not dv_token:
+                    return JSONResponse({"detail": "DATAVERSE_URL and DATAVERSE_TOKEN are required"}, status_code=400)
+
+                contact_email = cfg.get("DATAVERSE_CONTACT_EMAIL", "info@codata.org")
+                base_url = "http://127.0.0.1:7070"
+                fwd_proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+                fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+                public_base_url = f"{fwd_proto}://{fwd_host}".rstrip("/") if fwd_host else base_url
+
+                def _run():
+                    client = DataverseClient(dv_url, dv_token)
+                    return publish_single_dataset_to_dataverse(
+                        client=client,
+                        base_url=base_url,
+                        item_id=doc_id,
+                        target_alias=target_alias,
+                        contact_email=contact_email,
+                        publish=True,
+                        public_base_url=public_base_url,
+                    )
+
+                result = await asyncio.to_thread(_run)
+                return JSONResponse(result)
+            except Exception as e:
+                return JSONResponse({"detail": f"Dataverse publish failed: {e}"}, status_code=500)
+
+        async def api_collections_dataverse_diff(request):
+            from starlette.responses import JSONResponse
+            col_id = request.path_params.get("id", "")
+            recursive = request.query_params.get("recursive", "true").lower() != "false"
+            parent = request.query_params.get("parent", "root")
+            try:
+                from convertors.dataverse import (
+                    DataverseClient,
+                    diff_collection_with_dataverse,
+                    fetch_collection,
+                    load_config,
+                    parse_dataverse_url,
+                )
+                cfg = load_config()
+                raw_dv_url = (
+                    request.query_params.get("dataverse_url")
+                    or request.headers.get("X-Dataverse-Url")
+                    or cfg.get("DATAVERSE")
+                    or ""
+                ).strip()
+                dv_url, parsed_parent = parse_dataverse_url(raw_dv_url, default_parent=parent)
+                effective_parent = parsed_parent if parent == "root" else parent
+                dv_token = (
+                    request.query_params.get("dataverse_token")
+                    or request.headers.get("X-Dataverse-Token")
+                    or cfg.get("DATAVERSE_TOKEN")
+                    or ""
+                ).strip()
+                if not dv_url or not dv_token:
+                    return JSONResponse({"detail": "DATAVERSE_URL and DATAVERSE_TOKEN are required"}, status_code=400)
+
+                base_url = "http://127.0.0.1:7070"
+
+                def _run():
+                    collection = fetch_collection(base_url, col_id)
+                    client = DataverseClient(dv_url, dv_token)
+                    return diff_collection_with_dataverse(
+                        client=client,
+                        base_url=base_url,
+                        collection=collection,
+                        parent_alias=effective_parent,
+                        recursive=recursive,
+                    )
+
+                result = await asyncio.to_thread(_run)
+                return JSONResponse(result)
+            except Exception as e:
+                return JSONResponse({"detail": f"Dataverse diff failed: {e}"}, status_code=500)
+
+        async def api_collections_dataverse_publish(request):
+            from starlette.responses import JSONResponse
+            col_id = request.path_params.get("id", "")
+            recursive = request.query_params.get("recursive", "true").lower() != "false"
+            parent = request.query_params.get("parent", "root")
+            try:
+                import contextlib
+                import io as _io
+                from convertors.dataverse import (
+                    DataverseClient,
+                    diff_collection_with_dataverse,
+                    fetch_collection,
+                    load_config,
+                    parse_dataverse_url,
+                    sync_collection_to_dataverse,
+                )
+                body_data = {}
+                try:
+                    body_data = await request.json()
+                except Exception:
+                    body_data = {}
+
+                cfg = load_config()
+                raw_dv_url = (
+                    body_data.get("dataverse_url")
+                    or request.headers.get("X-Dataverse-Url")
+                    or cfg.get("DATAVERSE")
+                    or ""
+                ).strip()
+                dv_url, parsed_parent = parse_dataverse_url(raw_dv_url, default_parent=parent)
+                effective_parent = parsed_parent if parent == "root" else parent
+                dv_token = (
+                    body_data.get("dataverse_token")
+                    or request.headers.get("X-Dataverse-Token")
+                    or cfg.get("DATAVERSE_TOKEN")
+                    or ""
+                ).strip()
+                if not dv_url or not dv_token:
+                    return JSONResponse({"detail": "DATAVERSE_URL and DATAVERSE_TOKEN are required"}, status_code=400)
+
+                contact_email = cfg.get("DATAVERSE_CONTACT_EMAIL", "info@codata.org")
+                affiliation = cfg.get("DATAVERSE_AFFILIATION", "ClimateAdapt4EOSC")
+                base_url = "http://127.0.0.1:7070"
+                fwd_proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+                fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+                public_base_url = f"{fwd_proto}://{fwd_host}".rstrip("/") if fwd_host else base_url
+
+                def _run():
+                    collection = fetch_collection(base_url, col_id)
+                    client = DataverseClient(dv_url, dv_token)
+                    log_buf = _io.StringIO()
+                    with contextlib.redirect_stdout(log_buf):
+                        sync_collection_to_dataverse(
+                            client=client,
+                            base_url=base_url,
+                            collection=collection,
+                            parent_alias=effective_parent,
+                            contact_email=contact_email,
+                            affiliation=affiliation,
+                            recursive=recursive,
+                            publish_collections=True,
+                            publish_datasets=True,
+                            dry_run=False,
+                            public_base_url=public_base_url,
+                        )
+                    after_diff = diff_collection_with_dataverse(
+                        client=client,
+                        base_url=base_url,
+                        collection=collection,
+                        parent_alias=effective_parent,
+                        recursive=recursive,
+                    )
+                    return {
+                        "status": "success",
+                        "log": log_buf.getvalue(),
+                        "diff": after_diff,
+                    }
+
+                result = await asyncio.to_thread(_run)
+                return JSONResponse(result)
+            except Exception as e:
+                return JSONResponse({"detail": f"Dataverse publish failed: {e}"}, status_code=500)
+
     if transport == "sse":
         from mcp.server.sse import SseServerTransport
         from starlette.applications import Starlette
@@ -8260,6 +8448,53 @@ Question: {question}
                 Builds response with content negotiation: returns HTML view when requested by a browser / web reader,
                 or application/ld+json for API / programmatic clients.
                 """
+                # Rewrite internal localhost URLs to the public request host and ensure Croissant/CDIF context
+                fwd_proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+                fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+                try:
+                    text_body = content_bytes.decode("utf-8")
+                    if fwd_host and not fwd_host.startswith(("localhost", "127.0.0.1")):
+                        pub_base = f"{fwd_proto}://{fwd_host}".rstrip("/")
+                        for local_prefix in (
+                            "https://localhost:7070",
+                            "http://localhost:7070",
+                            "https://localhost",
+                            "http://localhost",
+                            "http://127.0.0.1:7070",
+                            "https://127.0.0.1:7070",
+                        ):
+                            if local_prefix in text_body:
+                                text_body = text_body.replace(local_prefix, pub_base)
+                    parsed_obj = json.loads(text_body)
+                    if isinstance(parsed_obj, dict):
+                        ctx = parsed_obj.get("@context")
+                        if isinstance(ctx, list):
+                            for item in ctx:
+                                if isinstance(item, dict):
+                                    item.setdefault("cr", "http://mlcommons.org/croissant/")
+                                    item.setdefault("cdif", "https://w3id.org/cdif/core/1.1/")
+                                    break
+                        elif isinstance(ctx, dict):
+                            ctx.setdefault("cr", "http://mlcommons.org/croissant/")
+                            ctx.setdefault("cdif", "https://w3id.org/cdif/core/1.1/")
+                        conforms = parsed_obj.get("dct:conformsTo")
+                        if isinstance(conforms, str):
+                            conforms = [conforms]
+                        elif not isinstance(conforms, list):
+                            conforms = []
+                        for std_uri in (
+                            "https://ddialliance.org/Specification/DDI-CDI/1.0/",
+                            "https://w3id.org/cdif/core/1.1",
+                            "http://mlcommons.org/croissant/1.0",
+                        ):
+                            if std_uri not in conforms:
+                                conforms.append(std_uri)
+                        parsed_obj["dct:conformsTo"] = conforms
+                        text_body = json.dumps(parsed_obj, indent=2)
+                    content_bytes = text_body.encode("utf-8")
+                except Exception:
+                    pass
+
                 if wants_html:
                     try:
                         parsed_json = json.loads(content_bytes.decode("utf-8"))
@@ -9737,8 +9972,16 @@ Question: {question}
                                 is_part_of = []
                                 if matched_ds_url:
                                     is_part_of.append({"@id": matched_ds_url})
-                                if matched_doc_id:
-                                    is_part_of.append({"@id": f"{base_host}/vault/{matched_doc_id}.jsonld"})
+                                vault_jsonld_id = matched_doc_id
+                                es_at_id = str(es_doc_src.get("@id") or "")
+                                if "/vault/doc/" in es_at_id:
+                                    vault_jsonld_id = es_at_id.split("/vault/doc/")[-1].strip("/").removesuffix(".jsonld").removesuffix(".md")
+                                elif "/vault/" in es_at_id:
+                                    vault_jsonld_id = es_at_id.split("/vault/")[-1].strip("/").removesuffix(".jsonld").removesuffix(".md")
+                                elif es_doc_src.get("vault_id"):
+                                    vault_jsonld_id = str(es_doc_src["vault_id"]).removesuffix(".jsonld").removesuffix(".md")
+                                if vault_jsonld_id:
+                                    is_part_of.append({"@id": f"{base_host}/vault/{vault_jsonld_id}.jsonld"})
 
                                 # Construct enriched root dictionary with @type and metadata
                                 enriched_json = {
@@ -17930,6 +18173,194 @@ Output a JSON object with:
                 print(f"Error in generic upload: {e}")
                 return JSONResponse({"detail": str(e)}, status_code=500)
         
+        async def api_vault_dataverse_publish(request):
+            from starlette.responses import JSONResponse
+            doc_id = request.path_params.get("id", "")
+            try:
+                from convertors.dataverse import (
+                    DataverseClient,
+                    load_config,
+                    parse_dataverse_url,
+                    publish_single_dataset_to_dataverse,
+                )
+                body_data = {}
+                try:
+                    body_data = await request.json()
+                except Exception:
+                    body_data = {}
+
+                cfg = load_config()
+                raw_dv_url = (
+                    body_data.get("dataverse_url")
+                    or request.headers.get("X-Dataverse-Url")
+                    or cfg.get("DATAVERSE")
+                    or ""
+                ).strip()
+                dv_url, target_alias = parse_dataverse_url(raw_dv_url, default_parent="root")
+                dv_token = (
+                    body_data.get("dataverse_token")
+                    or request.headers.get("X-Dataverse-Token")
+                    or cfg.get("DATAVERSE_TOKEN")
+                    or ""
+                ).strip()
+                if not dv_url or not dv_token:
+                    return JSONResponse({"detail": "DATAVERSE_URL and DATAVERSE_TOKEN are required"}, status_code=400)
+
+                contact_email = cfg.get("DATAVERSE_CONTACT_EMAIL", "info@codata.org")
+                base_url = "http://127.0.0.1:7070"
+                fwd_proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+                fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+                public_base_url = f"{fwd_proto}://{fwd_host}".rstrip("/") if fwd_host else base_url
+
+                def _run():
+                    client = DataverseClient(dv_url, dv_token)
+                    return publish_single_dataset_to_dataverse(
+                        client=client,
+                        base_url=base_url,
+                        item_id=doc_id,
+                        target_alias=target_alias,
+                        contact_email=contact_email,
+                        publish=True,
+                        public_base_url=public_base_url,
+                    )
+
+                result = await asyncio.to_thread(_run)
+                return JSONResponse(result)
+            except Exception as e:
+                return JSONResponse({"detail": f"Dataverse publish failed: {e}"}, status_code=500)
+
+        async def api_collections_dataverse_diff(request):
+            from starlette.responses import JSONResponse
+            col_id = request.path_params.get("id", "")
+            recursive = request.query_params.get("recursive", "true").lower() != "false"
+            parent = request.query_params.get("parent", "root")
+            try:
+                from convertors.dataverse import (
+                    DataverseClient,
+                    diff_collection_with_dataverse,
+                    fetch_collection,
+                    load_config,
+                    parse_dataverse_url,
+                )
+                cfg = load_config()
+                raw_dv_url = (
+                    request.query_params.get("dataverse_url")
+                    or request.headers.get("X-Dataverse-Url")
+                    or cfg.get("DATAVERSE")
+                    or ""
+                ).strip()
+                dv_url, parsed_parent = parse_dataverse_url(raw_dv_url, default_parent=parent)
+                effective_parent = parsed_parent if parent == "root" else parent
+                dv_token = (
+                    request.query_params.get("dataverse_token")
+                    or request.headers.get("X-Dataverse-Token")
+                    or cfg.get("DATAVERSE_TOKEN")
+                    or ""
+                ).strip()
+                if not dv_url or not dv_token:
+                    return JSONResponse({"detail": "DATAVERSE_URL and DATAVERSE_TOKEN are required"}, status_code=400)
+
+                base_url = "http://127.0.0.1:7070"
+
+                def _run():
+                    collection = fetch_collection(base_url, col_id)
+                    client = DataverseClient(dv_url, dv_token)
+                    return diff_collection_with_dataverse(
+                        client=client,
+                        base_url=base_url,
+                        collection=collection,
+                        parent_alias=effective_parent,
+                        recursive=recursive,
+                    )
+
+                result = await asyncio.to_thread(_run)
+                return JSONResponse(result)
+            except Exception as e:
+                return JSONResponse({"detail": f"Dataverse diff failed: {e}"}, status_code=500)
+
+        async def api_collections_dataverse_publish(request):
+            from starlette.responses import JSONResponse
+            col_id = request.path_params.get("id", "")
+            recursive = request.query_params.get("recursive", "true").lower() != "false"
+            parent = request.query_params.get("parent", "root")
+            try:
+                import contextlib
+                import io as _io
+                from convertors.dataverse import (
+                    DataverseClient,
+                    diff_collection_with_dataverse,
+                    fetch_collection,
+                    load_config,
+                    parse_dataverse_url,
+                    sync_collection_to_dataverse,
+                )
+                body_data = {}
+                try:
+                    body_data = await request.json()
+                except Exception:
+                    body_data = {}
+
+                cfg = load_config()
+                raw_dv_url = (
+                    body_data.get("dataverse_url")
+                    or request.headers.get("X-Dataverse-Url")
+                    or cfg.get("DATAVERSE")
+                    or ""
+                ).strip()
+                dv_url, parsed_parent = parse_dataverse_url(raw_dv_url, default_parent=parent)
+                effective_parent = parsed_parent if parent == "root" else parent
+                dv_token = (
+                    body_data.get("dataverse_token")
+                    or request.headers.get("X-Dataverse-Token")
+                    or cfg.get("DATAVERSE_TOKEN")
+                    or ""
+                ).strip()
+                if not dv_url or not dv_token:
+                    return JSONResponse({"detail": "DATAVERSE_URL and DATAVERSE_TOKEN are required"}, status_code=400)
+
+                contact_email = cfg.get("DATAVERSE_CONTACT_EMAIL", "info@codata.org")
+                affiliation = cfg.get("DATAVERSE_AFFILIATION", "ClimateAdapt4EOSC")
+                base_url = "http://127.0.0.1:7070"
+                fwd_proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+                fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+                public_base_url = f"{fwd_proto}://{fwd_host}".rstrip("/") if fwd_host else base_url
+
+                def _run():
+                    collection = fetch_collection(base_url, col_id)
+                    client = DataverseClient(dv_url, dv_token)
+                    log_buf = _io.StringIO()
+                    with contextlib.redirect_stdout(log_buf):
+                        sync_collection_to_dataverse(
+                            client=client,
+                            base_url=base_url,
+                            collection=collection,
+                            parent_alias=effective_parent,
+                            contact_email=contact_email,
+                            affiliation=affiliation,
+                            recursive=recursive,
+                            publish_collections=True,
+                            publish_datasets=True,
+                            dry_run=False,
+                            public_base_url=public_base_url,
+                        )
+                    after_diff = diff_collection_with_dataverse(
+                        client=client,
+                        base_url=base_url,
+                        collection=collection,
+                        parent_alias=effective_parent,
+                        recursive=recursive,
+                    )
+                    return {
+                        "status": "success",
+                        "log": log_buf.getvalue(),
+                        "diff": after_diff,
+                    }
+
+                result = await asyncio.to_thread(_run)
+                return JSONResponse(result)
+            except Exception as e:
+                return JSONResponse({"detail": f"Dataverse publish failed: {e}"}, status_code=500)
+
     if transport == "sse":
         from starlette.middleware.gzip import GZipMiddleware
         starlette_app = Starlette(
@@ -18009,6 +18440,9 @@ Output a JSON object with:
                 Route("/collections/{es_id}/varibles", endpoint=collection_es_doc_html),
                 Route("/collections/{es_id}/varibles/", endpoint=collection_es_doc_html),
                 Route("/api/collections/{id}", endpoint=api_collections_put, methods=["PUT"]),
+                Route("/api/vault/{id}/dataverse/publish", endpoint=api_vault_dataverse_publish, methods=["POST"]),
+                Route("/api/collections/{id}/dataverse/diff", endpoint=api_collections_dataverse_diff, methods=["GET"]),
+                Route("/api/collections/{id}/dataverse/publish", endpoint=api_collections_dataverse_publish, methods=["POST"]),
                 Route("/api/collections/{id}/add", endpoint=api_collections_add_item, methods=["POST"]),
                 Route("/api/collections/{id}/remove", endpoint=api_collections_remove_item, methods=["POST"]),
 

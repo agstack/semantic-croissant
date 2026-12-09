@@ -2472,6 +2472,132 @@ async def api_variableindex_proxy(path: str, request: Request):
         except Exception as e:
             raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/api/collections/{col_id}/dataverse/diff")
+async def api_collection_dataverse_diff(
+    col_id: str,
+    request: Request,
+    recursive: bool = True,
+    parent: str = "root",
+    dataverse_url: str = "",
+    dataverse_token: str = "",
+):
+    """Compare a Semantic Croissant collection (and subcollections) against Dataverse."""
+    import asyncio
+    from fastapi import HTTPException
+    from convertors.dataverse import (
+        DataverseClient,
+        diff_collection_with_dataverse,
+        fetch_collection,
+        load_config,
+    )
+
+    cfg = load_config()
+    dv_url = (dataverse_url or request.headers.get("X-Dataverse-Url") or cfg.get("DATAVERSE") or "").strip()
+    dv_token = (dataverse_token or request.headers.get("X-Dataverse-Token") or cfg.get("DATAVERSE_TOKEN") or "").strip()
+    if not dv_url or not dv_token:
+        raise HTTPException(status_code=400, detail="DATAVERSE_URL and DATAVERSE_TOKEN are required")
+
+    base_url = "http://mcp:7070" if os.path.exists("/.dockerenv") else str(request.base_url).rstrip("/")
+
+    def _run():
+        collection = fetch_collection(base_url, col_id)
+        client = DataverseClient(dv_url, dv_token)
+        return diff_collection_with_dataverse(
+            client=client,
+            base_url=base_url,
+            collection=collection,
+            parent_alias=parent,
+            recursive=recursive,
+        )
+
+    try:
+        return await asyncio.to_thread(_run)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Dataverse diff failed: {e}")
+
+
+@app.post("/api/collections/{col_id}/dataverse/publish")
+async def api_collection_dataverse_publish(
+    col_id: str,
+    request: Request,
+    recursive: bool = True,
+    parent: str = "root",
+):
+    """Sync and publish a Semantic Croissant collection (and subcollections) to Dataverse."""
+    import asyncio
+    import contextlib
+    import io
+    from fastapi import HTTPException
+    from convertors.dataverse import (
+        DataverseClient,
+        diff_collection_with_dataverse,
+        fetch_collection,
+        load_config,
+        sync_collection_to_dataverse,
+    )
+
+    body_data = {}
+    try:
+        body_data = await request.json()
+    except Exception:
+        body_data = {}
+
+    cfg = load_config()
+    dv_url = (
+        body_data.get("dataverse_url")
+        or request.headers.get("X-Dataverse-Url")
+        or cfg.get("DATAVERSE")
+        or ""
+    ).strip()
+    dv_token = (
+        body_data.get("dataverse_token")
+        or request.headers.get("X-Dataverse-Token")
+        or cfg.get("DATAVERSE_TOKEN")
+        or ""
+    ).strip()
+    if not dv_url or not dv_token:
+        raise HTTPException(status_code=400, detail="DATAVERSE_URL and DATAVERSE_TOKEN are required")
+
+    contact_email = cfg.get("DATAVERSE_CONTACT_EMAIL", "info@codata.org")
+    affiliation = cfg.get("DATAVERSE_AFFILIATION", "ClimateAdapt4EOSC")
+    base_url = "http://mcp:7070" if os.path.exists("/.dockerenv") else str(request.base_url).rstrip("/")
+
+    def _run():
+        collection = fetch_collection(base_url, col_id)
+        client = DataverseClient(dv_url, dv_token)
+        log_buf = io.StringIO()
+        with contextlib.redirect_stdout(log_buf):
+            sync_collection_to_dataverse(
+                client=client,
+                base_url=base_url,
+                collection=collection,
+                parent_alias=parent,
+                contact_email=contact_email,
+                affiliation=affiliation,
+                recursive=recursive,
+                publish_collections=True,
+                publish_datasets=True,
+                dry_run=False,
+            )
+        after_diff = diff_collection_with_dataverse(
+            client=client,
+            base_url=base_url,
+            collection=collection,
+            parent_alias=parent,
+            recursive=recursive,
+        )
+        return {
+            "status": "success",
+            "log": log_buf.getvalue(),
+            "diff": after_diff,
+        }
+
+    try:
+        return await asyncio.to_thread(_run)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Dataverse publish failed: {e}")
+
+
 @app.api_route("/api/collections/{path:path}", methods=["GET", "POST", "PUT", "DELETE"])
 async def api_collections_sub_proxy(path: str, request: Request):
     import httpx

@@ -2731,6 +2731,117 @@
                 toolbarLeft.appendChild(btnSaveToolbar);
                 toolbarLeft.appendChild(btnCancelToolbar);
 
+                // Publish to Dataverse button
+                const btnPublishDataverse = document.createElement('button');
+                btnPublishDataverse.type = 'button';
+                btnPublishDataverse.innerHTML = '🚀 <span>Publish</span>';
+                btnPublishDataverse.title = 'Publish this dataset to Dataverse';
+                btnPublishDataverse.style.cssText = btnStyle + ' background: #0d6efd; color: #ffffff; border-color: #0d6efd; font-weight: 500;';
+                btnPublishDataverse.onclick = () => openDocDataversePublishModal(docId);
+                toolbarLeft.appendChild(btnPublishDataverse);
+
+                function openDocDataversePublishModal(targetDocId) {
+                    let modal = document.getElementById('doc-dataverse-publish-modal');
+                    const savedUrl = localStorage.getItem('dataverse_url') || 'https://data.climate-adapt4eosc.eu';
+                    const savedToken = localStorage.getItem('dataverse_token') || '';
+                    if (!modal) {
+                        modal = document.createElement('div');
+                        modal.id = 'doc-dataverse-publish-modal';
+                        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+                        modal.innerHTML = `
+                            <div style="background:var(--card-bg, #fff);color:var(--text-color, #111);border:1px solid var(--border-color, #ddd);border-radius:10px;max-width:600px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,0.25);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border-color, #ddd);">
+                                    <h3 style="margin:0;font-size:1.05rem;">Publish Dataset to Dataverse</h3>
+                                    <button id="doc-dv-close-x" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--text-color, #111);">&times;</button>
+                                </div>
+                                <div style="padding:14px 18px;border-bottom:1px solid var(--border-color, #ddd);">
+                                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                                        <div>
+                                            <label for="doc-dv-input-url" style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">DATAVERSE_URL</label>
+                                            <input id="doc-dv-input-url" type="url" placeholder="https://demo.dataverse.org/dataverse/slavatest2/" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
+                                        </div>
+                                        <div>
+                                            <label for="doc-dv-input-token" style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">DATAVERSE_TOKEN</label>
+                                            <input id="doc-dv-input-token" type="password" placeholder="Enter Dataverse API token" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-color, #ccc);border-radius:4px;background:var(--bg-color, #fff);color:var(--text-color, #111);font-size:0.88rem;" />
+                                        </div>
+                                    </div>
+                                    <label style="display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:0.84rem;cursor:pointer;user-select:none;">
+                                        <input id="doc-dv-remember-checkbox" type="checkbox" checked />
+                                        Remember Dataverse
+                                    </label>
+                                </div>
+                                <div id="doc-dv-modal-body" style="padding:16px 18px;overflow-y:auto;flex:1;font-size:0.9rem;">
+                                    <div style="color:var(--muted-color, #666);">Enter <strong>DATAVERSE_URL</strong> (e.g. server or collection URL) and <strong>DATAVERSE_TOKEN</strong>, then click <strong>Publish to Dataverse</strong>.</div>
+                                </div>
+                                <div style="display:flex;justify-content:flex-end;gap:10px;padding:12px 18px;border-top:1px solid var(--border-color, #ddd);">
+                                    <button id="doc-dv-publish-btn" style="padding:6px 14px;background:#0d6efd;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:600;">Publish to Dataverse</button>
+                                    <button id="doc-dv-close-btn" style="padding:6px 12px;background:var(--button-bg, #eee);color:var(--text-color, #111);border:1px solid var(--border-color, #ccc);border-radius:4px;cursor:pointer;">Close</button>
+                                </div>
+                            </div>
+                        `;
+                        const closeFn = () => { modal.style.display = 'none'; };
+                        modal.addEventListener('click', (e) => { if (e.target === modal) closeFn(); });
+                        modal.querySelector('#doc-dv-close-x').onclick = closeFn;
+                        modal.querySelector('#doc-dv-close-btn').onclick = closeFn;
+                        document.body.appendChild(modal);
+                    }
+                    const urlInput = document.getElementById('doc-dv-input-url');
+                    const tokenInput = document.getElementById('doc-dv-input-token');
+                    if (urlInput && !urlInput.value) urlInput.value = savedUrl;
+                    if (tokenInput && !tokenInput.value) tokenInput.value = savedToken;
+
+                    const pubBtn = document.getElementById('doc-dv-publish-btn');
+                    pubBtn.onclick = async () => {
+                        const url = (urlInput.value || '').trim();
+                        const token = (tokenInput.value || '').trim();
+                        const remember = document.getElementById('doc-dv-remember-checkbox')?.checked;
+                        const body = document.getElementById('doc-dv-modal-body');
+                        if (!url || !token) {
+                            body.innerHTML = '<div style="color:#dc2626;">Please fill in both <strong>DATAVERSE_URL</strong> and <strong>DATAVERSE_TOKEN</strong>.</div>';
+                            return;
+                        }
+                        if (remember) {
+                            localStorage.setItem('dataverse_url', url);
+                            localStorage.setItem('dataverse_token', token);
+                        } else {
+                            localStorage.removeItem('dataverse_url');
+                            localStorage.removeItem('dataverse_token');
+                        }
+                        pubBtn.disabled = true;
+                        pubBtn.textContent = 'Publishing...';
+                        body.innerHTML = '<div style="padding:14px;text-align:center;">Uploading dataset &amp; files and publishing to Dataverse...</div>';
+                        try {
+                            const res = await fetch(`/api/vault/${encodeURIComponent(targetDocId)}/dataverse/publish`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'X-Dataverse-Url': url, 'X-Dataverse-Token': token },
+                                body: JSON.stringify({ dataverse_url: url, dataverse_token: token })
+                            });
+                            const text = await res.text();
+                            let data;
+                            try { data = JSON.parse(text); } catch (_) { throw new Error(text || `HTTP ${res.status}`); }
+                            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+                            const warnHtml = (data.warnings && data.warnings.length)
+                                ? `<div style="margin-top:10px;color:#b45309;font-size:0.83rem;"><strong>Warnings:</strong><ul style="margin:4px 0 0 18px;">${data.warnings.map(w => `<li>${w}</li>`).join('')}</ul></div>`
+                                : '';
+                            body.innerHTML = `
+                                <div style="color:#166534;font-weight:600;margin-bottom:8px;">
+                                    ${data.already_existed ? 'Dataset already existed in Dataverse' : 'Dataset uploaded to Dataverse'} (${data.version_state || 'OK'})
+                                </div>
+                                <div><strong>Persistent ID:</strong> <a href="${data.dataset_url}" target="_blank" style="color:#0d6efd;">${data.persistent_id} &nearr;</a></div>
+                                <div><strong>Collection:</strong> <a href="${data.collection_url}" target="_blank" style="color:#0d6efd;">${data.collection_alias} &nearr;</a></div>
+                                ${data.uploaded_files && data.uploaded_files.length ? `<div style="margin-top:6px;"><strong>Uploaded files:</strong> ${data.uploaded_files.join(', ')}</div>` : ''}
+                                ${warnHtml}
+                            `;
+                        } catch (err) {
+                            body.innerHTML = `<div style="color:#dc2626;">Publish failed: ${err.message}</div>`;
+                        } finally {
+                            pubBtn.disabled = false;
+                            pubBtn.textContent = 'Publish to Dataverse';
+                        }
+                    };
+                    modal.style.display = 'flex';
+                }
+
                 // Refresh Subchapters button in the menu toolbar
                 const btnRefreshMenu = document.createElement('button');
                 btnRefreshMenu.type = 'button';
