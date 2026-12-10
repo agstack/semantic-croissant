@@ -8551,6 +8551,32 @@ Question: {question}
                             except Exception:
                                 pass
 
+                        # Include variables (DDICDIModels / schema:variableMeasured) and observations from vault/{stem}_cdif.jsonld if missing
+                        if _v_stem_b and (not parsed_obj.get("observations") or (not parsed_obj.get("DDICDIModels") and not parsed_obj.get("schema:variableMeasured"))):
+                            try:
+                                _mc_obs = get_minio_client()
+                                _vc_obj = _mc_obs.get_object("vault", f"{_v_stem_b}_cdif.jsonld")
+                                _vc_data = json.loads(_vc_obj.read().decode("utf-8"))
+                                _vc_obj.close()
+                                _vc_obj.release_conn()
+                                if isinstance(_vc_data, dict):
+                                    if _vc_data.get("DDICDIModels") and not parsed_obj.get("DDICDIModels"):
+                                        parsed_obj["DDICDIModels"] = _vc_data["DDICDIModels"]
+                                    if _vc_data.get("observations") and not parsed_obj.get("observations"):
+                                        parsed_obj["observations"] = _vc_data["observations"]
+                                    if not parsed_obj.get("schema:variableMeasured") and isinstance(parsed_obj.get("DDICDIModels"), list):
+                                        parsed_obj["schema:variableMeasured"] = [
+                                            {
+                                                "@type": ["cdi:InstanceVariable", "schema:PropertyValue"],
+                                                "@id": m.get("@id") or f"#var-{idx}",
+                                                "schema:name": (m.get("name", {}).get("name") if isinstance(m.get("name"), dict) else m.get("name")) or "",
+                                            }
+                                            for idx, m in enumerate(parsed_obj["DDICDIModels"])
+                                            if isinstance(m, dict)
+                                        ]
+                            except Exception:
+                                pass
+
                         # Ensure all URL/IRI fields in exports are absolute URLs (no /tmp/... or relative paths)
                         _canonical_ds_abs = (
                             f"{_export_origin}/vault/doc/{_v_stem_b}"
