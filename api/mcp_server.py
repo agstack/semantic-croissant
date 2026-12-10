@@ -8467,6 +8467,149 @@ Question: {question}
                                 text_body = text_body.replace(local_prefix, pub_base)
                     parsed_obj = json.loads(text_body)
                     if isinstance(parsed_obj, dict):
+                        _export_origin = (
+                            f"{fwd_proto}://{fwd_host}".rstrip("/")
+                            if (fwd_host and not fwd_host.startswith(("localhost", "127.0.0.1")))
+                            else f"https://{MCP_DOMAIN}"
+                        )
+                        _v_stem_b = None
+                        if "/vault/" in (target_url or ""):
+                            _v_stem_b = target_url.split("/vault/")[-1].split("?")[0].rsplit(".", 1)[0] or None
+                            if _v_stem_b and _v_stem_b.endswith("_cdif"):
+                                _v_stem_b = _v_stem_b[:-5]
+                        if _v_stem_b and (not parsed_obj.get("ar2") or not parsed_obj.get("admin_shape_id") or not parsed_obj.get("schema:spatialCoverage")):
+                            try:
+                                _mc_b = get_minio_client()
+                                _vj_b = _mc_b.get_object("vault", f"{_v_stem_b}.jsonld")
+                                _vsrc = json.loads(_vj_b.read().decode("utf-8"))
+                                _vj_b.close()
+                                _vj_b.release_conn()
+                                if isinstance(_vsrc, dict):
+                                    if _vsrc.get("ar2") and not parsed_obj.get("ar2"):
+                                        parsed_obj["ar2"] = _vsrc["ar2"]
+                                    if _vsrc.get("geo_id") and not parsed_obj.get("geo_id"):
+                                        parsed_obj["geo_id"] = _vsrc["geo_id"]
+                                    if _vsrc.get("admin_shape_id") and not parsed_obj.get("admin_shape_id"):
+                                        parsed_obj["admin_shape_id"] = _vsrc["admin_shape_id"]
+                                    _vsp = _vsrc.get("schema:spatialCoverage") or _vsrc.get("spatialCoverage")
+                                    if _vsp and not parsed_obj.get("schema:spatialCoverage"):
+                                        parsed_obj["schema:spatialCoverage"] = _vsp
+
+                                    # Synthesize AR2 / spatialCoverage from unmappedFields if not yet present
+                                    if not parsed_obj.get("ar2"):
+                                        _loc = {}
+                                        for _uf in (_vsrc.get("unmappedFields") or []):
+                                            if isinstance(_uf, dict):
+                                                for _k, _v in _uf.items():
+                                                    _kl = str(_k).strip().lower()
+                                                    _vs = str(_v).strip() if _v is not None else ""
+                                                    if _kl in ("community", "municipality", "department", "country") and _vs and _vs.lower() not in ("none", "n/a", "nan", "unknown"):
+                                                        _loc[_kl] = _vs
+                                        if _loc:
+                                            _shape_id = parsed_obj.get("admin_shape_id") or _vsrc.get("admin_shape_id")
+                                            if not _shape_id and _loc.get("department"):
+                                                try:
+                                                    import unicodedata as _ud_b
+                                                    _dnorm = "".join(ch for ch in _ud_b.normalize("NFKD", _loc["department"].lower()) if not _ud_b.combining(ch))
+                                                    for _gp in ("/app/palefire/datamaps/honduras_departments.geojson", "palefire/datamaps/honduras_departments.geojson"):
+                                                        if os.path.exists(_gp):
+                                                            with open(_gp, "r", encoding="utf-8") as _gf:
+                                                                for _ft in json.load(_gf).get("features", []):
+                                                                    _pr = _ft.get("properties", {})
+                                                                    _sn = str(_pr.get("shapeName") or "").strip()
+                                                                    _sn_norm = "".join(ch for ch in _ud_b.normalize("NFKD", _sn.lower()) if not _ud_b.combining(ch))
+                                                                    if _sn_norm == _dnorm and _pr.get("shapeID"):
+                                                                        _shape_id = str(_pr["shapeID"]).strip()
+                                                                        break
+                                                            break
+                                                except Exception:
+                                                    pass
+                                            if _shape_id and not parsed_obj.get("admin_shape_id"):
+                                                parsed_obj["admin_shape_id"] = _shape_id
+                                            parsed_obj["ar2"] = {
+                                                "resolver": f"{_export_origin}/api/geoid",
+                                                "geo_id": _vsrc.get("geo_id"),
+                                                "admin_shape_id": _shape_id,
+                                                "department": _loc.get("department"),
+                                                "municipality": _loc.get("municipality"),
+                                                "community": _loc.get("community"),
+                                                "country": _loc.get("country"),
+                                                "masked_cover_s2_level": 10,
+                                            }
+                                            if not parsed_obj.get("schema:spatialCoverage"):
+                                                _place_name = ", ".join(
+                                                    _loc[k] for k in ("community", "municipality", "department", "country") if _loc.get(k)
+                                                )
+                                                parsed_obj["schema:spatialCoverage"] = {
+                                                    "@type": "Place",
+                                                    "name": _place_name,
+                                                    "identifier": [
+                                                        {"@type": "PropertyValue", "propertyID": "admin_shape_id", "value": _shape_id},
+                                                        {"@type": "PropertyValue", "propertyID": "ar2:geo_id", "value": _vsrc.get("geo_id")},
+                                                    ],
+                                                }
+                            except Exception:
+                                pass
+
+                        # Include variables (DDICDIModels / schema:variableMeasured) and observations from vault/{stem}_cdif.jsonld if missing
+                        if _v_stem_b and (not parsed_obj.get("observations") or (not parsed_obj.get("DDICDIModels") and not parsed_obj.get("schema:variableMeasured"))):
+                            try:
+                                _mc_obs = get_minio_client()
+                                _vc_obj = _mc_obs.get_object("vault", f"{_v_stem_b}_cdif.jsonld")
+                                _vc_data = json.loads(_vc_obj.read().decode("utf-8"))
+                                _vc_obj.close()
+                                _vc_obj.release_conn()
+                                if isinstance(_vc_data, dict):
+                                    if _vc_data.get("DDICDIModels") and not parsed_obj.get("DDICDIModels"):
+                                        parsed_obj["DDICDIModels"] = _vc_data["DDICDIModels"]
+                                    if _vc_data.get("observations") and not parsed_obj.get("observations"):
+                                        parsed_obj["observations"] = _vc_data["observations"]
+                                    if not parsed_obj.get("schema:variableMeasured") and isinstance(parsed_obj.get("DDICDIModels"), list):
+                                        parsed_obj["schema:variableMeasured"] = [
+                                            {
+                                                "@type": ["cdi:InstanceVariable", "schema:PropertyValue"],
+                                                "@id": m.get("@id") or f"#var-{idx}",
+                                                "schema:name": (m.get("name", {}).get("name") if isinstance(m.get("name"), dict) else m.get("name")) or "",
+                                            }
+                                            for idx, m in enumerate(parsed_obj["DDICDIModels"])
+                                            if isinstance(m, dict)
+                                        ]
+                            except Exception:
+                                pass
+
+                        # Ensure all URL/IRI fields in exports are absolute URLs (no /tmp/... or relative paths)
+                        _canonical_ds_abs = (
+                            f"{_export_origin}/vault/doc/{_v_stem_b}"
+                            if _v_stem_b
+                            else parsed_obj.get("@id") or f"{_export_origin}/"
+                        )
+                        _url_keys = {"@id", "url", "schema:url", "contentUrl", "schema:contentUrl", "downloadUrl", "accessUrl"}
+
+                        def _abs_url_val(val):
+                            if not isinstance(val, str):
+                                return val
+                            s = val.strip()
+                            if not s or s.startswith(("http://", "https://", "doi:", "urn:", "#")):
+                                return val
+                            if s.startswith("/tmp/") or s.startswith("/app/") or s.startswith("/var/"):
+                                return _canonical_ds_abs
+                            if s.startswith("/"):
+                                return f"{_export_origin}{s}"
+                            return val
+
+                        def _normalize_export_urls(node):
+                            if isinstance(node, dict):
+                                for k, v in list(node.items()):
+                                    if k in _url_keys and isinstance(v, str):
+                                        node[k] = _abs_url_val(v)
+                                    elif isinstance(v, (dict, list)):
+                                        _normalize_export_urls(v)
+                            elif isinstance(node, list):
+                                for item in node:
+                                    if isinstance(item, (dict, list)):
+                                        _normalize_export_urls(item)
+
+                        _normalize_export_urls(parsed_obj)
                         ctx = parsed_obj.get("@context")
                         if isinstance(ctx, list):
                             for item in ctx:
@@ -9179,7 +9322,20 @@ Question: {question}
                                 except Exception:
                                     pass
 
-                        # If croissant_doc found in ES, send it directly to CDIF converter
+                        # 3. Fallback to MinIO vault/{doc_id}.jsonld for vault file URLs
+                        if not croissant_doc and "/vault/" in target_url:
+                            try:
+                                _v_stem = target_url.split("/vault/")[-1].split("?")[0].rsplit(".", 1)[0]
+                                if _v_stem and m_cache_client:
+                                    _vj = m_cache_client.get_object("vault", f"{_v_stem}.jsonld")
+                                    croissant_doc = json.loads(_vj.read().decode("utf-8"))
+                                    _vj.close()
+                                    _vj.release_conn()
+                                    matched_doc_id = _v_stem
+                            except Exception:
+                                pass
+
+                        # If croissant_doc found in ES or Vault, send it directly to CDIF converter
                         if croissant_doc:
                             clean_doc = {k: v for k, v in croissant_doc.items() if not k.startswith("_")}
                             conv_files = {
@@ -9206,6 +9362,17 @@ Question: {question}
                                     converted_cdif["@id"] = export_id
                                     # Set prov:wasDerivedFrom to target file
                                     converted_cdif["prov:wasDerivedFrom"] = {"@id": target_url}
+                                    # Propagate spatialCoverage / AR2 GeoID metadata from Croissant source
+                                    if isinstance(croissant_doc, dict):
+                                        src_spatial = croissant_doc.get("schema:spatialCoverage") or croissant_doc.get("spatialCoverage")
+                                        if src_spatial and not converted_cdif.get("schema:spatialCoverage"):
+                                            converted_cdif["schema:spatialCoverage"] = src_spatial
+                                        if croissant_doc.get("ar2") and not converted_cdif.get("ar2"):
+                                            converted_cdif["ar2"] = croissant_doc["ar2"]
+                                        if croissant_doc.get("geo_id") and not converted_cdif.get("geo_id"):
+                                            converted_cdif["geo_id"] = croissant_doc["geo_id"]
+                                        if croissant_doc.get("admin_shape_id") and not converted_cdif.get("admin_shape_id"):
+                                            converted_cdif["admin_shape_id"] = croissant_doc["admin_shape_id"]
 
                                 resp_bytes = json.dumps(converted_cdif, indent=2).encode("utf-8")
 

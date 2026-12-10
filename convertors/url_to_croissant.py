@@ -1841,11 +1841,45 @@ def convert_to_croissant(url, is_slice=False, traverse=False, reingest=False, us
 
                         uploaded_table_stems.append((t_stem, sheet_title))
 
-                        # Add GeoID column from location columns if not already present
-                        if 'GeoID' not in df_tbl.columns and any(c in df_tbl.columns for c in ('Community', 'Municipality', 'Department', 'Country')):
+                        # Add GeoID / admin_shape_id columns from location columns if not already present
+                        if any(c in df_tbl.columns for c in ('Community', 'Municipality', 'Department', 'Country')):
                             try:
                                 import requests as _req_geo
+                                import unicodedata as _ud
                                 _loc_cache = {}
+                                _dept_shape_map = {}
+                                for _gj_path in (
+                                    "palefire/datamaps/honduras_departments.geojson",
+                                    "/app/palefire/datamaps/honduras_departments.geojson",
+                                ):
+                                    if os.path.exists(_gj_path):
+                                        try:
+                                            with open(_gj_path, "r", encoding="utf-8") as _gjf:
+                                                _gjd = json.load(_gjf)
+                                            for _feat in _gjd.get("features", []):
+                                                _props = _feat.get("properties", {})
+                                                _sname = str(_props.get("shapeName") or "").strip()
+                                                _sid = str(_props.get("shapeID") or "").strip()
+                                                if _sname and _sid:
+                                                    _norm = "".join(
+                                                        ch for ch in _ud.normalize("NFKD", _sname.lower())
+                                                        if not _ud.combining(ch)
+                                                    )
+                                                    _dept_shape_map[_norm] = _sid
+                                            break
+                                        except Exception:
+                                            pass
+
+                                def _lookup_admin_shape_id(row):
+                                    dept = str(row.get('Department', '')).strip()
+                                    if not dept:
+                                        return ''
+                                    norm = "".join(
+                                        ch for ch in _ud.normalize("NFKD", dept.lower())
+                                        if not _ud.combining(ch)
+                                    )
+                                    return _dept_shape_map.get(norm, '')
+
                                 def _lookup_geoid(row):
                                     parts = [str(row.get(c, '')).strip() for c in ('Community', 'Municipality', 'Department', 'Country') if c in df_tbl.columns]
                                     parts = [p for p in parts if p and p.lower() not in ('n/a', 'none', 'nan', 'unknown')]
@@ -1864,7 +1898,11 @@ def convert_to_croissant(url, is_slice=False, traverse=False, reingest=False, us
                                         pass
                                     _loc_cache[q] = ''
                                     return ''
-                                df_tbl['GeoID'] = df_tbl.apply(_lookup_geoid, axis=1)
+
+                                if 'admin_shape_id' not in df_tbl.columns:
+                                    df_tbl['admin_shape_id'] = df_tbl.apply(_lookup_admin_shape_id, axis=1)
+                                if 'GeoID' not in df_tbl.columns:
+                                    df_tbl['GeoID'] = df_tbl.apply(_lookup_geoid, axis=1)
                             except Exception:
                                 pass
 
@@ -2162,7 +2200,7 @@ def convert_to_croissant(url, is_slice=False, traverse=False, reingest=False, us
                 f"Text:\n\n{chunk[:4000]}\n"
             )
             payload_chunk = {
-                "model": "gemma4:e2b",
+                "model": MODEL_NAME,
                 "prompt": chunk_prompt,
                 "stream": False,
                 "options": { "temperature": 0.5, "num_predict": 256 }
@@ -2247,7 +2285,7 @@ def convert_to_croissant(url, is_slice=False, traverse=False, reingest=False, us
                 "Acknowledge that you have processed this chunk by replying 'ACKNOWLEDGED'."
             )
             ingest_payload = {
-                "model": "gemma4:e2b",
+                "model": MODEL_NAME,
                 "prompt": ingest_prompt,
                 "stream": False,
                 "options": { "temperature": 0.0 }
